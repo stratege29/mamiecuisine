@@ -1,0 +1,192 @@
+MAMIE CUISINE - SPRITE INVENTORY
+================================
+
+Generated: February 11, 2026
+Unity Project: mamie cuisine/mamie cuisine/Assets/_Project/Sprites/Tiles/
+
+TOTAL SPRITES: 21 files (+ 2 placeholders needed)
+
+================================
+RAW INGREDIENTS (7)
+================================
+Location: Ingredients/Raw/
+
+✅ Ingredient_Tomate_Raw.png          (256x256, PNG32, Red tomato)
+✅ Ingredient_Oignon_Raw.png          (256x256, PNG32, Purple onion)
+✅ Ingredient_Ail_Raw.png             (256x256, PNG32, White garlic)
+✅ Ingredient_Poisson_Raw.png         (256x256, PNG32, Blue fish)
+✅ Ingredient_Viande_Raw.png          (256x256, PNG32, Red meat)
+✅ Ingredient_BananePlantain_Raw.png  (256x256, PNG32, Green plantain)
+✅ Ingredient_Attieke_Raw.png         (256x256, PNG32, Yellow/white attieke in bag)
+
+SpriteAtlas: SpriteAtlas_Marche
+Usage: Market scene (7x8 grid)
+
+================================
+COOKED INGREDIENTS (6)
+================================
+Location: Ingredients/Cooked/
+
+✅ Ingredient_Tomate_Cooked.png          (256x256, PNG32, Darker tomato)
+✅ Ingredient_Oignon_Cooked.png          (256x256, PNG32, Darker onion)
+✅ Ingredient_Ail_Cooked.png             (256x256, PNG32, Darker garlic)
+✅ Ingredient_Poisson_Cooked.png         (256x256, PNG32, Darker fish)
+✅ Ingredient_Viande_Cooked.png          (256x256, PNG32, Darker meat)
+✅ Ingredient_BananePlantain_Cooked.png  (256x256, PNG32, Darker plantain)
+
+Note: Attieke has no cooked variant (consumed raw)
+Note: Cooked versions generated via color modulation (temporary until artist provides finals)
+
+SpriteAtlas: SpriteAtlas_Cuisine
+Usage: Kitchen scene (6x7 grid)
+
+================================
+FILLERS (5)
+================================
+Location: Fillers/
+
+✅ Filler_Charbon.png     (256x256, PNG32, Black charcoal with red embers)
+✅ Filler_Maggi.png       (256x256, PNG32, Yellow Maggi bouillon cube with "M")
+✅ Filler_Piment.png      (256x256, PNG32, Red chili pepper)
+✅ Filler_Eau.png         (256x256, PNG32, Blue water drop)
+✅ Filler_Ustensile.png   (256x256, PNG32, Wooden spoon/ladle)
+
+SpriteAtlas: SpriteAtlas_Cuisine
+Usage: Kitchen scene only - non-ingredient tiles
+
+================================
+SPECIALS (3)
+================================
+Location: Specials/
+
+✅ Special_Elan.png         (256x256, PNG32, Cyan lightning bolt)
+⏳ Special_Tornade.png      (MISSING - needs purple spiral/tornado)
+⏳ Special_Explosion.png    (MISSING - needs orange burst/star)
+
+Placeholder Generator: Assets/Editor/CreatePlaceholderSpecials.cs
+Menu: Mamie Cuisine > Sprites > Generate Placeholder Specials
+
+SpriteAtlas: SpriteAtlas_Cuisine
+Usage: Both scenes - special power-up tiles
+
+================================
+BACKGROUNDS (2)
+================================
+Location: Backgrounds/
+
+✅ Background_Marche.png    (1920x1080, PNG32, Market scene with colorful stalls)
+✅ Background_Cuisine.png   (1920x1080, PNG32, Kitchen scene with tiled wall)
+
+Note: Converted from portrait 768x1408 to landscape 1920x1080
+Note: Not included in Sprite Atlases (loaded separately)
+
+Usage: Scene backgrounds, static rendering
+
+================================
+FILE SIZES (Estimated)
+================================
+
+Uncompressed:
+- Each 256x256 tile: ~256 KB PNG → ~32-64 KB compressed
+- Total tiles: 19 × 50 KB ≈ 950 KB
+- Backgrounds: 2 × 400 KB ≈ 800 KB
+- Total uncompressed: ~1.75 MB
+
+After Unity ASTC 6x6 Compression:
+- Tile sprites: ~500 KB
+- Backgrounds: ~400 KB
+- Total in APK: ~900 KB - 1.2 MB
+
+With Sprite Atlases:
+- SpriteAtlas_Marche: 512x512 or 1024x1024 → ~200 KB compressed
+- SpriteAtlas_Cuisine: 1024x1024 or 2048x2048 → ~400 KB compressed
+- Backgrounds: ~400 KB
+- Total in APK: ~1 MB
+
+Performance Impact:
+- Texture Memory: ~10-15 MB at runtime
+- Draw Calls: 2-4 (with atlases) vs 21 (without)
+
+================================
+CONFIGURATION STATUS
+================================
+
+✅ Sprites copied to Unity project
+✅ Folder structure created
+✅ SO_TileSpriteConfig.cs created
+✅ SpriteImportProcessor.cs created
+✅ CreatePlaceholderSpecials.cs created
+✅ Documentation created
+
+⏳ Pending Manual Steps in Unity Editor:
+   1. Create TileSpriteConfig ScriptableObject instance
+   2. Assign sprites to SO fields in Inspector
+   3. Create SpriteAtlas_Marche asset
+   4. Create SpriteAtlas_Cuisine asset
+   5. Generate placeholder specials (or request from artist)
+   6. Test import settings validation
+   7. Build APK and test on device
+
+================================
+QUALITY STANDARDS MET
+================================
+
+✅ Format: PNG 32-bit with alpha channel
+✅ Size: 256x256 (tiles), 1920x1080 (backgrounds)
+✅ Naming: [Type]_[Name]_[Variant].png convention
+✅ Compression: ASTC 6x6 (Android), PVRTC RGBA4 (iOS)
+✅ Organization: Proper folder hierarchy
+✅ Documentation: Complete workflow and usage guides
+
+================================
+ARTIST WORKFLOW COMPLIANCE
+================================
+
+Reference: /Users/arnaudkossea/development/Mamie cuisine/plan/workflow artiste.md
+
+✅ Format: PNG 32-bit with transparency
+✅ Size: 256x256 tiles (as specified)
+✅ Naming convention: Correct format applied
+✅ Structure: Ingredients/Raw, Ingredients/Cooked, Fillers, Specials, Backgrounds
+✅ Compression: ASTC 6x6 for budget devices
+✅ Pixels Per Unit: 32 for tiles, 100 for backgrounds
+
+================================
+NEXT ACTIONS
+================================
+
+CRITICAL:
+1. Request final artwork from artist for:
+   - Special_Tornade.png (purple spiral)
+   - Special_Explosion.png (orange burst)
+   - Improved cooked variants (current are auto-generated)
+
+IMMEDIATE:
+2. Open Unity project
+3. Create ScriptableObject instance
+4. Create Sprite Atlases
+5. Run validation: Mamie Cuisine > Sprites > Validate Sprite Settings
+
+SHORT TERM:
+6. Build APK
+7. Test readability on Tecno Spark 10
+8. Profile texture memory and draw calls
+9. Iterate on compression settings if needed
+
+================================
+CONTACT & SUPPORT
+================================
+
+For questions about sprite integration:
+- See: SPRITE_IMPORT_SUMMARY.md
+- See: Assets/_Project/SpriteAtlases/README_SpriteAtlas.md
+- Unity Menu: Mamie Cuisine > Sprites > [tools]
+
+For artist collaboration:
+- Share: plan/workflow artiste.md
+- Provide: Color palette (SO_ColorPalette.cs)
+- Request: Final special tiles + improved cooked variants
+
+================================
+END OF INVENTORY
+================================

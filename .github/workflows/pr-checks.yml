@@ -1,0 +1,171 @@
+name: PR Quality Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+
+env:
+  UNITY_VERSION: 6000.2.3f1
+
+jobs:
+  test-and-report:
+    name: Run Tests and Report
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity Library
+        uses: actions/cache@v3
+        with:
+          path: Library
+          key: Library-${{ runner.os }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-${{ runner.os }}-
+            Library-
+
+      - name: Run EditMode tests
+        uses: game-ci/unity-test-runner@v4
+        id: editmode-tests
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          testMode: EditMode
+          artifactsPath: test-results/editmode
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: EditMode Test Results
+
+      - name: Run PlayMode tests
+        uses: game-ci/unity-test-runner@v4
+        id: playmode-tests
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          testMode: PlayMode
+          artifactsPath: test-results/playmode
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: PlayMode Test Results
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pr-test-results-${{ github.event.pull_request.number }}
+          path: test-results
+          retention-days: 7
+
+      - name: Publish test report
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: Unity Test Results
+          path: 'test-results/**/*.xml'
+          reporter: java-junit
+          fail-on-error: true
+
+      - name: Comment test summary on PR
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+
+            let editModeResults = 'Not available';
+            let playModeResults = 'Not available';
+
+            try {
+              const editModeFile = fs.readdirSync('test-results/editmode').find(f => f.endsWith('.xml'));
+              const playModeFile = fs.readdirSync('test-results/playmode').find(f => f.endsWith('.xml'));
+
+              if (editModeFile) {
+                editModeResults = 'Completed';
+              }
+              if (playModeFile) {
+                playModeResults = 'Completed';
+              }
+            } catch (error) {
+              console.log('Could not read test results:', error);
+            }
+
+            const comment = `## Test Results Summary
+
+            | Test Type | Status |
+            |-----------|--------|
+            | EditMode | ${editModeResults} |
+            | PlayMode | ${playModeResults} |
+
+            Full test results are available in the [Checks tab](https://github.com/${{ github.repository }}/pull/${{ github.event.pull_request.number }}/checks).
+
+            ---
+            **Performance Targets Reminder:**
+            - Target: 30 FPS stable on Tecno Spark 10
+            - APK < 80 MB
+            - RAM < 300 MB on budget phones
+            `;
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });
+
+  code-quality:
+    name: Code Quality Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for debug logs
+        run: |
+          echo "Checking for Debug.Log statements that should be removed..."
+          if grep -r "Debug\.Log" Assets/_Project/Scripts --include="*.cs" | grep -v "// TODO" | grep -v "// DEBUG"; then
+            echo "::warning::Found Debug.Log statements in production code. Consider using conditional compilation or removing them."
+          else
+            echo "No Debug.Log statements found in production code."
+          fi
+
+      - name: Check for TODOs
+        run: |
+          echo "Checking for TODO comments..."
+          TODO_COUNT=$(grep -r "// TODO" Assets/_Project/Scripts --include="*.cs" | wc -l || true)
+          echo "Found $TODO_COUNT TODO comments"
+          if [ $TODO_COUNT -gt 0 ]; then
+            echo "::notice::There are $TODO_COUNT TODO comments in the codebase"
+          fi
+
+      - name: Check Unity meta files
+        run: |
+          echo "Checking for missing .meta files..."
+          missing_meta=0
+
+          # Check for files without .meta
+          while IFS= read -r file; do
+            if [[ ! -f "$file.meta" ]]; then
+              echo "::error::Missing .meta file for: $file"
+              missing_meta=$((missing_meta + 1))
+            fi
+          done < <(find Assets/_Project -type f \( -name "*.cs" -o -name "*.prefab" -o -name "*.unity" -o -name "*.mat" -o -name "*.png" -o -name "*.jpg" \) 2>/dev/null || true)
+
+          if [ $missing_meta -gt 0 ]; then
+            echo "::error::Found $missing_meta files without .meta files"
+            exit 1
+          else
+            echo "All files have corresponding .meta files"
+          fi

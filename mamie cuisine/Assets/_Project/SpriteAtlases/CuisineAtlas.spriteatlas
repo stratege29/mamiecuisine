@@ -1,0 +1,98 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!687078895 &4343727234628468602
+SpriteAtlas:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: CuisineAtlas
+  m_EditorData:
+    serializedVersion: 2
+    textureSettings:
+      serializedVersion: 2
+      anisoLevel: 1
+      compressionQuality: 50
+      maxTextureSize: 2048
+      textureCompression: 0
+      filterMode: 1
+      generateMipMaps: 0
+      readable: 0
+      crunchedCompression: 0
+      sRGB: 1
+    platformSettings:
+    - serializedVersion: 4
+      m_BuildTarget: DefaultTexturePlatform
+      m_MaxTextureSize: 2048
+      m_ResizeAlgorithm: 0
+      m_TextureFormat: -1
+      m_TextureCompression: 1
+      m_CompressionQuality: 50
+      m_CrunchedCompression: 0
+      m_AllowsAlphaSplitting: 0
+      m_Overridden: 0
+      m_IgnorePlatformSupport: 0
+      m_AndroidETC2FallbackOverride: 0
+      m_ForceMaximumCompressionQuality_BC6H_BC7: 0
+    - serializedVersion: 4
+      m_BuildTarget: Android
+      m_MaxTextureSize: 2048
+      m_ResizeAlgorithm: 0
+      m_TextureFormat: 50
+      m_TextureCompression: 1
+      m_CompressionQuality: 50
+      m_CrunchedCompression: 0
+      m_AllowsAlphaSplitting: 0
+      m_Overridden: 1
+      m_IgnorePlatformSupport: 0
+      m_AndroidETC2FallbackOverride: 0
+      m_ForceMaximumCompressionQuality_BC6H_BC7: 0
+    - serializedVersion: 4
+      m_BuildTarget: iOS
+      m_MaxTextureSize: 2048
+      m_ResizeAlgorithm: 0
+      m_TextureFormat: 33
+      m_TextureCompression: 1
+      m_CompressionQuality: 50
+      m_CrunchedCompression: 0
+      m_AllowsAlphaSplitting: 0
+      m_Overridden: 1
+      m_IgnorePlatformSupport: 0
+      m_AndroidETC2FallbackOverride: 0
+      m_ForceMaximumCompressionQuality_BC6H_BC7: 0
+    packingSettings:
+      serializedVersion: 2
+      padding: 4
+      blockOffset: 1
+      allowAlphaSplitting: 0
+      enableRotation: 0
+      enableTightPacking: 1
+      enableAlphaDilation: 0
+    secondaryTextureSettings: {}
+    variantMultiplier: 1
+    packables:
+    - {fileID: 21300000, guid: 4bf71e717dc5447a4b29bf8562dd92a1, type: 3}
+    - {fileID: 21300000, guid: 295b6e36bc08842b69e9339922c1f8cc, type: 3}
+    - {fileID: 21300000, guid: 199af595333d24633982bd5c42768e6d, type: 3}
+    - {fileID: 21300000, guid: 44ae145f1e6c7473db5aaa3b499591e8, type: 3}
+    - {fileID: 21300000, guid: 0ae7f77ca8e514555b4c830528a00270, type: 3}
+    - {fileID: 21300000, guid: 735d2cec647f343719fceba5d151de24, type: 3}
+    - {fileID: 21300000, guid: ea3513844b04041bd82b420cd465affc, type: 3}
+    - {fileID: 21300000, guid: e9c69c5ac86af4b01877f77cd38ca5d5, type: 3}
+    - {fileID: 21300000, guid: 7fed55deb07094eed844c574c5b28f69, type: 3}
+    - {fileID: 21300000, guid: dadfeb794f05d427f9a1d61afe96a1b2, type: 3}
+    - {fileID: 21300000, guid: 66375960df55f475390646c6934b2b22, type: 3}
+    - {fileID: 21300000, guid: e4aa3db82914f4a4fa8bc2976bef3a4d, type: 3}
+    - {fileID: 21300000, guid: d2fc440739e3e4321b5c9abd27d298f0, type: 3}
+    - {fileID: 21300000, guid: cf49b0e62ef9b47328cca2f406784b5f, type: 3}
+    - {fileID: 21300000, guid: 316203fb3a7b349078fdecaf9b8d0c00, type: 3}
+    bindAsDefault: 1
+    isAtlasV2: 0
+    cachedData: {fileID: 0}
+    packedSpriteRenderDataKeys: []
+  m_MasterAtlas: {fileID: 0}
+  m_PackedSprites: []
+  m_PackedSpriteNamesToIndex: []
+  m_RenderDataMap: {}
+  m_Tag: CuisineAtlas
+  m_IsVariant: 0

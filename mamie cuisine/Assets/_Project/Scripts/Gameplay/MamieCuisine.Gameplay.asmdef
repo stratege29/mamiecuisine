@@ -1,0 +1,18 @@
+{
+    "name": "MamieCuisine.Gameplay",
+    "rootNamespace": "MamieCuisine.Gameplay",
+    "references": [
+        "MamieCuisine.Core",
+        "MamieCuisine.Utils",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

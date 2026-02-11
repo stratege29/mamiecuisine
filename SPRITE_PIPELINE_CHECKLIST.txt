@@ -1,0 +1,161 @@
+================================================================================
+MAMIE CUISINE - SPRITE PIPELINE CHECKLIST
+Generated: 2026-02-11 by unity-qa-engineer
+================================================================================
+
+PHASE 1: DOCUMENTATION & COORDINATION
+--------------------------------------
+[X] Create ArtistWorkflow.md documentation
+[X] Create SpriteValidationReport.cs tool
+[X] Create validation reports
+[ ] Share ArtistWorkflow.md with 2D artist
+[ ] Confirm artist understands specifications
+[ ] Set delivery deadline (recommend 1-2 weeks)
+
+PHASE 2: SPRITE CREATION (ARTIST)
+----------------------------------
+Required Sprites: 24+
+
+Ingredients (13 sprites):
+[ ] Ingredient_Tomate_Raw.png
+[ ] Ingredient_Tomate_Cooked.png
+[ ] Ingredient_Oignon_Raw.png
+[ ] Ingredient_Oignon_Cooked.png
+[ ] Ingredient_Ail_Raw.png
+[ ] Ingredient_Ail_Cooked.png
+[ ] Ingredient_Poisson_Raw.png
+[ ] Ingredient_Poisson_Cooked.png
+[ ] Ingredient_Viande_Raw.png
+[ ] Ingredient_Viande_Cooked.png
+[ ] Ingredient_BananePlantain_Raw.png
+[ ] Ingredient_BananePlantain_Cooked.png
+[ ] Ingredient_Attieke.png
+
+Fillers (5 sprites):
+[ ] Filler_Charbon.png
+[ ] Filler_Maggi.png
+[ ] Filler_Piment.png
+[ ] Filler_Eau.png
+[ ] Filler_Ustensile.png
+
+Specials (3 sprites):
+[ ] Special_Elan.png
+[ ] Special_Tornade.png
+[ ] Special_Explosion.png
+
+Backgrounds (2 sprites):
+[ ] Background_Marche.png (1920x1080)
+[ ] Background_Cuisine.png (1920x1080)
+
+Deliverables:
+[ ] All PNG files (32-bit with alpha)
+[ ] Source files (.ai or .fig)
+[ ] Preview sheet (all sprites in one image)
+[ ] Organized in folder structure (Raw/, Cooked/, Fillers/, Specials/, Backgrounds/)
+
+PHASE 3: IMPORT & CONFIGURATION (unity-ui-expert)
+--------------------------------------------------
+[ ] Import sprites to Assets/_Project/Sprites/Tiles/Ingredients/Raw/
+[ ] Import sprites to Assets/_Project/Sprites/Tiles/Ingredients/Cooked/
+[ ] Import sprites to Assets/_Project/Sprites/Tiles/Fillers/
+[ ] Import sprites to Assets/_Project/Sprites/Tiles/Specials/
+[ ] Import backgrounds to Assets/_Project/Sprites/Backgrounds/
+[ ] Verify SpriteImportProcessor applied settings (ASTC 6x6, 256 max, etc.)
+[ ] Create SO_TileSpriteConfig asset instance (Right-click > Create > MamieCuisine > Tile Sprite Config)
+[ ] Save SO_TileSpriteConfig to Assets/_Project/ScriptableObjects/
+[ ] Assign all ingredient sprites in SO_TileSpriteConfig Inspector
+[ ] Assign all filler sprites in SO_TileSpriteConfig Inspector
+[ ] Assign all special sprites in SO_TileSpriteConfig Inspector
+[ ] Create SpriteAtlas_Marche (Right-click > Create > 2D > Sprite Atlas)
+[ ] Configure SpriteAtlas_Marche (Include in Build, Max 2048, ASTC 6x6)
+[ ] Drag Raw ingredients into SpriteAtlas_Marche
+[ ] Create SpriteAtlas_Cuisine
+[ ] Configure SpriteAtlas_Cuisine (Include in Build, Max 2048, ASTC 6x6)
+[ ] Drag Cooked/Fillers/Specials into SpriteAtlas_Cuisine
+
+PHASE 4: VALIDATION (unity-qa-engineer)
+----------------------------------------
+[ ] Run SpriteValidationReport tool (MamieCuisine > QA > Sprite Validation Report)
+[ ] Verify all 24+ sprites imported and found
+[ ] Verify all technical specs pass (256x256, PNG alpha, ASTC 6x6)
+[ ] Verify 2 Sprite Atlases created and configured
+[ ] Verify SO_TileSpriteConfig has all sprites assigned
+[ ] Build APK (File > Build Settings > Android > Build)
+[ ] Install APK on Tecno/Infinix budget device
+[ ] Readability test at 30cm distance
+[ ] Readability test at 50cm distance (peripheral)
+[ ] Readability test in low light
+[ ] Readability test in bright light
+[ ] Tap zone test (all tiles responsive)
+[ ] Performance test: texture memory < 100 MB
+[ ] Performance test: draw calls < 50
+[ ] Performance test: FPS 30+ stable
+[ ] Document test results
+[ ] Sign off validation report
+
+PHASE 5: INTEGRATION TESTING (unity-gameplay-dev)
+--------------------------------------------------
+[ ] Update TileView (or similar) to use sprites instead of colors
+[ ] Test grid rendering with sprites
+[ ] Test match-3 detection with sprite-rendered tiles
+[ ] Test special tile effects (Elan, Tornade, Explosion)
+[ ] Test ingredient transitions (Raw -> Cooked)
+[ ] Test filler behavior in Kitchen scene
+[ ] Verify tap zones and input responsiveness
+[ ] Unity Profiler: memory usage
+[ ] Unity Profiler: draw calls
+[ ] Unity Profiler: FPS stability
+[ ] Fix any issues found
+[ ] Final sign-off
+
+================================================================================
+CURRENT STATUS: PHASE 1 COMPLETE, AWAITING ARTIST DELIVERY
+================================================================================
+
+Critical Blockers:
+- No sprites delivered yet (0/24+)
+- Need to coordinate with 2D artist
+
+What's Ready:
+- Automated import processor (SpriteImportProcessor.cs)
+- Data architecture (SO_TileSpriteConfig, SO_ColorPalette)
+- Folder structure (Tiles/, Backgrounds/, UI/)
+- Artist documentation (ArtistWorkflow.md)
+- Validation tooling (SpriteValidationReport.cs)
+
+Next Action:
+1. Share ArtistWorkflow.md with 2D artist
+2. Set delivery deadline
+3. Wait for sprite delivery
+4. Proceed to Phase 3 (Import & Configuration)
+
+================================================================================
+TOOLS & FILES REFERENCE
+================================================================================
+
+Validation Reports:
+- SPRITE_VALIDATION_REPORT.md (full detailed report)
+- VALIDATION_SUMMARY.md (executive summary)
+- SPRITE_PIPELINE_CHECKLIST.txt (this file)
+
+Unity Editor Tools:
+- Menu: MamieCuisine > QA > Sprite Validation Report
+- Assets/Editor/SpriteValidationReport.cs
+- Assets/Editor/SpriteImportProcessor.cs
+
+Documentation:
+- Assets/_Project/Documentation/ArtistWorkflow.md
+- plan/workflow artiste.md (original specs)
+
+Data Scripts:
+- Assets/_Project/Scripts/Data/SO_TileSpriteConfig.cs
+- Assets/_Project/Scripts/Data/SO_ColorPalette.cs
+
+Sprite Destinations:
+- Assets/_Project/Sprites/Tiles/Ingredients/Raw/
+- Assets/_Project/Sprites/Tiles/Ingredients/Cooked/
+- Assets/_Project/Sprites/Tiles/Fillers/
+- Assets/_Project/Sprites/Tiles/Specials/
+- Assets/_Project/Sprites/Backgrounds/
+
+================================================================================

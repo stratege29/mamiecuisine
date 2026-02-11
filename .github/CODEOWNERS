@@ -1,0 +1,24 @@
+# Code Owners for Mamie Cuisine
+# These owners will be automatically requested for review when PRs are opened
+
+# Global ownership - all files require review from core team
+* @mamie-cuisine/core-team
+
+# Unity Project Scripts - requires gameplay or QA review
+/Assets/_Project/Scripts/ @mamie-cuisine/gameplay-team @mamie-cuisine/qa-team
+
+# Game Design Specs - requires lead approval
+/*.md @mamie-cuisine/leads
+
+# CI/CD and Build Configuration - requires DevOps review
+/.github/ @mamie-cuisine/devops-team
+
+# Project Settings - requires architect approval
+/ProjectSettings/ @mamie-cuisine/architects
+
+# Backend Integration - requires backend team review
+/Assets/_Project/Scripts/Backend/ @mamie-cuisine/backend-team
+
+# Data and Economy - requires data team review
+/Assets/_Project/Data/ @mamie-cuisine/data-team
+/Assets/_Project/Scripts/Data/ @mamie-cuisine/data-team

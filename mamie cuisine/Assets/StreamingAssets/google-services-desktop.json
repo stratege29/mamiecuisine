@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1003071656477",
+    "project_id": "mamie-cuisine",
+    "storage_bucket": "mamie-cuisine.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1003071656477:android:04e1ce582dac0e50546cf4",
+        "android_client_info": {
+          "package_name": "com.ultimesgriots.mamiecuisine"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC_8JJdpjo24CotsJ0PHuBJMh67C4YljhE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

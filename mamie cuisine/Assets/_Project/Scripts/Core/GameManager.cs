@@ -1,0 +1,322 @@
+using UnityEngine;
+
+namespace MamieCuisine.Core
+{
+    /// <summary>
+    /// Central game manager and state machine. Orchestrates high-level game flow
+    /// by managing state transitions and coordinating other managers through events.
+    ///
+    /// This is the single source of truth for the current game state.
+    /// All state changes are published via GameEvents.GameStateChangedEvent.
+    ///
+    /// Initialization order: 1 (runs before all other managers).
+    /// </summary>
+    public class GameManager : Singleton<GameManager>
+    {
+        #region Fields
+
+        [Header("Debug")]
+        [SerializeField] private bool _enableDebugLogs = false;
+
+        private GameState _currentState = GameState.Boot;
+        private GameState _previousState = GameState.Boot;
+        private GameState _stateBeforePause = GameState.Boot;
+
+        #endregion
+
+        #region Properties
+
+        /// <summary>
+        /// The current game state.
+        /// </summary>
+        public GameState CurrentState => _currentState;
+
+        /// <summary>
+        /// The previous game state (before the last transition).
+        /// </summary>
+        public GameState PreviousState => _previousState;
+
+        /// <summary>
+        /// True if the game is currently in the Paused state.
+        /// </summary>
+        public bool IsPaused => _currentState == GameState.Paused;
+
+        /// <summary>
+        /// True if the game is in an active gameplay state (Market, Kitchen, or MamieChallenge).
+        /// </summary>
+        public bool IsPlaying =>
+            _currentState == GameState.Market ||
+            _currentState == GameState.Kitchen ||
+            _currentState == GameState.MamieChallenge;
+
+        #endregion
+
+        #region Unity Lifecycle
+
+        protected override void OnSingletonInitialized()
+        {
+            Application.targetFrameRate = 60;
+            _currentState = GameState.Boot;
+
+            LogDebug("GameManager initialized. State: Boot");
+        }
+
+        private void OnEnable()
+        {
+            GameEvents.Subscribe<GameEvents.PauseStateChangedEvent>(OnPauseStateChanged);
+            GameEvents.Subscribe<GameEvents.SceneLoadedEvent>(OnSceneLoaded);
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.Unsubscribe<GameEvents.PauseStateChangedEvent>(OnPauseStateChanged);
+            GameEvents.Unsubscribe<GameEvents.SceneLoadedEvent>(OnSceneLoaded);
+        }
+
+        #endregion
+
+        #region State Machine
+
+        /// <summary>
+        /// Transitions the game to a new state. Validates the transition,
+        /// updates the state, and publishes a GameStateChangedEvent.
+        ///
+        /// Invalid transitions are logged as warnings and ignored.
+        /// </summary>
+        /// <param name="newState">The target state to transition to.</param>
+        /// <returns>True if the transition was successful, false if invalid.</returns>
+        public bool ChangeState(GameState newState)
+        {
+            if (_currentState == newState)
+            {
+                LogDebug($"ChangeState ignored: already in {newState}");
+                return false;
+            }
+
+            if (!IsValidTransition(_currentState, newState))
+            {
+                Debug.LogWarning(
+                    $"[GameManager] Invalid state transition: {_currentState} -> {newState}. Transition blocked.");
+                return false;
+            }
+
+            _previousState = _currentState;
+            _currentState = newState;
+
+            LogDebug($"State transition: {_previousState} -> {_currentState}");
+
+            OnStateExit(_previousState);
+            OnStateEnter(_currentState);
+
+            GameEvents.Publish(new GameEvents.GameStateChangedEvent
+            {
+                PreviousState = _previousState,
+                NewState = _currentState
+            });
+
+            return true;
+        }
+
+        /// <summary>
+        /// Returns the current game state.
+        /// </summary>
+        public GameState GetCurrentState()
+        {
+            return _currentState;
+        }
+
+        /// <summary>
+        /// Pauses the game. Stores the current state for resume.
+        /// </summary>
+        public void PauseGame()
+        {
+            if (_currentState == GameState.Paused)
+            {
+                LogDebug("PauseGame ignored: already paused.");
+                return;
+            }
+
+            if (!IsPlaying)
+            {
+                LogDebug($"PauseGame ignored: cannot pause in state {_currentState}.");
+                return;
+            }
+
+            _stateBeforePause = _currentState;
+            ChangeState(GameState.Paused);
+        }
+
+        /// <summary>
+        /// Resumes the game from pause. Restores the state that was active before pausing.
+        /// </summary>
+        public void ResumeGame()
+        {
+            if (_currentState != GameState.Paused)
+            {
+                LogDebug("ResumeGame ignored: not currently paused.");
+                return;
+            }
+
+            ChangeState(_stateBeforePause);
+        }
+
+        /// <summary>
+        /// Resets the game state to MainMenu. Used when returning from gameplay or results.
+        /// </summary>
+        public void ReturnToMainMenu()
+        {
+            ChangeState(GameState.Loading);
+            // SceneLoader will handle loading the main menu scene,
+            // then ChangeState(GameState.MainMenu) is called on scene load completion.
+        }
+
+        /// <summary>
+        /// Called when boot initialization is complete. Transitions to MainMenu.
+        /// Should be called by AppInitializer after all systems are ready.
+        /// </summary>
+        public void OnBootComplete()
+        {
+            if (_currentState == GameState.Boot)
+            {
+                ChangeState(GameState.MainMenu);
+            }
+        }
+
+        #endregion
+
+        #region State Transition Validation
+
+        /// <summary>
+        /// Validates whether a state transition is allowed.
+        /// Returns true for valid transitions, false for invalid ones.
+        /// </summary>
+        private bool IsValidTransition(GameState from, GameState to)
+        {
+            // Pausing: allowed from any gameplay state
+            if (to == GameState.Paused)
+            {
+                return from == GameState.Market ||
+                       from == GameState.Kitchen ||
+                       from == GameState.MamieChallenge;
+            }
+
+            // Resuming: only from Paused back to a gameplay state
+            if (from == GameState.Paused)
+            {
+                return to == GameState.Market ||
+                       to == GameState.Kitchen ||
+                       to == GameState.MamieChallenge;
+            }
+
+            switch (from)
+            {
+                case GameState.Boot:
+                    return to == GameState.MainMenu;
+
+                case GameState.MainMenu:
+                    return to == GameState.Loading;
+
+                case GameState.Loading:
+                    return to == GameState.MainMenu ||
+                           to == GameState.Market ||
+                           to == GameState.Kitchen ||
+                           to == GameState.MamieChallenge ||
+                           to == GameState.Results;
+
+                case GameState.Market:
+                    return to == GameState.Loading ||
+                           to == GameState.Results;
+
+                case GameState.Kitchen:
+                    return to == GameState.Loading ||
+                           to == GameState.Results;
+
+                case GameState.MamieChallenge:
+                    return to == GameState.Loading ||
+                           to == GameState.Results;
+
+                case GameState.Results:
+                    return to == GameState.Loading ||
+                           to == GameState.MainMenu;
+
+                default:
+                    return false;
+            }
+        }
+
+        #endregion
+
+        #region State Enter/Exit Hooks
+
+        /// <summary>
+        /// Called when entering a new state. Override-friendly hook for state-specific setup.
+        /// </summary>
+        private void OnStateEnter(GameState state)
+        {
+            switch (state)
+            {
+                case GameState.Paused:
+                    Time.timeScale = 0f;
+                    break;
+
+                case GameState.Boot:
+                case GameState.MainMenu:
+                case GameState.Loading:
+                case GameState.Market:
+                case GameState.Kitchen:
+                case GameState.MamieChallenge:
+                case GameState.Results:
+                    Time.timeScale = 1f;
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Called when exiting a state. Override-friendly hook for state-specific cleanup.
+        /// </summary>
+        private void OnStateExit(GameState state)
+        {
+            switch (state)
+            {
+                case GameState.Paused:
+                    Time.timeScale = 1f;
+                    break;
+            }
+        }
+
+        #endregion
+
+        #region Event Handlers
+
+        private void OnPauseStateChanged(GameEvents.PauseStateChangedEvent evt)
+        {
+            if (evt.IsPaused)
+            {
+                PauseGame();
+            }
+            else
+            {
+                ResumeGame();
+            }
+        }
+
+        private void OnSceneLoaded(GameEvents.SceneLoadedEvent evt)
+        {
+            LogDebug($"Scene loaded: {evt.SceneName} (Additive: {evt.IsAdditive})");
+        }
+
+        #endregion
+
+        #region Debug
+
+        private void LogDebug(string message)
+        {
+            if (_enableDebugLogs)
+            {
+                Debug.Log($"[GameManager] {message}");
+            }
+        }
+
+        #endregion
+    }
+}
