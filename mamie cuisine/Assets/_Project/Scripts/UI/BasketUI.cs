@@ -43,6 +43,26 @@ namespace MamieCuisine.UI
         /// </summary>
         public void Initialize(BasketManager basketManager)
         {
+            Debug.Log("[BasketUI] Initialize called");
+
+            if (basketManager == null)
+            {
+                Debug.LogError("[BasketUI] Initialize called with null basketManager!");
+                return;
+            }
+
+            if (_ingredientContainer == null)
+            {
+                Debug.LogError("[BasketUI] _ingredientContainer is null! Cannot create ingredient rows.");
+                return;
+            }
+
+            if (_ingredientRowPrefab == null)
+            {
+                Debug.LogError("[BasketUI] _ingredientRowPrefab is null! Cannot create ingredient rows.");
+                return;
+            }
+
             _basketManager = basketManager;
 
             // Subscribe to basket events
@@ -51,6 +71,8 @@ namespace MamieCuisine.UI
 
             // Clear any existing rows
             ClearAllRows();
+
+            Debug.Log("[BasketUI] Initialize complete - ready to display ingredients");
         }
 
         /// <summary>
@@ -59,9 +81,12 @@ namespace MamieCuisine.UI
         /// </summary>
         private void OnIngredientCollected(string ingredientName, int newCount, bool isCapped)
         {
+            Debug.Log($"[BasketUI] OnIngredientCollected: {ingredientName} = {newCount}/8 (capped: {isCapped})");
+
             // Create row if it doesn't exist
             if (!_ingredientRows.ContainsKey(ingredientName))
             {
+                Debug.Log($"[BasketUI] Creating new row for {ingredientName}");
                 CreateIngredientRow(ingredientName);
             }
 

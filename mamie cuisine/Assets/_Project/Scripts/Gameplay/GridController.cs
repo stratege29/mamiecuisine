@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using MamieCuisine.Utils;
 
@@ -22,6 +23,10 @@ namespace MamieCuisine.Gameplay
         [Header("References (optional, auto-created if null)")]
         [SerializeField] private TileView _tilePrefab;
 
+        [Header("Concurrent Matching")]
+        [SerializeField] private bool _enableInputQueuing = true;
+        [SerializeField] private int _maxQueuedSwipes = 3;
+
         private GridData _gridData;
         private GridView _gridView;
         private TilePoolManager _poolManager;
@@ -29,10 +34,37 @@ namespace MamieCuisine.Gameplay
         private GravitySystem _gravitySystem;
         private bool _isAnimating;
 
+        // Input queue for concurrent matching
+        private Queue<(Vector2Int from, Vector2Int to)> _swipeQueue = new Queue<(Vector2Int, Vector2Int)>();
+        private bool _isProcessingQueue;
+
         public GridData GridData => _gridData;
         public int Cols => _cols;
         public int Rows => _rows;
         public bool IsAnimating => _isAnimating;
+
+        /// <summary>
+        /// Event fired when a valid swap completes (before gravity/cascades).
+        /// Parameters: (from position, to position)
+        /// </summary>
+        public System.Action<Vector2Int, Vector2Int> OnValidSwapComplete;
+
+        /// <summary>
+        /// Locks input processing (used during cascade processing by MarketGameManager).
+        /// </summary>
+        public void LockInput()
+        {
+            _inputManager.IsLocked = true;
+        }
+
+        /// <summary>
+        /// Unlocks input and processes any queued swipes.
+        /// </summary>
+        public void UnlockInput()
+        {
+            _inputManager.IsLocked = false;
+            ProcessQueuedSwipe();
+        }
 
         private void Start()
         {
@@ -92,6 +124,22 @@ namespace MamieCuisine.Gameplay
 
         private void OnSwipeDetected(Vector2Int from, Vector2Int to)
         {
+            // If concurrent matching enabled and currently animating, queue the input
+            if (_isAnimating && _enableInputQueuing)
+            {
+                if (_swipeQueue.Count < _maxQueuedSwipes)
+                {
+                    _swipeQueue.Enqueue((from, to));
+                    Debug.Log($"[GridController] Queued swipe ({from} → {to}). Queue size: {_swipeQueue.Count}");
+                }
+                else
+                {
+                    Debug.Log($"[GridController] Swipe queue full ({_maxQueuedSwipes}), ignoring input");
+                }
+                return;
+            }
+
+            // If not queuing or not animating, reject input during animation
             if (_isAnimating) return;
 
             // Validate positions
@@ -100,6 +148,29 @@ namespace MamieCuisine.Gameplay
             if (!GridData.AreAdjacent(from, to)) return;
 
             StartCoroutine(PerformSwap(from, to));
+        }
+
+        /// <summary>
+        /// Processes the next queued swipe if available.
+        /// </summary>
+        private void ProcessQueuedSwipe()
+        {
+            if (_isProcessingQueue || _swipeQueue.Count == 0) return;
+            if (_isAnimating) return;
+
+            _isProcessingQueue = true;
+
+            var (from, to) = _swipeQueue.Dequeue();
+            Debug.Log($"[GridController] Processing queued swipe ({from} → {to}). Remaining: {_swipeQueue.Count}");
+
+            // Validate positions (grid may have changed since queuing)
+            if (_gridData.IsValidPosition(from) && _gridData.IsValidPosition(to) &&
+                !_gridData.GetCell(from).IsEmpty && GridData.AreAdjacent(from, to))
+            {
+                StartCoroutine(PerformSwap(from, to));
+            }
+
+            _isProcessingQueue = false;
         }
 
         private IEnumerator PerformSwap(Vector2Int from, Vector2Int to)
@@ -160,15 +231,24 @@ namespace MamieCuisine.Gameplay
 
                 _isAnimating = false;
                 _inputManager.IsLocked = false;
+
+                // Process next queued swipe if any
+                ProcessQueuedSwipe();
                 yield break;
             }
 
-            // Valid swap: Apply gravity (fills any gaps)
-            if (_gravitySystem.HasEmptyCells())
+            // Valid swap: Notify listeners (MarketGameManager will handle cascades)
+            OnValidSwapComplete?.Invoke(from, to);
+
+            // Apply gravity (fills any gaps) - only for prototype mode without MarketGameManager
+            if (OnValidSwapComplete == null && _gravitySystem.HasEmptyCells())
                 yield return StartCoroutine(_gravitySystem.ApplyGravity());
 
             _isAnimating = false;
             _inputManager.IsLocked = false;
+
+            // Process next queued swipe if any
+            ProcessQueuedSwipe();
         }
 
         #endregion

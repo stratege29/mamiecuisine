@@ -73,6 +73,9 @@ namespace MamieCuisine.Gameplay
                 // Subscribe to cascade events
                 _cascadeController.OnTilesDestroyed += OnTilesDestroyed;
                 _cascadeController.OnCascadeComplete += OnCascadeComplete;
+
+                // Subscribe to swap events
+                _gridController.OnValidSwapComplete += OnSwapComplete;
             }
 
             // Initialize UI (using GetComponent to avoid assembly dependency)
@@ -131,10 +134,16 @@ namespace MamieCuisine.Gameplay
         {
             _isProcessingCascade = true;
 
+            // Lock input during cascade processing (queues will buffer swipes)
+            _gridController.LockInput();
+
             // Process cascades (destroy → gravity → spawn → repeat)
             yield return StartCoroutine(_cascadeController.ProcessCascades());
 
             _isProcessingCascade = false;
+
+            // Unlock input and process any queued swipes
+            _gridController.UnlockInput();
         }
 
         /// <summary>
@@ -264,6 +273,11 @@ namespace MamieCuisine.Gameplay
             {
                 _cascadeController.OnTilesDestroyed -= OnTilesDestroyed;
                 _cascadeController.OnCascadeComplete -= OnCascadeComplete;
+            }
+
+            if (_gridController != null)
+            {
+                _gridController.OnValidSwapComplete -= OnSwapComplete;
             }
         }
     }
