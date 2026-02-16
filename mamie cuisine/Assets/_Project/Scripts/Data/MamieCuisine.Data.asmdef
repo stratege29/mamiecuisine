@@ -2,7 +2,6 @@
     "name": "MamieCuisine.Data",
     "rootNamespace": "MamieCuisine.Data",
     "references": [
-        "MamieCuisine.Core",
         "MamieCuisine.Utils"
     ],
     "includePlatforms": [],

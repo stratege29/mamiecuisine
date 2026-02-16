@@ -4,7 +4,9 @@
     "references": [
         "MamieCuisine.Core",
         "MamieCuisine.Utils",
+        "MamieCuisine.Data",
         "MamieCuisine.Gameplay",
+        "MamieCuisine.Economy",
         "Unity.TextMeshPro",
         "Unity.InputSystem"
     ],

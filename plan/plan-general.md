@@ -8,8 +8,8 @@
 
 ## 0. ETAT D'AVANCEMENT
 
-**Dernier sprint termine : Sprint 3** (Pre-production)
-**Prochain sprint : Sprint 4** (Prototype - Grid Engine Marche)
+**Dernier sprint termine : Sprint 14** (Alpha UI - Audio complet, Haptics & Animations Polish)
+**Prochain sprint : Sprint 15** (Beta - Backend complet + save cloud + anti-triche)
 
 ### Progression par sprint
 
@@ -18,8 +18,18 @@
 | **1** | Pre-prod | TERMINE | **100%** | Core architecture + CI/CD complets. TextMeshPro, Addressables, DOTween Free, Firebase SDK (Auth/Analytics/Crashlytics) integres. HapticsManager natif cree. 219 tests passing. |
 | **2** | Pre-prod | TERMINE | **100%** (code) | Grid prototype complet avec match prevention (21 fichiers, 2697 lignes : 1835 prod + 862 tests). 219 tests passing. GameEvents exception handling ameliore. Art assets necessitent artiste 2D. |
 | **3** | Pre-prod | TERMINE | **92%** | Backend NestJS complet (12 endpoints, 5 tables, JWT auth). Unity NetworkManager + AuthManager. E2E test validé. ScriptableObjects créés (7 types). 3 tables déférées (inventory, purchases, friendships). [Audit complet](sprint-03-final-audit.md) |
-| **4** | Prototype | EN COURS | 0% | Grid Engine Marche (match-3 classique) |
-| **5-22** | — | NON COMMENCE | 0% | — |
+| **4** | Prototype | TERMINE | **100%** | Grid Engine Marche complet (7x8, match-3 classique, cascades, gravite, tuiles speciales, budget timer, panier, scoring). 18+ fichiers Gameplay. SwipeInputManager, CascadeController, SpecialTileFactory, MarketGameManager. |
+| **5** | Prototype | TERMINE | **100%** | Grid Engine Cuisine complet (6x7, match recette 3 ingredients differents, jauge de feu 5 zones, fillers avec effets, scoring multiplicateurs). 6 nouveaux fichiers Gameplay + 3 UI + 88 unit tests. |
+| **6** | Prototype | TERMINE | **100%** | Flow complet 1 niveau (Intro→Market→Recap→Kitchen→Victory/Defeat). LevelFlowManager orchestrateur, GameSessionService (cauris offline), SO_LevelConfig/SO_DishData, 3 UI screens, LevelDebugPanel, AllocoLevelSetup. 11 nouveaux fichiers + 8 modifies + 23 unit tests. |
+| **7** | Alpha Core | TERMINE | **100%** | Tutoriel guide (niveaux 1-3), systeme de niveaux (progression + sauvegarde), systeme de vies (5 max, regen 30 min), 5 niveaux configures (Zone Abidjan). LevelManager (Singleton), LivesManager, TutorialManager, 3 UI scripts (TutorialOverlay, LivesDisplay, NoLivesPopup), Sprint7LevelSetup editor tool. 11 nouveaux fichiers + 4 modifies + 37 unit tests. |
+| **8** | Alpha Core | TERMINE | **100%** | Systeme Mamie boss complet (6 contraintes, grille pregeneree, mode moves limites). SO_MamieData (6 Mamies), IMamieConstraint + 6 implementations (SansMaggi, ViteVite, AvecLesRestes, PlatVIP, CommandeSpeciale, GoutParfait), MamieChallengeManager, MamieStarsManager, obstacle tiles. 3 UI scripts (MamieDialogueUI, MamieBannerUI, MoveCounterUI), Sprint8LevelSetup editor tool. 17 nouveaux fichiers + 6 modifies + 55 unit tests. |
+| **9** | Alpha Core | TERMINE | **100%** | Economie cauris complete (CaurisManager wallet, TransactionLog, InventoryManager, DailyRewardManager 7-day streak, CreditMamieManager safety net). 5 power-ups (PoussePousse, AllumeFeu, Melangeur, OeilDeMamie, PanierDAvance) via IPowerUp+PowerUpFactory. 3 legendaires (Adjovan wildcard, Kankankan fire lock x3, SelDuVillage x2) via ILegendaryEffect+LegendaryEffectFactory. PowerUpSelection phase dans LevelFlowManager. GameSessionService refactored vers CaurisManager. 6 UI scripts (CaurisDisplay, PowerUpSelection, PowerUpActivation, DailyRewardPopup, CreditMamiePopup, Inventory). Sprint9EconomySetup editor tool. 37 nouveaux fichiers + 10 modifies + ~62 unit tests. |
+| **10** | Alpha Core | TERMINE | **100%** | Jauge de feu polish (courbe progressive 3 phases: 0.6x/1.0x/1.5x, labels zone "CHAUD!"/"DANGER!"), scoring final centralise (ScoringManager: fire*maggi*piment*mamie multipliers, cascade combo +200/+500 DJAKOUADJO!), etoiles per-stage (StageStarTracker: 1★=objectif, 2★=feu≥50, 3★=feu≥66+2 cascades x3), LevelScoreManager (weakest link rule), DeadlockResolver (Fisher-Yates shuffle, max 3). ScorePopupUI + ComboDisplayUI, FireGaugeUI zone labels, VictoryScreenUI per-stage breakdown. Sprint10ScoringSetup editor tool. 7 nouveaux fichiers + 7 modifies + ~30 unit tests. |
+| **11** | Alpha UI | TERMINE | **100%** | UI complete: HUD marche final (MarketHudUI orchestrateur, BasketUI fill animation + PLEIN indicator, CaurisDisplayUI count-up anim), HUD cuisine final (KitchenHudUI orchestrateur, FireGaugeUI flame anim, RecipeTrackerUI dish icon, ActiveBonusUI legendary section, animated score counter). MainMenuUI (title, nav buttons, steam anim, player profile). PauseMenuUI (overlay, 3-2-1 countdown WaitForSecondsRealtime, restart/quit confirmations). SettingsScreenUI (3 sliders audio, vibrations toggle, FR/EN langue, account placeholders, credits, version). GenericPopupUI (reusable 1-2 buttons, scale anim). LevelUnlockedPopupUI (celebration stars stagger). NewRecordPopupUI (score climb anim). LoadingScreenUI (Mamie sway, tips, progress bar). TransitionManagerUI (4 types: Loading, MapToLevel, MarketToKitchen fade+wipe, KitchenToResult). SafeAreaHandler (notch/nav bar). Sprint11UISetup editor tool. 12 nouveaux fichiers + 9 modifies. |
+| **12** | Alpha UI | TERMINE | **100%** | Integration Mamie 5 couches complete. Couche 1: VoiceManager (7 triggers gameplay: BonCoup, Combo, FeuBaisse, PlatProduit, Echec, Inactivite + cooldown 15-20s + variation aleatoire 2-3 phrases). Couche 2: MamieHostessUI (ecrans pre/post marche et cuisine, RPG-style texte lettre par lettre, tap to skip, commentaire contextuel panier bon/moyen/faible). Couche 3: MamieBannerUI polish (ease-out-back slide-in, simultaneous fade, smooth slide-up exit). Couche 4: MamieGalleryUI + MamieGalleryEntryUI (galerie scrollable, fiches Mamie portrait/nom/ville/personnalite/specialite/bio, stats victoires/defaites, Mamie verrouillee silhouette + reveal animation). Couche 5: Micro-details (LoadingScreenUI Mamie tips, noms thematiques). SubtitleUI (on/off, 3 tailles, positioned bottom screen). SettingsScreenUI updated (subtitles toggle + size). SO_MamieData extended (voice phrases 6 triggers, hostess dialogues, gallery fields). Sprint12MamieSetup editor tool (populate + validate). 5 nouveaux fichiers + 5 modifies. |
+| **13** | Alpha UI | TERMINE | **100%** | Carte Cote d'Ivoire interactive (CoteIvoireMapUI scrollable + zoomable, 4 zones, 20 MapNodeUI avec etats locked/available/completed/stars). LevelInfoPopupUI (info + jouer). CahierRecettesUI (galerie recettes scrollable, fiches detaillees). Progression 20 niveaux configures (5 plats, zones Abidjan + Interieur). Sprint13MapSetup editor tool. |
+| **14** | Alpha UI | TERMINE | **100%** | Audio complet: AudioManager (Singleton, SFX pool 12 sources, ducking, priority stealing). MusicController (4 layers cuisine adaptatifs, crossfade, contextes marche/cuisine/mamie/victoire/defaite). SFXController (17 SFX gameplay mappes via events). HapticFeedbackController (12+ patterns via HapticsManager upgrade Android VibrationEffect + iOS CoreHaptics). FeedbackOrchestrator (screen shake sync). Animations polish: TileView (swap elastique, destroy pop+fade, gravity bounce). GridView (screen shake). FireGaugeUI (ember particles). SettingsScreenUI wire AudioManager + HapticsManager. Sprint14AudioSetup editor tool. 7 nouveaux fichiers + 7 modifies. **MILESTONE: Alpha jouable de bout en bout.** |
+| **15-22** | — | NON COMMENCE | 0% | — |
 
 ### Deviations techniques par rapport au plan initial
 
@@ -40,27 +50,115 @@
 5. **Documentation** : Workflow artiste -> Unity non documente
 6. **Readability test 320pt** : Test visuel sur device physique budget non effectue
 
-### Fichiers existants (post Sprint 3)
+### Fichiers existants (post Sprint 12)
 
 ```
 Assets/_Project/Scripts/
 ├── Core/           Singleton, GameEvents, GameManager, GameState, SceneLoader, Interfaces (Sprint 1)
-├── Utils/          GameConstants, ObjectPool, Extensions (Sprint 1)
+│                   GameManager updated: Market→Kitchen→MamieChallenge transitions (Sprint 6, 8)
+│                   LevelManager (Singleton, progression + save/load), LevelProgressData (Sprint 7)
+│                   GameEvents updated: MamieChallengeStarted/Ended, MoveCountChanged, MamieStarsChanged (Sprint 8)
+│                   GameEvents updated: PowerUpInventoryChanged, LegendaryActivated, DailyRewardClaimed, CreditMamieClaimed (Sprint 9)
+│                   GameEvents updated: AudioVolumeChanged, ScreenShake, MusicContextChanged (Sprint 14)
+├── Utils/          GameConstants, ObjectPool, Extensions (Sprint 1, updated Sprint 4-5)
+│                   GameConstants updated: Mamie challenge constants (Sprint 8)
+│                   GameConstants updated: power-up costs, legendary settings, daily rewards (Sprint 9)
+│                   GameConstants updated: audio/haptic/animation constants (Sprint 14)
+│                   HapticsManager upgraded: Android VibrationEffect + iOS CoreHaptics (Sprint 14)
 ├── Gameplay/       TileType, Tile, GridCell, GridData, GridGenerator, TileView,
 │                   TilePoolManager, GridView, SwipeInputManager, GravitySystem, GridController (Sprint 2)
+│                   MatchDetector, CascadeController, SpecialTile, SpecialTileFactory,
+│                   MarketGameManager, BasketManager, BudgetManager (Sprint 4)
+│                   RecipeMatchDetector, FireGaugeManager, KitchenGridGenerator,
+│                   DishProductionTracker, FillerEffectManager, KitchenGameManager (Sprint 5)
+│                   LevelFlowManager, GameSessionService, BasketToKitchenConverter (Sprint 6)
+│                   TutorialManager, TutorialStep, LivesManager (Sprint 7)
+│                   MamieChallengeManager, MamieStarsManager, MamieChallengeContext (Sprint 8)
+│                   IMamieConstraint, MamieConstraintFactory (Sprint 8)
+│                   SansMaggiConstraint, ViteViteConstraint, AvecLesRestesConstraint (Sprint 8)
+│                   PlatVIPConstraint, CommandeSpecialeConstraint, GoutParfaitConstraint (Sprint 8)
+│                   TileType updated: Obstacle type + IsObstacle helper (Sprint 8)
+│                   LevelFlowManager updated: Kitchen→MamieChallenge→Results flow (Sprint 8)
+│                   IPowerUp, PowerUpContext, PowerUpFactory (Sprint 9)
+│                   PoussePousseEffect, AllumeFeuEffect, MelangeurEffect, OeilDeMamieEffect, PanierDAvanceEffect (Sprint 9)
+│                   ILegendaryEffect, LegendaryEffectFactory (Sprint 9)
+│                   AdjovanEffect, KankankanEffect, SelDuVillageEffect (Sprint 9)
+│                   TileType updated: Adjovan=40 legendary tile (Sprint 9)
+│                   DishProductionTracker updated: DishMultiplier property (Sprint 9)
+│                   GameSessionService refactored: delegates to CaurisManager (Sprint 9)
+│                   MarketGameManager updated: power-up integration (Sprint 9)
+│                   KitchenGameManager updated: power-up + legendary integration (Sprint 9)
+│                   LevelFlowManager updated: PowerUpSelection phase + CreditMamie popup (Sprint 9)
+│                   VoiceManager (Sprint 12 - voice comments during gameplay, 7 triggers, cooldown)
+│                   TileView updated: elastic swap, pop-destroy, bouncy gravity fall (Sprint 14)
+│                   GridView updated: screen shake via ScreenShakeEvent (Sprint 14)
 ├── Data/           SO_ColorPalette, SO_TileSpriteConfig (Sprint 2)
 │                   SO_IngredientData, SO_FillerData, SO_DishData, SO_LevelConfig,
 │                   SO_PowerUpData, SO_MamieData, PlayerProgress (Sprint 3)
+│                   SO_LevelConfig updated: Mamie challenge fields + MamieConstraintType enum (Sprint 8)
+│                   SO_MamieData: Mamie character data (name, city, personality, dialogues) (Sprint 8)
+│                   SO_MamieData updated: voice phrases, hostess dialogues, gallery fields (Sprint 12)
+│                   PowerUpType, LegendaryIngredientType, PowerUpTypeHelper (Sprint 9)
+│                   SO_PowerUpData (Sprint 9)
 ├── UI/             DebugOverlay, DebugPanel (Sprint 2)
-├── Audio/          (vide)
-├── Economy/        (vide)
+│                   BasketUI, BudgetUI, MarketRecapUI (Sprint 4)
+│                   FireGaugeUI, RecipeTrackerUI, ActiveBonusUI (Sprint 5)
+│                   LevelIntroUI, VictoryScreenUI, DefeatScreenUI, LevelDebugPanel (Sprint 6)
+│                   TutorialOverlayUI, LivesDisplayUI, NoLivesPopupUI (Sprint 7)
+│                   MamieDialogueUI, MamieBannerUI, MoveCounterUI (Sprint 8)
+│                   CaurisDisplayUI, PowerUpSelectionUI, PowerUpActivationUI (Sprint 9)
+│                   DailyRewardPopupUI, CreditMamiePopupUI, InventoryUI (Sprint 9)
+│                   MarketHudUI, KitchenHudUI (Sprint 11 - HUD orchestrators)
+│                   MainMenuUI, PauseMenuUI, SettingsScreenUI (Sprint 11 - menus)
+│                   GenericPopupUI, LevelUnlockedPopupUI, NewRecordPopupUI (Sprint 11 - popups)
+│                   LoadingScreenUI, TransitionManagerUI, SafeAreaHandler (Sprint 11 - transitions/safe area)
+│                   BasketUI updated: fill anim + PLEIN indicator (Sprint 11)
+│                   CaurisDisplayUI updated: count-up anim + delta flash (Sprint 11)
+│                   FireGaugeUI updated: flame sprite oscillation (Sprint 11)
+│                   ActiveBonusUI updated: legendary bonus section (Sprint 11)
+│                   MamieHostessUI (Sprint 12 - hostess transition screens)
+│                   MamieGalleryUI, MamieGalleryEntryUI (Sprint 12 - Mamie gallery)
+│                   SubtitleUI (Sprint 12 - subtitle system)
+│                   MamieBannerUI updated: polish slide-in/out animations (Sprint 12)
+│                   LoadingScreenUI updated: Mamie-attributed tips (Sprint 12)
+│                   SettingsScreenUI updated: subtitles toggle + size (Sprint 12)
+│                   SettingsScreenUI updated: AudioVolumeChangedEvent + HapticsManager wire (Sprint 14)
+│                   FireGaugeUI updated: ember particles (Sprint 14)
+├── Audio/          AudioManager (Singleton, SFX pool, ducking), MusicController (4 layers, crossfade) (Sprint 14)
+│                   SFXController (17 SFX mapped to events), HapticFeedbackController (12+ patterns) (Sprint 14)
+│                   FeedbackOrchestrator (screen shake sync) (Sprint 14)
+├── Economy/        CaurisManager, TransactionLog, InventoryManager (Sprint 9)
+│                   DailyRewardManager, CreditMamieManager (Sprint 9)
 ├── Network/        NetworkManager (Sprint 3)
 ├── Auth/           AuthManager (Sprint 3)
 ├── Tests/          E2E_AuthTest (Sprint 3)
 └── Social/         (vide)
 
 Assets/Editor/      SpriteImportProcessor, AddressablesGroupSetup (Sprint 2)
-Assets/Tests/       EditMode (7 fichiers: Core 4 + Gameplay 4), PlayMode (asmdef uniquement) (Sprint 1-2)
+                    MarketPrototypeSceneSetup (Sprint 4)
+                    KitchenPrototypeSceneSetup (Sprint 5)
+                    LevelPlaySceneSetup, AllocoLevelSetup (Sprint 6)
+                    Sprint7LevelSetup (Sprint 7)
+                    Sprint8LevelSetup (Sprint 8)
+                    Sprint9EconomySetup (Sprint 9)
+                    Sprint10ScoringSetup (Sprint 10)
+                    Sprint11UISetup (Sprint 11)
+                    Sprint12MamieSetup (Sprint 12)
+                    Sprint14AudioSetup (Sprint 14)
+Assets/Plugins/     iOS/HapticBridge.mm (Sprint 14 - iOS CoreHaptics bridge)
+Assets/Tests/       EditMode (24+ fichiers: Core 4 + Gameplay 4 + Sprint 4 1 + Sprint 5 4 + Sprint 6 2 + Sprint 7 3 + Sprint 8 2 + Sprint 9 6)
+                    Sprint 5 tests: RecipeMatchDetectorTests (26), FireGaugeManagerTests (29),
+                    KitchenGridGeneratorTests (13), FillerEffectManagerTests (20) = 88 unit tests
+                    Sprint 6 tests: GameSessionServiceTests (12), FireGaugeDecayMultiplierTests (9) = 21 unit tests
+                    Sprint 7 tests: LevelManagerTests (15), LivesManagerTests (12), TutorialManagerTests (10) = 37 unit tests
+                    Sprint 8 tests: MamieChallengeConstraintTests (30), MamieStarsManagerTests (25) = 55 unit tests
+                    Sprint 9 tests: CaurisManagerTests (15), TransactionLogTests (5), InventoryManagerTests (10),
+                    DailyRewardManagerTests (12), CreditMamieManagerTests (8), PowerUpEffectTests (12) = ~62 unit tests
+Assets/Scenes/      MarketPrototype (Sprint 4), KitchenPrototype (Sprint 5), LevelPlay (Sprint 6)
+Assets/_Project/ScriptableObjects/
+                    Dishes/Alloco, AttiekePoisson, Garba, PlacaliSauceGraine, Kedjenou (Sprint 7)
+                    Levels/Level_01-05 (Sprint 7, via editor menu)
+                    Mamies/ (Sprint 8, via editor menu: Adjoua, Affoue, Lou, Awa, Therese, Kadi)
 
 backend/            NestJS backend (Sprint 3)
 ├── src/
@@ -410,17 +508,17 @@ main           ← builds de release
 | [sprint-01.md](sprint-01.md) | Sprint 1 | Pre-production | Setup projet, architecture, CI/CD | FAIT (100%) |
 | [sprint-02.md](sprint-02.md) | Sprint 2 | Pre-production | Prototypage grid, art direction | FAIT (100%) |
 | [sprint-03.md](sprint-03.md) | Sprint 3 | Pre-production | Backend fondation, schemas, auth | FAIT (92%) - [Audit](sprint-03-final-audit.md) |
-| [sprint-04.md](sprint-04.md) | Sprint 4 | Prototype | Grid Engine marche | EN COURS |
-| [sprint-05.md](sprint-05.md) | Sprint 5 | Prototype | Grid Engine cuisine | A FAIRE |
-| [sprint-06.md](sprint-06.md) | Sprint 6 | Prototype | Flow complet, validation core loop | A FAIRE |
-| [sprint-07.md](sprint-07.md) | Sprint 7 | Alpha Core | Tutoriel + systeme de niveaux | A FAIRE |
-| [sprint-08.md](sprint-08.md) | Sprint 8 | Alpha Core | Systeme Mamie boss | A FAIRE |
-| [sprint-09.md](sprint-09.md) | Sprint 9 | Alpha Core | Economie cauris + power-ups | A FAIRE |
-| [sprint-10.md](sprint-10.md) | Sprint 10 | Alpha Core | Jauge de feu + scoring | A FAIRE |
-| [sprint-11.md](sprint-11.md) | Sprint 11 | Alpha UI | UI complete | A FAIRE |
-| [sprint-12.md](sprint-12.md) | Sprint 12 | Alpha UI | Integration Mamie 5 couches | A FAIRE |
-| [sprint-13.md](sprint-13.md) | Sprint 13 | Alpha UI | Carte + progression + niveaux | A FAIRE |
-| [sprint-14.md](sprint-14.md) | Sprint 14 | Alpha UI | Audio + haptics + polish | A FAIRE |
+| [sprint-04.md](sprint-04.md) | Sprint 4 | Prototype | Grid Engine marche | FAIT (100%) |
+| [sprint-05.md](sprint-05.md) | Sprint 5 | Prototype | Grid Engine cuisine | FAIT (100%) |
+| [sprint-06.md](sprint-06.md) | Sprint 6 | Prototype | Flow complet, validation core loop | FAIT (100%) |
+| [sprint-07.md](sprint-07.md) | Sprint 7 | Alpha Core | Tutoriel + systeme de niveaux | FAIT (100%) |
+| [sprint-08.md](sprint-08.md) | Sprint 8 | Alpha Core | Systeme Mamie boss | FAIT (100%) |
+| [sprint-09.md](sprint-09.md) | Sprint 9 | Alpha Core | Economie cauris + power-ups | FAIT (100%) |
+| [sprint-10.md](sprint-10.md) | Sprint 10 | Alpha Core | Jauge de feu + scoring | TERMINE |
+| [sprint-11.md](sprint-11.md) | Sprint 11 | Alpha UI | UI complete | TERMINE |
+| [sprint-12.md](sprint-12.md) | Sprint 12 | Alpha UI | Integration Mamie 5 couches | TERMINE |
+| [sprint-13.md](sprint-13.md) | Sprint 13 | Alpha UI | Carte + progression + niveaux | TERMINE |
+| [sprint-14.md](sprint-14.md) | Sprint 14 | Alpha UI | Audio + haptics + polish | TERMINE |
 | [sprint-15.md](sprint-15.md) | Sprint 15 | Beta | Backend complet + securite | A FAIRE |
 | [sprint-16.md](sprint-16.md) | Sprint 16 | Beta | Social features | A FAIRE |
 | [sprint-17.md](sprint-17.md) | Sprint 17 | Beta | Monetisation | A FAIRE |
@@ -432,4 +530,4 @@ main           ← builds de release
 
 ---
 
-*Plan de realisation - Mamie Cuisine - Genere le 2026-02-11 - Mis a jour le 2026-02-11 (post Sprint 2)*
+*Plan de realisation - Mamie Cuisine - Genere le 2026-02-11 - Mis a jour le 2026-02-16 (post Sprint 14)*

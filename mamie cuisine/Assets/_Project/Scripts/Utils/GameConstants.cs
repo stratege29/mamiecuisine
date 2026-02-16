@@ -36,8 +36,8 @@ namespace MamieCuisine.Utils
         /// <summary>Maximum number of different ingredient types in a single level recipe.</summary>
         public const int MAX_RECIPE_INGREDIENTS = 3;
 
-        /// <summary>Maximum number of ingredient types across the entire game.</summary>
-        public const int MAX_INGREDIENTS = 7;
+        /// <summary>Maximum number of ingredient types across the entire game (7 original + 17 Sprint 13).</summary>
+        public const int MAX_INGREDIENTS = 24;
 
         /// <summary>Number of filler types used in the kitchen grid.</summary>
         public const int FILLER_TYPES = 5;
@@ -45,13 +45,10 @@ namespace MamieCuisine.Utils
         /// <summary>Ingredient names (for reference; actual data should come from level config).</summary>
         public static readonly string[] INGREDIENT_NAMES = new string[]
         {
-            "Tomate",
-            "Oignon",
-            "Ail",
-            "Poisson",
-            "Viande",
-            "BananePlantain",
-            "Attieke"
+            "Tomate", "Oignon", "Ail", "Poisson", "Viande", "BananePlantain", "Attieke",
+            "Poulet", "Aubergine", "Igname", "Riz", "GrainePalme", "Gombo", "Epices",
+            "Huile", "Thon", "Placali", "FarineMais", "Sucre", "FarineMil", "PoissonFume",
+            "Crabe", "Arachide", "Sauce"
         };
 
         /// <summary>Filler names used in the kitchen grid.</summary>
@@ -182,16 +179,55 @@ namespace MamieCuisine.Utils
 
         #endregion
 
-        #region Star Thresholds
+        #region Star Thresholds (Legacy - see StageStarTracker for Sprint 10 criteria)
 
-        /// <summary>Minimum score for 1 star.</summary>
+        /// <summary>Minimum score for 1 star (legacy, kept for backward compat).</summary>
         public const int STAR_1_THRESHOLD = 1000;
 
-        /// <summary>Minimum score for 2 stars.</summary>
+        /// <summary>Minimum score for 2 stars (legacy, kept for backward compat).</summary>
         public const int STAR_2_THRESHOLD = 2500;
 
-        /// <summary>Minimum score for 3 stars.</summary>
+        /// <summary>Minimum score for 3 stars (legacy, kept for backward compat).</summary>
         public const int STAR_3_THRESHOLD = 5000;
+
+        #endregion
+
+        #region Sprint 10 - Star Criteria
+
+        /// <summary>Minimum average fire zone value for 2-star rating ("Good" zone = 50+).</summary>
+        public const float STAR_2_MIN_FIRE_AVERAGE = 50f;
+
+        /// <summary>Minimum average fire zone value for 3-star rating ("Hot" zone = 66+).</summary>
+        public const float STAR_3_MIN_FIRE_AVERAGE = 66f;
+
+        /// <summary>Minimum number of cascade x3+ chains required for 3-star rating.</summary>
+        public const int STAR_3_MIN_CASCADE_X3 = 2;
+
+        #endregion
+
+        #region Sprint 10 - Deadlock
+
+        /// <summary>Maximum number of automatic shuffles before declaring stage failure.</summary>
+        public const int DEADLOCK_MAX_SHUFFLES = 3;
+
+        /// <summary>Duration of the shuffle animation in seconds.</summary>
+        public const float DEADLOCK_SHUFFLE_DURATION = 0.5f;
+
+        #endregion
+
+        #region Sprint 10 - Score Feedback
+
+        /// <summary>Duration of floating score popup in seconds.</summary>
+        public const float SCORE_POPUP_DURATION = 1.0f;
+
+        /// <summary>Duration of combo text display in seconds.</summary>
+        public const float COMBO_TEXT_DURATION = 1.5f;
+
+        /// <summary>Duration of DJAKOUADJO mega combo celebration in seconds.</summary>
+        public const float DJAKOUADJO_DURATION = 2.5f;
+
+        /// <summary>Screen shake intensity for DJAKOUADJO effect.</summary>
+        public const float DJAKOUADJO_SHAKE_INTENSITY = 0.15f;
 
         #endregion
 
@@ -370,6 +406,274 @@ namespace MamieCuisine.Utils
 
         /// <summary>Minimum fire zone quality percentage for "Gout Parfait" challenge.</summary>
         public const float MAMIE_GOUT_PARFAIT_THRESHOLD = 0.80f;
+
+        /// <summary>Default number of obstacle tiles for "Sans Maggi" challenge.</summary>
+        public const int MAMIE_SANS_MAGGI_OBSTACLES = 5;
+
+        /// <summary>Default ingredient ratio for "Avec les Restes" challenge (low ingredients).</summary>
+        public const float MAMIE_RESTES_INGREDIENT_RATIO = 0.15f;
+
+        /// <summary>Default move limit for "Commande Speciale" challenge.</summary>
+        public const int MAMIE_COMMANDE_SPECIALE_MOVES = 15;
+
+        /// <summary>Mamie challenge: free retry (no life consumed, no cauris spent).</summary>
+        public const bool MAMIE_FREE_RETRY = true;
+
+        /// <summary>Duration of the Mamie dialogue banner display (seconds).</summary>
+        public const float MAMIE_BANNER_DURATION = 3f;
+
+        /// <summary>Speed of text scrolling in Mamie dialogue (characters per second).</summary>
+        public const float MAMIE_DIALOGUE_CHARS_PER_SECOND = 30f;
+
+        /// <summary>Cauris reward for Mamie challenge victory.</summary>
+        public const int MAMIE_VICTORY_CAURIS = 150;
+
+        /// <summary>Ingredient spawn rarity for kitchen/Mamie gravity refill (20% ingredients, 80% fillers).</summary>
+        public const float KITCHEN_INGREDIENT_RARITY = 0.20f;
+
+        #endregion
+
+        #region Tutorial
+
+        /// <summary>Number of levels that include tutorial guidance (levels 1-3).</summary>
+        public const int TUTORIAL_LEVELS_COUNT = 3;
+
+        /// <summary>Speed of the animated tutorial pointer bounce (cycles per second).</summary>
+        public const float TUTORIAL_POINTER_ANIM_SPEED = 1.5f;
+
+        /// <summary>Alpha of the dark overlay behind tutorial spotlight.</summary>
+        public const float TUTORIAL_OVERLAY_ALPHA = 0.7f;
+
+        /// <summary>Delay in seconds before showing the next tutorial step.</summary>
+        public const float TUTORIAL_STEP_DELAY = 0.5f;
+
+        #endregion
+
+        #region Power-Up Settings
+
+        /// <summary>Pousse-Pousse: bonus seconds added to market budget.</summary>
+        public const float POUSSE_POUSSE_BONUS_SECONDS = 5f;
+
+        /// <summary>Allume-Feu: fire gauge start value (Good zone = 66).</summary>
+        public const float ALLUME_FEU_START_VALUE = 66f;
+
+        /// <summary>Oeil de Mamie: number of uses per stage.</summary>
+        public const int OEIL_DE_MAMIE_USES = 2;
+
+        /// <summary>Oeil de Mamie: highlight duration in seconds.</summary>
+        public const float OEIL_DE_MAMIE_HIGHLIGHT_DURATION = 3f;
+
+        /// <summary>Panier d'Avance: count of each recipe ingredient pre-collected.</summary>
+        public const int PANIER_DAVANCE_COUNT_PER_INGREDIENT = 1;
+
+        #endregion
+
+        #region Legendary Ingredient Settings
+
+        /// <summary>Kankankan: duration of fire lock effect in seconds.</summary>
+        public const float KANKANKAN_DURATION = 20f;
+
+        /// <summary>Kankankan: dish production multiplier while active.</summary>
+        public const int KANKANKAN_DISH_MULTIPLIER = 3;
+
+        /// <summary>Sel du Village: duration of double dish effect in seconds.</summary>
+        public const float SEL_DU_VILLAGE_DURATION = 15f;
+
+        /// <summary>Sel du Village: dish production multiplier while active.</summary>
+        public const int SEL_DU_VILLAGE_DISH_MULTIPLIER = 2;
+
+        #endregion
+
+        #region Sprint 11 - UI
+
+        /// <summary>Duration of screen transitions in seconds (target < 1s).</summary>
+        public const float TRANSITION_DURATION = 0.6f;
+
+        /// <summary>Duration of the loading screen minimum display.</summary>
+        public const float LOADING_SCREEN_MIN_DURATION = 0.8f;
+
+        /// <summary>Resume countdown duration per digit (3-2-1).</summary>
+        public const float PAUSE_COUNTDOWN_INTERVAL = 0.8f;
+
+        /// <summary>Duration of cauris count-up animation.</summary>
+        public const float CAURIS_ANIM_DURATION = 0.5f;
+
+        /// <summary>Duration of basket fill animation per tick.</summary>
+        public const float BASKET_FILL_ANIM_DURATION = 0.3f;
+
+        /// <summary>Duration of "PLEIN" indicator bounce.</summary>
+        public const float PLEIN_INDICATOR_DURATION = 1.0f;
+
+        /// <summary>Minimum screen width in points for responsive layout.</summary>
+        public const float SCREEN_MIN_WIDTH_PT = 320f;
+
+        /// <summary>Maximum screen width in points for responsive layout.</summary>
+        public const float SCREEN_MAX_WIDTH_PT = 430f;
+
+        /// <summary>Duration of popup appear animation (scale 0->1).</summary>
+        public const float POPUP_APPEAR_DURATION = 0.25f;
+
+        /// <summary>Duration of popup disappear animation (scale 1->0).</summary>
+        public const float POPUP_DISAPPEAR_DURATION = 0.15f;
+
+        /// <summary>Duration of level unlocked celebration animation.</summary>
+        public const float LEVEL_UNLOCKED_ANIM_DURATION = 1.5f;
+
+        /// <summary>Duration of new record score climb animation.</summary>
+        public const float NEW_RECORD_CLIMB_DURATION = 1.0f;
+
+        /// <summary>Default music volume (0-1).</summary>
+        public const float DEFAULT_MUSIC_VOLUME = 0.7f;
+
+        /// <summary>Default SFX volume (0-1).</summary>
+        public const float DEFAULT_SFX_VOLUME = 1.0f;
+
+        /// <summary>Default Mamie voice volume (0-1).</summary>
+        public const float DEFAULT_VOICE_VOLUME = 1.0f;
+
+        /// <summary>App version string.</summary>
+        public const string APP_VERSION = "0.14.0";
+
+        #endregion
+
+        #region Sprint 13 - Map & Progression
+
+        /// <summary>Total number of configured levels.</summary>
+        public const int TOTAL_LEVELS = 20;
+
+        /// <summary>Number of zones on the CI map.</summary>
+        public const int TOTAL_ZONES = 4;
+
+        /// <summary>Zone 1 name.</summary>
+        public const string ZONE_1_NAME = "Abidjan";
+
+        /// <summary>Zone 2 name.</summary>
+        public const string ZONE_2_NAME = "Interieur";
+
+        /// <summary>First level in Zone 1 (Abidjan).</summary>
+        public const int ZONE_1_START = 1;
+
+        /// <summary>Last level in Zone 1 (Abidjan).</summary>
+        public const int ZONE_1_END = 10;
+
+        /// <summary>First level in Zone 2 (Interieur).</summary>
+        public const int ZONE_2_START = 11;
+
+        /// <summary>Last level in Zone 2 (Interieur).</summary>
+        public const int ZONE_2_END = 15;
+
+        /// <summary>Zones 3-4 are placeholder (locked). First level for Zone 3.</summary>
+        public const int ZONE_3_START = 16;
+
+        /// <summary>Map scroll speed (units per second) for pinch/pan.</summary>
+        public const float MAP_SCROLL_SPEED = 500f;
+
+        /// <summary>Map minimum zoom scale.</summary>
+        public const float MAP_ZOOM_MIN = 0.5f;
+
+        /// <summary>Map maximum zoom scale.</summary>
+        public const float MAP_ZOOM_MAX = 2.0f;
+
+        /// <summary>Duration of auto-zoom to current level (seconds).</summary>
+        public const float MAP_AUTO_ZOOM_DURATION = 0.5f;
+
+        /// <summary>Duration of node unlock animation (seconds).</summary>
+        public const float MAP_NODE_UNLOCK_DURATION = 0.6f;
+
+        /// <summary>Duration of recipe book page flip animation (seconds).</summary>
+        public const float RECIPE_BOOK_FLIP_DURATION = 0.3f;
+
+        #endregion
+
+        #region Sprint 12 - Mamie 5 Couches
+
+        /// <summary>Minimum cooldown between voice comments (seconds).</summary>
+        public const float VOICE_COOLDOWN_MIN = 15f;
+
+        /// <summary>Maximum cooldown between voice comments (seconds).</summary>
+        public const float VOICE_COOLDOWN_MAX = 20f;
+
+        /// <summary>Inactivity threshold before Mamie comments (seconds).</summary>
+        public const float VOICE_INACTIVITY_THRESHOLD = 3f;
+
+        /// <summary>Combo threshold to trigger "Combo" voice comment.</summary>
+        public const int VOICE_COMBO_THRESHOLD = 3;
+
+        /// <summary>Fire gauge threshold below which "Feu qui baisse" voice triggers.</summary>
+        public const float VOICE_FIRE_LOW_THRESHOLD = 25f;
+
+        /// <summary>Duration of hostess screen display before auto-skip (seconds).</summary>
+        public const float HOSTESS_SCREEN_DURATION = 5f;
+
+        /// <summary>Duration of text typing animation for hostess dialogue (chars/sec).</summary>
+        public const float HOSTESS_TYPING_SPEED = 40f;
+
+        /// <summary>Duration of Mamie banner slide-in animation (seconds).</summary>
+        public const float BANNER_SLIDE_IN_DURATION = 0.3f;
+
+        /// <summary>Duration of Mamie banner fade-out animation (seconds).</summary>
+        public const float BANNER_FADE_OUT_DURATION = 0.5f;
+
+        /// <summary>Duration of saturation filter during Mamie challenge.</summary>
+        public const float MAMIE_TENSION_SATURATION = 1.15f;
+
+        /// <summary>Duration of subtitle display for voice comments (seconds).</summary>
+        public const float SUBTITLE_DEFAULT_DURATION = 3f;
+
+        /// <summary>Number of Mamies in the game.</summary>
+        public const int TOTAL_MAMIES = 6;
+
+        /// <summary>Gallery entry reveal animation duration (seconds).</summary>
+        public const float GALLERY_REVEAL_DURATION = 1.0f;
+
+        #endregion
+
+        #region Sprint 14 - Audio, Haptics & Animation Polish
+
+        /// <summary>Number of pooled SFX AudioSources.</summary>
+        public const int SFX_POOL_SIZE = 12;
+
+        /// <summary>Music crossfade duration in seconds.</summary>
+        public const float MUSIC_CROSSFADE_DURATION = 1.5f;
+
+        /// <summary>Music ducking volume when voice plays (fraction of current).</summary>
+        public const float MUSIC_DUCK_VOLUME = 0.3f;
+
+        /// <summary>Music ducking fade duration in seconds.</summary>
+        public const float MUSIC_DUCK_FADE_DURATION = 0.3f;
+
+        /// <summary>Music ducking restore duration in seconds.</summary>
+        public const float MUSIC_RESTORE_FADE_DURATION = 0.5f;
+
+        /// <summary>Haptic duration: light tap (ms).</summary>
+        public const int HAPTIC_LIGHT_MS = 10;
+
+        /// <summary>Haptic duration: medium impact (ms).</summary>
+        public const int HAPTIC_MEDIUM_MS = 30;
+
+        /// <summary>Haptic duration: heavy impact (ms).</summary>
+        public const int HAPTIC_HEAVY_MS = 80;
+
+        /// <summary>Haptic duration: mega combo (ms).</summary>
+        public const int HAPTIC_MEGA_MS = 150;
+
+        /// <summary>Screen shake intensity for special tile activation.</summary>
+        public const float SCREEN_SHAKE_SPECIAL = 0.08f;
+
+        /// <summary>Screen shake intensity for mega combo.</summary>
+        public const float SCREEN_SHAKE_MEGA = 0.15f;
+
+        /// <summary>Screen shake duration in seconds.</summary>
+        public const float SCREEN_SHAKE_DURATION = 0.3f;
+
+        /// <summary>Elastic swap overshoot amount (fraction of distance).</summary>
+        public const float SWAP_ELASTIC_OVERSHOOT = 0.15f;
+
+        /// <summary>Gravity fall bounce height (fraction of cell size).</summary>
+        public const float GRAVITY_BOUNCE_HEIGHT = 0.12f;
+
+        /// <summary>Gravity fall bounce duration in seconds.</summary>
+        public const float GRAVITY_BOUNCE_DURATION = 0.1f;
 
         #endregion
 

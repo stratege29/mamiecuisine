@@ -1,5 +1,8 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using MamieCuisine.Core;
+using MamieCuisine.Data;
 
 namespace MamieCuisine.Gameplay
 {
@@ -15,17 +18,47 @@ namespace MamieCuisine.Gameplay
 
         private GridData _gridData;
         private TilePoolManager _poolManager;
+        private SO_TileSpriteConfig _spriteConfig;
+        private bool _isKitchenMode;
         private readonly Dictionary<Vector2Int, TileView> _tileViews = new();
+        private Vector3 _originalPosition;
+        private Coroutine _shakeCoroutine;
 
         public float CellSize => _cellSize;
         public float CellStep => _cellSize + _cellSpacing;
         public float TotalWidth => _gridData != null ? _gridData.Cols * CellStep - _cellSpacing : 0f;
         public float TotalHeight => _gridData != null ? _gridData.Rows * CellStep - _cellSpacing : 0f;
 
+        private void Start()
+        {
+            _originalPosition = transform.position;
+        }
+
+        private void OnEnable()
+        {
+            GameEvents.Subscribe<GameEvents.ScreenShakeEvent>(OnScreenShake);
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.Unsubscribe<GameEvents.ScreenShakeEvent>(OnScreenShake);
+            if (_shakeCoroutine != null)
+            {
+                StopCoroutine(_shakeCoroutine);
+                transform.position = _originalPosition;
+            }
+        }
+
         public void Initialize(GridData gridData, TilePoolManager poolManager)
         {
             _gridData = gridData;
             _poolManager = poolManager;
+        }
+
+        public void SetSpriteConfig(SO_TileSpriteConfig config, bool isKitchen)
+        {
+            _spriteConfig = config;
+            _isKitchenMode = isKitchen;
         }
 
         public void SetCellSize(float cellSize, float spacing)
@@ -96,6 +129,7 @@ namespace MamieCuisine.Gameplay
                     var view = _poolManager.GetTile();
                     Color color = GetColorForType(tile.Type);
                     view.Initialize(tile, color, _cellSize);
+                    AssignSprite(view, tile.Type);
                     view.SetWorldPosition(GridToWorldPosition(c, r));
                     view.gameObject.name = $"Tile_{tile.Type}_{c}_{r}";
 
@@ -148,9 +182,56 @@ namespace MamieCuisine.Gameplay
 
         #endregion
 
+        public void AssignSprite(TileView view, TileType type)
+        {
+            if (_spriteConfig == null) return;
+
+            string key = TileTypeHelper.GetSpriteKey(type, _isKitchenMode);
+            if (key == null) return;
+
+            Sprite sprite = _spriteConfig.GetSprite(key);
+            if (sprite != null)
+            {
+                view.SetSprite(sprite);
+                view.SetColor(Color.white);
+
+                // Recalculate scale to fit the new sprite within the cell
+                float spriteSize = Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y);
+                float scale = (_cellSize * 0.85f) / spriteSize;
+                view.transform.localScale = Vector3.one * scale;
+            }
+        }
+
         private static Color GetColorForType(TileType type)
         {
             return TileTypeHelper.GetColorForType(type);
         }
+
+        #region Screen Shake
+
+        private void OnScreenShake(GameEvents.ScreenShakeEvent evt)
+        {
+            if (_shakeCoroutine != null)
+                StopCoroutine(_shakeCoroutine);
+            _shakeCoroutine = StartCoroutine(ShakeRoutine(evt.Intensity, evt.Duration));
+        }
+
+        private IEnumerator ShakeRoutine(float intensity, float duration)
+        {
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float decay = 1f - (elapsed / duration);
+                float x = Random.Range(-1f, 1f) * intensity * decay;
+                float y = Random.Range(-1f, 1f) * intensity * decay;
+                transform.position = _originalPosition + new Vector3(x, y, 0f);
+                yield return null;
+            }
+            transform.position = _originalPosition;
+            _shakeCoroutine = null;
+        }
+
+        #endregion
     }
 }

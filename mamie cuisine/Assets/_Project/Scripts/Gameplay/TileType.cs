@@ -4,13 +4,15 @@ using UnityEngine;
 namespace MamieCuisine.Gameplay
 {
     /// <summary>
-    /// All possible tile types: Ingredients (1-7), Fillers (10-14), Specials (20-22).
+    /// All possible tile types: Ingredients (1-9 + 15-19 + 23-29 + 31-39),
+    /// Fillers (10-14), Specials (20-22), Obstacles (50), Legendary (60).
+    /// Sprint 13: expanded from 7 to 24 ingredient types for 20 levels.
     /// </summary>
     public enum TileType
     {
         None = 0,
 
-        // Ingredients
+        // === Ingredients (original 7) ===
         Tomate = 1,
         Oignon = 2,
         Ail = 3,
@@ -19,17 +21,48 @@ namespace MamieCuisine.Gameplay
         BananePlantain = 6,
         Attieke = 7,
 
-        // Fillers (kitchen only)
+        // === Ingredients (Sprint 13 - batch 1, values 8-9) ===
+        Poulet = 8,
+        Aubergine = 9,
+
+        // === Fillers (kitchen only, 10-14) ===
         Charbon = 10,
         Maggi = 11,
         Piment = 12,
         Eau = 13,
         Ustensile = 14,
 
-        // Special tiles
+        // === Ingredients (Sprint 13 - batch 2, values 15-19) ===
+        Igname = 15,
+        Riz = 16,
+        GrainePalme = 17,
+        Gombo = 18,
+        Epices = 19,
+
+        // === Special tiles (20-22) ===
         Elan = 20,
         Tornade = 21,
-        Explosion = 22
+        Explosion = 22,
+
+        // === Ingredients (Sprint 13 - batch 3, values 23-29) ===
+        Huile = 23,
+        Thon = 24,
+        Placali = 25,
+        FarineMais = 26,
+        Sucre = 27,
+        FarineMil = 28,
+        PoissonFume = 29,
+
+        // === Obstacle (Mamie challenge "Sans Maggi") ===
+        Obstacle = 30,
+
+        // === Ingredients (Sprint 13 - batch 4, values 31-39) ===
+        Crabe = 31,
+        Arachide = 32,
+        Sauce = 33,
+
+        // === Legendary ingredient (Adjovan joker) ===
+        Adjovan = 40
     }
 
     /// <summary>
@@ -40,6 +73,7 @@ namespace MamieCuisine.Gameplay
         private static readonly Dictionary<TileType, string> _displayNames = new()
         {
             { TileType.None, "None" },
+            // Original ingredients
             { TileType.Tomate, "Tomate" },
             { TileType.Oignon, "Oignon" },
             { TileType.Ail, "Ail" },
@@ -47,14 +81,37 @@ namespace MamieCuisine.Gameplay
             { TileType.Viande, "Viande" },
             { TileType.BananePlantain, "BananePlantain" },
             { TileType.Attieke, "Attieke" },
+            // Sprint 13 ingredients
+            { TileType.Poulet, "Poulet" },
+            { TileType.Aubergine, "Aubergine" },
+            { TileType.Igname, "Igname" },
+            { TileType.Riz, "Riz" },
+            { TileType.GrainePalme, "GrainePalme" },
+            { TileType.Gombo, "Gombo" },
+            { TileType.Epices, "Epices" },
+            { TileType.Huile, "Huile" },
+            { TileType.Thon, "Thon" },
+            { TileType.Placali, "Placali" },
+            { TileType.FarineMais, "FarineMais" },
+            { TileType.Sucre, "Sucre" },
+            { TileType.FarineMil, "FarineMil" },
+            { TileType.PoissonFume, "PoissonFume" },
+            { TileType.Crabe, "Crabe" },
+            { TileType.Arachide, "Arachide" },
+            { TileType.Sauce, "Sauce" },
+            // Fillers
             { TileType.Charbon, "Charbon" },
             { TileType.Maggi, "Maggi" },
             { TileType.Piment, "Piment" },
             { TileType.Eau, "Eau" },
             { TileType.Ustensile, "Ustensile" },
+            // Specials
             { TileType.Elan, "Elan" },
             { TileType.Tornade, "Tornade" },
-            { TileType.Explosion, "Explosion" }
+            { TileType.Explosion, "Explosion" },
+            // Others
+            { TileType.Obstacle, "Obstacle" },
+            { TileType.Adjovan, "Adjovan" }
         };
 
         private static readonly Dictionary<string, TileType> _nameToType = new()
@@ -66,6 +123,25 @@ namespace MamieCuisine.Gameplay
             { "Viande", TileType.Viande },
             { "BananePlantain", TileType.BananePlantain },
             { "Attieke", TileType.Attieke },
+            // Sprint 13
+            { "Poulet", TileType.Poulet },
+            { "Aubergine", TileType.Aubergine },
+            { "Igname", TileType.Igname },
+            { "Riz", TileType.Riz },
+            { "GrainePalme", TileType.GrainePalme },
+            { "Gombo", TileType.Gombo },
+            { "Epices", TileType.Epices },
+            { "Huile", TileType.Huile },
+            { "Thon", TileType.Thon },
+            { "Placali", TileType.Placali },
+            { "FarineMais", TileType.FarineMais },
+            { "Sucre", TileType.Sucre },
+            { "FarineMil", TileType.FarineMil },
+            { "PoissonFume", TileType.PoissonFume },
+            { "Crabe", TileType.Crabe },
+            { "Arachide", TileType.Arachide },
+            { "Sauce", TileType.Sauce },
+            // Non-ingredients
             { "Charbon", TileType.Charbon },
             { "Maggi", TileType.Maggi },
             { "Piment", TileType.Piment },
@@ -73,14 +149,36 @@ namespace MamieCuisine.Gameplay
             { "Ustensile", TileType.Ustensile },
             { "Elan", TileType.Elan },
             { "Tornade", TileType.Tornade },
-            { "Explosion", TileType.Explosion }
+            { "Explosion", TileType.Explosion },
+            { "Obstacle", TileType.Obstacle },
+            { "Adjovan", TileType.Adjovan }
         };
 
+        /// <summary>All valid ingredient TileTypes used for grid population and recipe matching.</summary>
         private static readonly TileType[] _ingredientTypes =
         {
+            // Original 7
             TileType.Tomate, TileType.Oignon, TileType.Ail,
-            TileType.Poisson, TileType.Viande, TileType.BananePlantain, TileType.Attieke
+            TileType.Poisson, TileType.Viande, TileType.BananePlantain, TileType.Attieke,
+            // Sprint 13 expansions (17 new)
+            TileType.Poulet, TileType.Aubergine,
+            TileType.Igname, TileType.Riz, TileType.GrainePalme, TileType.Gombo, TileType.Epices,
+            TileType.Huile, TileType.Thon, TileType.Placali,
+            TileType.FarineMais, TileType.Sucre, TileType.FarineMil, TileType.PoissonFume,
+            TileType.Crabe, TileType.Arachide, TileType.Sauce
         };
+
+        /// <summary>Set of all ingredient values for O(1) classification lookup.</summary>
+        private static readonly HashSet<int> _ingredientValueSet;
+
+        static TileTypeHelper()
+        {
+            _ingredientValueSet = new HashSet<int>();
+            foreach (var t in _ingredientTypes)
+            {
+                _ingredientValueSet.Add((int)t);
+            }
+        }
 
         public static string ToDisplayName(TileType type)
         {
@@ -89,8 +187,7 @@ namespace MamieCuisine.Gameplay
 
         public static bool IsIngredient(TileType type)
         {
-            int v = (int)type;
-            return v >= 1 && v <= 7;
+            return _ingredientValueSet.Contains((int)type);
         }
 
         public static bool IsFiller(TileType type)
@@ -103,6 +200,18 @@ namespace MamieCuisine.Gameplay
         {
             int v = (int)type;
             return v >= 20 && v <= 22;
+        }
+
+        /// <summary>Returns true if the tile is an obstacle (cannot be swiped or matched).</summary>
+        public static bool IsObstacle(TileType type)
+        {
+            return type == TileType.Obstacle;
+        }
+
+        /// <summary>Returns true if the tile is a legendary ingredient (Adjovan joker).</summary>
+        public static bool IsLegendary(TileType type)
+        {
+            return type == TileType.Adjovan;
         }
 
         public static TileType FromName(string name)
@@ -152,16 +261,67 @@ namespace MamieCuisine.Gameplay
                 TileType.Viande => new Color(0.545f, 0.271f, 0.075f),
                 TileType.BananePlantain => new Color(0.945f, 0.769f, 0.059f),
                 TileType.Attieke => new Color(0.902f, 0.494f, 0.133f),
+                // Sprint 13 ingredients
+                TileType.Poulet => new Color(0.961f, 0.871f, 0.702f),
+                TileType.Aubergine => new Color(0.467f, 0.188f, 0.561f),
+                TileType.Igname => new Color(0.871f, 0.722f, 0.529f),
+                TileType.Riz => new Color(0.980f, 0.980f, 0.941f),
+                TileType.GrainePalme => new Color(0.863f, 0.439f, 0.094f),
+                TileType.Gombo => new Color(0.361f, 0.643f, 0.243f),
+                TileType.Epices => new Color(0.804f, 0.361f, 0.204f),
+                TileType.Huile => new Color(0.980f, 0.843f, 0.306f),
+                TileType.Thon => new Color(0.431f, 0.553f, 0.671f),
+                TileType.Placali => new Color(0.949f, 0.929f, 0.851f),
+                TileType.FarineMais => new Color(0.976f, 0.906f, 0.620f),
+                TileType.Sucre => new Color(0.996f, 0.996f, 0.996f),
+                TileType.FarineMil => new Color(0.871f, 0.784f, 0.620f),
+                TileType.PoissonFume => new Color(0.451f, 0.349f, 0.247f),
+                TileType.Crabe => new Color(0.902f, 0.369f, 0.282f),
+                TileType.Arachide => new Color(0.757f, 0.604f, 0.420f),
+                TileType.Sauce => new Color(0.647f, 0.322f, 0.176f),
+                // Fillers
                 TileType.Charbon => new Color(0.396f, 0.263f, 0.129f),
                 TileType.Maggi => new Color(1f, 0.843f, 0f),
                 TileType.Piment => new Color(1f, 0.271f, 0f),
                 TileType.Eau => new Color(0.529f, 0.808f, 0.922f),
                 TileType.Ustensile => new Color(0.753f, 0.753f, 0.753f),
+                // Specials
                 TileType.Elan => new Color(0f, 0.808f, 0.820f),
                 TileType.Tornade => new Color(0.541f, 0.169f, 0.886f),
                 TileType.Explosion => new Color(1f, 0.388f, 0.278f),
+                // Others
+                TileType.Obstacle => new Color(0.3f, 0.3f, 0.3f),
+                TileType.Adjovan => new Color(1f, 0.843f, 0f),
                 _ => Color.gray
             };
+        }
+
+        /// <summary>
+        /// Returns the sprite key for a given TileType, depending on game phase.
+        /// Market phase uses Raw sprites, Kitchen phase uses Cooked sprites.
+        /// Fillers and Specials use the same key in both phases.
+        /// Returns null for types without sprites (Obstacle, Adjovan, None).
+        /// </summary>
+        public static string GetSpriteKey(TileType type, bool isKitchen)
+        {
+            if (IsIngredient(type))
+                return isKitchen ? $"{ToDisplayName(type)}_Cooked" : $"{ToDisplayName(type)}_Raw";
+            if (IsFiller(type))
+                return ToDisplayName(type);
+            if (IsSpecial(type))
+                return ToDisplayName(type);
+            return null;
+        }
+
+        /// <summary>
+        /// Returns the raw sprite key for a given TileType.
+        /// Used to look up sprites in SO_TileSpriteConfig for the Market phase.
+        /// </summary>
+        public static string GetRawSpriteKey(TileType type)
+        {
+            if (IsIngredient(type))
+                return $"{ToDisplayName(type)}_Raw";
+            return null;
         }
     }
 }

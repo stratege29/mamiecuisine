@@ -1,0 +1,1507 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using MamieCuisine.Core;
+using MamieCuisine.Data;
+using MamieCuisine.Economy;
+using MamieCuisine.Utils;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem.UI;
+#endif
+
+namespace MamieCuisine.Gameplay
+{
+    /// <summary>
+    /// Data holder for the Victory results screen.
+    /// Passed to the results UI via SendMessage to avoid assembly dependency.
+    ///
+    /// Sprint 10: Enhanced with per-stage breakdown and weakest-link stars.
+    /// </summary>
+    public class VictoryData
+    {
+        public int Score;
+        public int Stars;
+        public int CaurisEarned;
+        public string DishName;
+        public int LevelNumber;
+        public bool IncludesMamieChallenge;
+        public int MamieScore;
+        public int MamieStarsEarned;
+        public string LegendaryIngredient;
+
+        // Sprint 10: Per-stage breakdown
+        public int KitchenScore;
+        public int KitchenStars;
+        public float KitchenAvgFire;
+        public int KitchenCascadeX3;
+        public int MamieStars;
+    }
+
+    /// <summary>
+    /// Data holder for the Defeat results screen.
+    /// Passed to the results UI via SendMessage to avoid assembly dependency.
+    /// </summary>
+    public class DefeatData
+    {
+        public KitchenEndReason Reason;
+        public string DishName;
+        public int Score;
+    }
+
+    /// <summary>
+    /// Central orchestrator for the complete level flow:
+    ///   Intro -> Market -> MarketRecap -> Kitchen -> [MamieChallenge] -> Victory / Defeat
+    ///
+    /// Attached to the root GameObject of the LevelPlay scene.
+    /// Coordinates MarketGameManager, KitchenGameManager, MamieChallengeManager,
+    /// GameSessionService, and GameManager state transitions.
+    ///
+    /// Market, Kitchen, and Mamie sections are child GameObjects that get activated/deactivated.
+    /// After activation, a one-frame delay allows GridController.Start() to run
+    /// before calling InitializeMarket(), InitializeKitchen(), or InitializeChallenge().
+    /// </summary>
+    public class LevelFlowManager : MonoBehaviour
+    {
+        #region Flow State
+
+        /// <summary>
+        /// Tracks which phase of the level flow is currently active.
+        /// </summary>
+        public enum FlowState
+        {
+            Idle,
+            Intro,
+            PowerUpSelection,
+            Market,
+            MarketRecap,
+            Kitchen,
+            MamieChallenge,
+            Victory,
+            Defeat
+        }
+
+        #endregion
+
+        #region Serialized Fields
+
+        [Header("Level Configuration")]
+        [SerializeField] private SO_LevelConfig _levelConfig;
+
+        [Header("Section Root GameObjects")]
+        [SerializeField] private GameObject _introSection;
+        [SerializeField] private GameObject _marketSection;
+        [SerializeField] private GameObject _kitchenSection;
+        [SerializeField] private GameObject _resultsSection;
+
+        [Header("Result Screens (children of ResultsSection)")]
+        [SerializeField] private GameObject _victoryScreen;
+        [SerializeField] private GameObject _defeatScreen;
+
+        [Header("Mamie Challenge Section")]
+        [SerializeField] private GameObject _mamieSection;
+        [SerializeField] private MamieChallengeManager _mamieManager;
+        [SerializeField] private GameObject _mamieDialogueUIObject;
+
+        [Header("Managers")]
+        [SerializeField] private MarketGameManager _marketManager;
+        [SerializeField] private KitchenGameManager _kitchenManager;
+
+        [Header("Tutorial")]
+        [SerializeField] private TutorialManager _tutorialManager;
+        [SerializeField] private GameObject _tutorialOverlay;
+
+        [Header("Power-Up Selection")]
+        [SerializeField] private GameObject _powerUpSelectionSection;
+        [SerializeField] private GameObject _creditMamiePopup;
+
+        [Header("Lives")]
+        [SerializeField] private GameObject _noLivesPopup;
+
+        [Header("Sprint 12 - Mamie 5 Couches")]
+        [SerializeField] private VoiceManager _voiceManager;
+        [SerializeField] private GameObject _mamieHostessUIObject;
+
+        [Header("Debug")]
+        [SerializeField] private bool _skipIntro;
+        [SerializeField] private bool _enableDebugLogs = true;
+
+        #endregion
+
+        #region Private State
+
+        private FlowState _currentFlowState = FlowState.Idle;
+        private Dictionary<string, int> _basketData;
+        private int _kitchenScore;
+        private int _kitchenStars;
+        private int _mamieScore;
+        private int _mamieStars;
+
+        // Sprint 10: Level-wide score aggregation (weakest link rule)
+        private LevelScoreManager _levelScoreManager;
+
+        // Power-up / legendary selections for the current level
+        private PowerUpType _equippedPowerUpType = PowerUpType.None;
+        private LegendaryIngredientType _equippedLegendaryType = LegendaryIngredientType.None;
+        private IPowerUp _equippedPowerUp;
+        private ILegendaryEffect _equippedLegendary;
+
+        #endregion
+
+        #region Properties
+
+        /// <summary>Current phase of the level flow.</summary>
+        public FlowState CurrentFlowState => _currentFlowState;
+
+        /// <summary>The level config driving this flow. Can be set before Start().</summary>
+        public SO_LevelConfig LevelConfig
+        {
+            get => _levelConfig;
+            set => _levelConfig = value;
+        }
+
+        #endregion
+
+        #region Unity Lifecycle
+
+        private void Awake()
+        {
+            EnsureEventSystemInputModule();
+        }
+
+        private void Start()
+        {
+            // Deactivate all sections at startup to ensure a clean slate
+            SetSectionActive(_introSection, false);
+            SetSectionActive(_powerUpSelectionSection, false);
+            SetSectionActive(_marketSection, false);
+            SetSectionActive(_kitchenSection, false);
+            SetSectionActive(_mamieSection, false);
+            SetSectionActive(_resultsSection, false);
+
+            // If GameManager exists, check if a level was pre-selected from the map.
+            // If so, start that level directly (scene was reloaded for a clean slate).
+            // Otherwise, show the map and wait for the player to pick a level.
+            if (GameManager.Instance != null)
+            {
+                if (LevelManager.HasInstance && LevelManager.SelectedLevelNumber > 0)
+                {
+                    LogDebug($"Pre-selected level {LevelManager.SelectedLevelNumber}. Starting directly.");
+                    GameManager.Instance.ChangeState(GameState.Loading);
+                    ResolveAndStartLevel();
+                    return;
+                }
+
+                GameManager.Instance.OnBootComplete();
+                LogDebug("Boot complete -> MainMenu. Waiting for level selection.");
+                return;
+            }
+
+            // Fallback: no GameManager, start level directly (editor testing)
+            LogDebug("No GameManager found. Auto-starting level for testing.");
+            ResolveAndStartLevel();
+        }
+
+        private void OnEnable()
+        {
+            GameEvents.Subscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.Unsubscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
+        }
+
+        private void OnDestroy()
+        {
+            UnsubscribeAll();
+        }
+
+        /// <summary>
+        /// Listens for game state changes to trigger level flow.
+        /// When state transitions to Loading (from MainMenu), starts a new level.
+        /// </summary>
+        private void OnGameStateChanged(GameEvents.GameStateChangedEvent evt)
+        {
+            if (evt.NewState == GameState.Loading && evt.PreviousState == GameState.MainMenu)
+            {
+                ResolveAndStartLevel();
+            }
+        }
+
+        /// <summary>
+        /// Resolves the level config from LevelManager (selected or frontier level)
+        /// and starts the level flow. Falls back to Inspector config if LevelManager
+        /// is not available.
+        /// </summary>
+        private void ResolveAndStartLevel()
+        {
+            // Try to get level config from LevelManager
+            if (LevelManager.HasInstance)
+            {
+                int levelNumber = LevelManager.Instance.ConsumeSelectedLevel();
+                var config = LevelManager.Instance.GetLevelConfig(levelNumber);
+
+                if (config != null)
+                {
+                    _levelConfig = config;
+                    LogDebug($"Level resolved from LevelManager: {levelNumber}");
+                }
+                else
+                {
+                    Debug.LogWarning($"[LevelFlowManager] No config for level {levelNumber}. Using Inspector fallback.");
+                }
+            }
+
+            if (_levelConfig != null)
+            {
+                StartLevel();
+            }
+            else
+            {
+                Debug.LogError("[LevelFlowManager] No SO_LevelConfig available. Cannot start level.");
+            }
+        }
+
+        #endregion
+
+        #region Public API
+
+        /// <summary>
+        /// Begins the level flow from the top. Call this if setting _levelConfig at runtime
+        /// after Start() has already run.
+        /// </summary>
+        public void StartLevel()
+        {
+            if (_levelConfig == null)
+            {
+                Debug.LogError("[LevelFlowManager] Cannot start level: SO_LevelConfig is null.");
+                return;
+            }
+
+            LogDebug($"Starting level {_levelConfig.levelNumber}: {_levelConfig.dish.dishName} ({_levelConfig.dish.cityName})");
+
+            // Ensure we're in Loading state for valid transitions to Market/Kitchen.
+            // After Victory/Defeat the state is Results; Results → Loading is valid,
+            // and Loading → Market is valid. Without this, Results → Market would fail.
+            if (GameManager.Instance != null)
+            {
+                var current = GameManager.Instance.CurrentState;
+                if (current != GameState.Loading && current != GameState.Boot)
+                {
+                    GameManager.Instance.ChangeState(GameState.Loading);
+                }
+            }
+
+            // Check lives
+            if (!LivesManager.HasLives)
+            {
+                LogDebug("No lives available. Showing no-lives popup.");
+                if (_noLivesPopup != null)
+                {
+                    _noLivesPopup.SetActive(true);
+                    _noLivesPopup.BroadcastMessage("Configure",
+                        new System.Action(OnNoLivesReturn),
+                        SendMessageOptions.DontRequireReceiver);
+                }
+                return;
+            }
+
+            // Validate cauris balance
+            int budget = Mathf.RoundToInt(_levelConfig.marketBudget);
+            if (!GameSessionService.CanAffordLevel(budget))
+            {
+                // Check if Credit Mamie can help
+                if (CreditMamieManager.IsEligible)
+                {
+                    LogDebug("Insufficient cauris but Credit Mamie eligible. Showing popup.");
+                    if (_creditMamiePopup != null)
+                    {
+                        _creditMamiePopup.SetActive(true);
+                        _creditMamiePopup.BroadcastMessage("Configure",
+                            new System.Action<bool>(OnCreditMamieResult),
+                            SendMessageOptions.DontRequireReceiver);
+                    }
+                    else
+                    {
+                        // No popup UI, auto-claim
+                        CreditMamieManager.ClaimCredit();
+                    }
+                    return;
+                }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                Debug.LogWarning($"[LevelFlowManager] Insufficient cauris ({GameSessionService.CaurisBalance} < {budget}). Auto-resetting to default for testing.");
+                GameSessionService.ResetToDefault();
+#else
+                Debug.LogWarning($"[LevelFlowManager] Cannot afford level. Balance: {GameSessionService.CaurisBalance}, Budget: {budget}");
+                return;
+#endif
+            }
+
+            // Debit cauris for market budget
+            bool sessionStarted = GameSessionService.StartSession(_levelConfig.levelNumber, budget);
+            if (!sessionStarted)
+            {
+                Debug.LogWarning("[LevelFlowManager] GameSessionService.StartSession failed.");
+                return;
+            }
+
+            // Publish level started event
+            GameEvents.Publish(new GameEvents.LevelStartedEvent
+            {
+                LevelNumber = _levelConfig.levelNumber,
+                DishName = _levelConfig.dish.dishName,
+                CityName = _levelConfig.dish.cityName
+            });
+
+            // Reset transient state
+            _basketData = null;
+            _kitchenScore = 0;
+            _kitchenStars = 0;
+            _mamieScore = 0;
+            _mamieStars = 0;
+            _levelScoreManager = new LevelScoreManager();
+            _equippedPowerUpType = PowerUpType.None;
+            _equippedLegendaryType = LegendaryIngredientType.None;
+            _equippedPowerUp = null;
+            _equippedLegendary = null;
+
+            // Sprint 12: Set current Mamie for voice manager
+            if (_voiceManager != null && _levelConfig.mamie != null)
+            {
+                _voiceManager.SetCurrentMamie(_levelConfig.mamie);
+            }
+
+            if (_skipIntro)
+            {
+                if (_powerUpSelectionSection != null)
+                    StartPowerUpSelectionPhase();
+                else
+                    StartMarketPhase();
+            }
+            else
+            {
+                StartIntroPhase();
+            }
+        }
+
+        /// <summary>
+        /// Retries the current level from scratch (deactivates everything, restarts flow).
+        /// </summary>
+        public void RetryLevel()
+        {
+            LogDebug("Retrying level...");
+
+            UnsubscribeAll();
+
+            // Deactivate all sections
+            SetSectionActive(_introSection, false);
+            SetSectionActive(_powerUpSelectionSection, false);
+            SetSectionActive(_marketSection, false);
+            SetSectionActive(_kitchenSection, false);
+            SetSectionActive(_mamieSection, false);
+            SetSectionActive(_resultsSection, false);
+
+            // Reset managers
+            if (_marketManager != null)
+                _marketManager.ResetMarket();
+
+            _currentFlowState = FlowState.Idle;
+
+            StartLevel();
+        }
+
+        /// <summary>
+        /// Loads and starts a specific level by number.
+        /// Fetches the config from LevelManager and begins the flow.
+        /// </summary>
+        public void LoadLevel(int levelNumber)
+        {
+            if (!LevelManager.HasInstance)
+            {
+                Debug.LogError("[LevelFlowManager] LevelManager not found. Cannot load level.");
+                return;
+            }
+
+            var config = LevelManager.Instance.GetLevelConfig(levelNumber);
+            if (config == null)
+            {
+                Debug.LogError($"[LevelFlowManager] No config found for level {levelNumber}.");
+                return;
+            }
+
+            _levelConfig = config;
+            RetryLevel();
+        }
+
+        /// <summary>
+        /// Loads the next level after the current one.
+        /// Called by VictoryScreenUI "Niveau Suivant" button.
+        /// </summary>
+        public void OnNextLevel()
+        {
+            if (_levelConfig == null) return;
+
+            int nextLevel = _levelConfig.levelNumber + 1;
+            LogDebug($"Loading next level: {nextLevel}");
+            LoadLevel(nextLevel);
+        }
+
+        #endregion
+
+        #region Intro Phase
+
+        private void StartIntroPhase()
+        {
+            _currentFlowState = FlowState.Intro;
+            LogDebug("Phase: Intro");
+
+            SetSectionActive(_introSection, true);
+
+            // Configure the intro UI via SendMessage (matches existing UI patterns)
+            if (_introSection != null)
+            {
+                _introSection.SendMessage("Configure", _levelConfig, SendMessageOptions.DontRequireReceiver);
+                _introSection.SendMessage("SetOnContinue",
+                    new System.Action(OnIntroContinue), SendMessageOptions.DontRequireReceiver);
+            }
+        }
+
+        /// <summary>
+        /// Called when the player dismisses the intro screen.
+        /// Sprint 12: Shows pre-market hostess screen, then routes to power-up selection or market.
+        /// </summary>
+        private void OnIntroContinue()
+        {
+            SetSectionActive(_introSection, false);
+
+            // Sprint 12: Show pre-market hostess screen if available
+            if (_mamieHostessUIObject != null && _levelConfig.mamie != null)
+            {
+                string dishName = _levelConfig.dish != null ? _levelConfig.dish.dishName : "un bon plat";
+                _mamieHostessUIObject.SendMessage("ShowPreMarketSM",
+                    new object[] { _levelConfig.mamie, dishName, new System.Action(OnPreMarketHostessComplete) },
+                    SendMessageOptions.DontRequireReceiver);
+            }
+            else
+            {
+                OnPreMarketHostessComplete();
+            }
+        }
+
+        private void OnPreMarketHostessComplete()
+        {
+            if (_powerUpSelectionSection != null)
+            {
+                StartPowerUpSelectionPhase();
+            }
+            else
+            {
+                StartMarketPhase();
+            }
+        }
+
+        #endregion
+
+        #region Power-Up Selection Phase
+
+        private void StartPowerUpSelectionPhase()
+        {
+            _currentFlowState = FlowState.PowerUpSelection;
+            LogDebug("Phase: PowerUpSelection");
+
+            SetSectionActive(_powerUpSelectionSection, true);
+
+            // Configure the selection UI with callbacks
+            if (_powerUpSelectionSection != null)
+            {
+                _powerUpSelectionSection.BroadcastMessage("Configure",
+                    new System.Action<PowerUpType, LegendaryIngredientType>(OnPowerUpSelected),
+                    SendMessageOptions.DontRequireReceiver);
+            }
+        }
+
+        /// <summary>
+        /// Called when the player confirms their power-up and legendary selection.
+        /// Creates the effect instances and proceeds to the market phase.
+        /// </summary>
+        private void OnPowerUpSelected(PowerUpType powerUpType, LegendaryIngredientType legendaryType)
+        {
+            _equippedPowerUpType = powerUpType;
+            _equippedLegendaryType = legendaryType;
+
+            // Create power-up instance
+            if (powerUpType != PowerUpType.None)
+            {
+                _equippedPowerUp = PowerUpFactory.Create(powerUpType);
+                // Consume from inventory
+                InventoryManager.ConsumePowerUp(powerUpType);
+                LogDebug($"Equipped power-up: {PowerUpTypeHelper.GetDisplayName(powerUpType)}");
+            }
+
+            // Create legendary instance
+            if (legendaryType != LegendaryIngredientType.None)
+            {
+                _equippedLegendary = LegendaryEffectFactory.Create(legendaryType);
+                // Consume from inventory
+                InventoryManager.ConsumeLegendary(legendaryType);
+                LogDebug($"Equipped legendary: {PowerUpTypeHelper.GetDisplayName(legendaryType)}");
+            }
+
+            SetSectionActive(_powerUpSelectionSection, false);
+            StartMarketPhase();
+        }
+
+        /// <summary>
+        /// Called when the Credit Mamie popup result is received.
+        /// If accepted, claims the credit and restarts the level flow.
+        /// </summary>
+        private void OnCreditMamieResult(bool accepted)
+        {
+            if (_creditMamiePopup != null)
+                _creditMamiePopup.SetActive(false);
+
+            if (accepted)
+            {
+                CreditMamieManager.ClaimCredit();
+                LogDebug("Credit Mamie claimed. Restarting level...");
+                StartLevel();
+            }
+            else
+            {
+                LogDebug("Credit Mamie declined. Returning to map.");
+                GameManager.Instance.ChangeState(GameState.MainMenu);
+            }
+        }
+
+        #endregion
+
+        #region Market Phase
+
+        private void StartMarketPhase()
+        {
+            _currentFlowState = FlowState.Market;
+            LogDebug("Phase: Market");
+
+            // Transition game state
+            GameManager.Instance.ChangeState(GameState.Market);
+
+            // Configure market before activation
+            if (_marketManager != null)
+            {
+                TileType[] marketRecipe = null;
+                if (_levelConfig.dish != null && _levelConfig.dish.requiredIngredients.Count > 0)
+                {
+                    marketRecipe = ConvertRecipeToTileTypes(_levelConfig.dish.requiredIngredients);
+                }
+                _marketManager.ConfigureFromLevel(_levelConfig.marketBudget, GetMarketTileTypes(), marketRecipe);
+
+                // Pass equipped power-up if it targets Market stage
+                if (_equippedPowerUp != null)
+                {
+                    string stage = PowerUpTypeHelper.GetTargetStage(_equippedPowerUpType);
+                    if (stage == "Market" || stage == "Both")
+                    {
+                        _marketManager.SetEquippedPowerUp(_equippedPowerUp);
+                    }
+                }
+
+                // Disable auto-initialize so we control the timing
+                // MarketGameManager._autoInitialize is serialized; we rely on it being false
+                // when driven by LevelFlowManager. We subscribe before activating.
+                _marketManager.OnMarketEnded += OnMarketEnded;
+                _marketManager.OnRecapContinueClicked += OnRecapContinueClicked;
+            }
+
+            // Start tutorial for market phase if this is a tutorial level
+            if (_levelConfig.isTutorialLevel && _tutorialManager != null)
+            {
+                SetupTutorialSteps();
+                _tutorialManager.StartPhase("Market");
+            }
+
+            // Activate the market section, then wait one frame for GridController.Start()
+            StartCoroutine(ActivateAndInitializeMarket());
+        }
+
+        /// <summary>
+        /// Activates the market section GameObject, waits one frame for
+        /// GridController.Start() to run, then calls InitializeMarket().
+        /// </summary>
+        private IEnumerator ActivateAndInitializeMarket()
+        {
+            SetSectionActive(_marketSection, true);
+
+            // Wait one frame so GridController.Start() runs and initializes the grid
+            yield return null;
+
+            if (_marketManager != null)
+            {
+                _marketManager.InitializeMarket();
+            }
+        }
+
+        /// <summary>
+        /// Called when the market phase ends (budget depleted or basket full).
+        /// </summary>
+        private void OnMarketEnded(MarketEndReason reason)
+        {
+            _currentFlowState = FlowState.MarketRecap;
+            LogDebug($"Market ended: {reason}. Entering recap...");
+
+            // Capture basket data for kitchen use
+            if (_marketManager != null && _marketManager.BasketManager != null)
+            {
+                _basketData = _marketManager.BasketManager.GetAllCounts();
+            }
+
+            // MarketRecapUI is already shown by MarketGameManager.
+            // We just wait for the recap continue callback.
+        }
+
+        /// <summary>
+        /// Called when the player clicks "Continue" on the market recap screen.
+        /// Sprint 12: Shows pre-kitchen hostess screen with basket quality comment.
+        /// </summary>
+        private void OnRecapContinueClicked()
+        {
+            LogDebug("Recap continue clicked. Transitioning to kitchen...");
+
+            // Unsubscribe from market events
+            if (_marketManager != null)
+            {
+                _marketManager.OnMarketEnded -= OnMarketEnded;
+                _marketManager.OnRecapContinueClicked -= OnRecapContinueClicked;
+            }
+
+            // Deactivate market section
+            SetSectionActive(_marketSection, false);
+
+            // Sprint 12: Show pre-kitchen hostess screen with basket quality
+            if (_mamieHostessUIObject != null && _levelConfig.mamie != null)
+            {
+                string basketQuality = EvaluateBasketQuality();
+                _mamieHostessUIObject.SendMessage("ShowPreKitchenSM",
+                    new object[] { _levelConfig.mamie, basketQuality, new System.Action(OnPreKitchenHostessComplete) },
+                    SendMessageOptions.DontRequireReceiver);
+            }
+            else
+            {
+                StartKitchenPhase();
+            }
+        }
+
+        private void OnPreKitchenHostessComplete()
+        {
+            StartKitchenPhase();
+        }
+
+        /// <summary>
+        /// Evaluates basket quality based on collected ingredients vs target.
+        /// </summary>
+        private string EvaluateBasketQuality()
+        {
+            if (_basketData == null) return "Average";
+
+            int totalCollected = 0;
+            foreach (var kvp in _basketData)
+            {
+                totalCollected += kvp.Value;
+            }
+
+            int maxPossible = GameConstants.MARKET_CAP_TOTAL;
+            float ratio = (float)totalCollected / maxPossible;
+
+            if (ratio >= 0.7f) return "Good";
+            if (ratio >= 0.4f) return "Average";
+            return "Poor";
+        }
+
+        #endregion
+
+        #region Kitchen Phase
+
+        private void StartKitchenPhase()
+        {
+            _currentFlowState = FlowState.Kitchen;
+            LogDebug("Phase: Kitchen");
+
+            // Transition game state
+            GameManager.Instance.ChangeState(GameState.Kitchen);
+
+            if (_kitchenManager != null)
+            {
+                // Inject basket data BEFORE ConfigureFromLevel, because ConfigureFromLevel
+                // creates the GridPopulator delegate that reads _runtimeBasketData.
+                if (_basketData != null)
+                {
+                    _kitchenManager.SetBasketData(_basketData);
+                }
+                else
+                {
+                    Debug.LogWarning("[LevelFlowManager] No basket data from market. Kitchen will use test data.");
+                }
+
+                // Convert recipe ingredient names to TileType array
+                TileType[] recipeTiles = ConvertRecipeToTileTypes(_levelConfig.dish.requiredIngredients);
+
+                // Configure kitchen parameters before activation
+                _kitchenManager.ConfigureFromLevel(
+                    _levelConfig.dish.dishName,
+                    _levelConfig.targetDishes,
+                    _levelConfig.fireStartValue,
+                    _levelConfig.fireDecayMultiplier,
+                    recipeTiles
+                );
+
+                // Pass equipped power-up if it targets Kitchen stage
+                if (_equippedPowerUp != null)
+                {
+                    string stage = PowerUpTypeHelper.GetTargetStage(_equippedPowerUpType);
+                    if (stage == "Kitchen" || stage == "Both")
+                    {
+                        _kitchenManager.SetEquippedPowerUp(_equippedPowerUp);
+                    }
+                }
+
+                // Pass equipped legendary effect
+                if (_equippedLegendary != null)
+                {
+                    _kitchenManager.SetEquippedLegendary(_equippedLegendary);
+                }
+
+                // Subscribe to kitchen end event
+                _kitchenManager.OnKitchenEnded += OnKitchenEnded;
+            }
+
+            // Start tutorial for kitchen phase if this is a tutorial level
+            if (_levelConfig.isTutorialLevel && _tutorialManager != null)
+            {
+                _tutorialManager.StartPhase("Kitchen");
+            }
+
+            // Activate the kitchen section, then wait one frame for GridController.Start()
+            StartCoroutine(ActivateAndInitializeKitchen());
+        }
+
+        /// <summary>
+        /// Activates the kitchen section GameObject, waits one frame for
+        /// GridController.Start() to run, then calls InitializeKitchen().
+        /// </summary>
+        private IEnumerator ActivateAndInitializeKitchen()
+        {
+            SetSectionActive(_kitchenSection, true);
+
+            // Wait one frame so GridController.Start() runs and initializes the grid
+            yield return null;
+
+            if (_kitchenManager != null)
+            {
+                _kitchenManager.InitializeKitchen();
+            }
+        }
+
+        /// <summary>
+        /// Called when the kitchen phase ends (dish target reached, fire out, or no moves).
+        /// </summary>
+        private void OnKitchenEnded(KitchenEndReason reason, int score, int stars)
+        {
+            LogDebug($"Kitchen ended: {reason}. Score: {score}, Stars: {stars}");
+
+            _kitchenScore = score;
+            _kitchenStars = stars;
+
+            // Sprint 10: Record kitchen stage result in LevelScoreManager
+            if (_kitchenManager != null && _kitchenManager.StarTracker != null)
+            {
+                _levelScoreManager.RecordStageResult(
+                    "Kitchen", score, stars,
+                    _kitchenManager.StarTracker.AverageFireValue,
+                    _kitchenManager.StarTracker.CascadeX3Count);
+            }
+            else
+            {
+                _levelScoreManager.RecordStageResult("Kitchen", score, stars);
+            }
+
+            // Unsubscribe from kitchen events
+            if (_kitchenManager != null)
+            {
+                _kitchenManager.OnKitchenEnded -= OnKitchenEnded;
+            }
+
+            // Deactivate kitchen section
+            SetSectionActive(_kitchenSection, false);
+
+            if (reason == KitchenEndReason.DishTargetReached)
+            {
+                // Check if Mamie challenge should follow
+                if (!_levelConfig.skipMamieChallenge && _levelConfig.mamie != null)
+                {
+                    StartMamiePhase();
+                }
+                else
+                {
+                    // Sprint 10: Use LevelScoreManager for final stars (weakest link)
+                    EnterVictory(_levelScoreManager.TotalScore, _levelScoreManager.LevelStars);
+                }
+            }
+            else
+            {
+                EnterDefeat(reason, score);
+            }
+        }
+
+        #endregion
+
+        #region Mamie Challenge Phase
+
+        private void StartMamiePhase()
+        {
+            // Guard: skip Mamie phase if manager or section not wired
+            if (_mamieManager == null || _mamieSection == null)
+            {
+                Debug.LogWarning("[LevelFlowManager] _mamieManager or _mamieSection is NULL. Skipping Mamie challenge → Victory.");
+                EnterVictory(_levelScoreManager.TotalScore, _levelScoreManager.LevelStars);
+                return;
+            }
+
+            _currentFlowState = FlowState.MamieChallenge;
+            LogDebug("Phase: MamieChallenge");
+
+            // Transition game state
+            GameManager.Instance.ChangeState(GameState.MamieChallenge);
+
+            // Activate mamie section BEFORE dialogue SendMessage, because
+            // _mamieDialogueUIObject is a child of _mamieSection and
+            // SendMessage silently fails on inactive GameObjects.
+            SetSectionActive(_mamieSection, true);
+
+            _mamieManager.ConfigureFromLevel(_levelConfig);
+            _mamieManager.OnChallengeEnded += OnMamieChallengeEnded;
+
+            // Show Mamie intro dialogue, then start challenge
+            if (_mamieDialogueUIObject != null && _levelConfig.mamie != null)
+            {
+                _mamieDialogueUIObject.SendMessage("ShowIntroDialogue",
+                    new object[] { _levelConfig.mamie, new System.Action(OnMamieIntroComplete) },
+                    SendMessageOptions.DontRequireReceiver);
+            }
+            else
+            {
+                OnMamieIntroComplete();
+            }
+        }
+
+        private void OnMamieIntroComplete()
+        {
+            LogDebug("Mamie intro complete. Starting challenge...");
+            StartCoroutine(ActivateAndInitializeMamie());
+        }
+
+        private IEnumerator ActivateAndInitializeMamie()
+        {
+            // _mamieSection already activated in StartMamiePhase() (before dialogue).
+            // Wait one frame for GridController.Start() to run if this is first activation.
+            yield return null;
+
+            if (_mamieManager != null)
+            {
+                _mamieManager.InitializeChallenge();
+            }
+        }
+
+        private void OnMamieChallengeEnded(MamieChallengeEndReason reason, int score, int stars)
+        {
+            LogDebug($"Mamie challenge ended: {reason}. Score: {score}, Stars: {stars}");
+
+            _mamieScore = score;
+            _mamieStars = stars;
+
+            // Sprint 10: Record Mamie challenge stage result in LevelScoreManager
+            _levelScoreManager.RecordStageResult("MamieChallenge", score, stars);
+
+            if (_mamieManager != null)
+            {
+                _mamieManager.OnChallengeEnded -= OnMamieChallengeEnded;
+            }
+
+            SetSectionActive(_mamieSection, false);
+
+            bool isSuccess = reason == MamieChallengeEndReason.DishTargetReached;
+
+            if (isSuccess)
+            {
+                // Show Mamie victory dialogue, then proceed to results
+                if (_mamieDialogueUIObject != null && _levelConfig.mamie != null)
+                {
+                    _mamieDialogueUIObject.SendMessage("ShowVictoryDialogue",
+                        new object[] { _levelConfig.mamie, stars, new System.Action(OnMamieVictoryDialogueComplete) },
+                        SendMessageOptions.DontRequireReceiver);
+                }
+                else
+                {
+                    OnMamieVictoryDialogueComplete();
+                }
+            }
+            else
+            {
+                // Show Mamie defeat dialogue, then proceed to defeat screen
+                if (_mamieDialogueUIObject != null && _levelConfig.mamie != null)
+                {
+                    _mamieDialogueUIObject.SendMessage("ShowDefeatDialogue",
+                        new object[] { _levelConfig.mamie, new System.Action(OnMamieDefeatDialogueComplete) },
+                        SendMessageOptions.DontRequireReceiver);
+                }
+                else
+                {
+                    OnMamieDefeatDialogueComplete();
+                }
+            }
+        }
+
+        private void OnMamieVictoryDialogueComplete()
+        {
+            // Sprint 12: Record victory in gallery
+            if (_levelConfig.mamie != null)
+            {
+                MamieUI_RecordVictory(_levelConfig.mamie.mamieName);
+            }
+
+            // Sprint 12: Show post-kitchen hostess screen
+            if (_mamieHostessUIObject != null && _levelConfig.mamie != null)
+            {
+                int stars = _levelScoreManager.LevelStars;
+                _mamieHostessUIObject.SendMessage("ShowPostKitchenSM",
+                    new object[] { _levelConfig.mamie, stars, new System.Action(OnPostKitchenHostessComplete) },
+                    SendMessageOptions.DontRequireReceiver);
+            }
+            else
+            {
+                // Sprint 10: Use LevelScoreManager for aggregated results (weakest link rule)
+                EnterVictory(_levelScoreManager.TotalScore, _levelScoreManager.LevelStars);
+            }
+        }
+
+        private void OnPostKitchenHostessComplete()
+        {
+            EnterVictory(_levelScoreManager.TotalScore, _levelScoreManager.LevelStars);
+        }
+
+        private void OnMamieDefeatDialogueComplete()
+        {
+            // Sprint 12: Record defeat in gallery
+            if (_levelConfig.mamie != null)
+            {
+                MamieUI_RecordDefeat(_levelConfig.mamie.mamieName);
+            }
+
+            // Sprint 12: Show defeat hostess screen
+            if (_mamieHostessUIObject != null && _levelConfig.mamie != null)
+            {
+                _mamieHostessUIObject.SendMessage("ShowDefeatSM",
+                    new object[] { _levelConfig.mamie, new System.Action(OnDefeatHostessComplete) },
+                    SendMessageOptions.DontRequireReceiver);
+            }
+            else
+            {
+                // Mamie defeat = free retry, no life consumed
+                EnterMamieDefeat();
+            }
+        }
+
+        private void OnDefeatHostessComplete()
+        {
+            EnterMamieDefeat();
+        }
+
+        /// <summary>
+        /// Records a Mamie victory via static call to MamieGalleryUI (avoids assembly dependency).
+        /// </summary>
+        private static void MamieUI_RecordVictory(string mamieName)
+        {
+            int count = PlayerPrefs.GetInt($"Mamie_Victories_{mamieName}", 0) + 1;
+            PlayerPrefs.SetInt($"Mamie_Victories_{mamieName}", count);
+
+            if (PlayerPrefs.GetInt($"Mamie_Unlocked_{mamieName}", 0) == 0)
+            {
+                PlayerPrefs.SetInt($"Mamie_Unlocked_{mamieName}", 1);
+                GameEvents.Publish(new GameEvents.MamieUnlockedEvent
+                {
+                    MamieName = mamieName,
+                    CityName = ""
+                });
+            }
+
+            PlayerPrefs.Save();
+        }
+
+        private static void MamieUI_RecordDefeat(string mamieName)
+        {
+            int count = PlayerPrefs.GetInt($"Mamie_Defeats_{mamieName}", 0) + 1;
+            PlayerPrefs.SetInt($"Mamie_Defeats_{mamieName}", count);
+            PlayerPrefs.Save();
+        }
+
+        private void EnterMamieDefeat()
+        {
+            _currentFlowState = FlowState.Defeat;
+            LogDebug("Phase: Defeat (Mamie Challenge - free retry)");
+
+            // Transition game state
+            GameManager.Instance.ChangeState(GameState.Results);
+
+            // Mamie challenge failure: NO life consumed (free retry)
+            // Publish failed event
+            GameEvents.Publish(new GameEvents.LevelFailedEvent
+            {
+                LevelNumber = _levelConfig.levelNumber,
+                StageName = "MamieChallenge",
+                FailReason = "MamieChallengeFailed"
+            });
+
+            // Build defeat data
+            var defeatData = new DefeatData
+            {
+                Reason = KitchenEndReason.Manual, // Using Manual as generic for Mamie failures
+                DishName = _levelConfig.dish.dishName,
+                Score = _kitchenScore
+            };
+
+            ShowResultsScreen(defeatData);
+        }
+
+        /// <summary>
+        /// Retries just the Mamie challenge (free retry).
+        /// Called by DefeatScreenUI "Recommencer le Defi" button.
+        /// </summary>
+        public void OnRetryMamieChallenge()
+        {
+            LogDebug("Retrying Mamie challenge (free retry)...");
+            SetSectionActive(_resultsSection, false);
+
+            if (_mamieManager != null)
+            {
+                _mamieManager.ResetAndRestart();
+            }
+
+            StartMamiePhase();
+        }
+
+        #endregion
+
+        #region Victory
+
+        private void EnterVictory(int score, int stars)
+        {
+            _currentFlowState = FlowState.Victory;
+            LogDebug($"Phase: Victory (Score: {score}, Stars: {stars})");
+
+            // Transition game state
+            GameManager.Instance.ChangeState(GameState.Results);
+
+            // End the session and collect cauris reward
+            int caurisEarned = GameSessionService.EndSession(
+                _levelConfig.levelNumber, score, stars, true);
+
+            // Record result in LevelManager for progression
+            if (LevelManager.HasInstance)
+            {
+                LevelManager.Instance.RecordLevelResult(_levelConfig.levelNumber, score, stars);
+            }
+
+            // Complete tutorial if this was the last tutorial level
+            if (_levelConfig.isTutorialLevel && _tutorialManager != null)
+            {
+                if (_levelConfig.levelNumber >= GameConstants.TUTORIAL_LEVELS_COUNT)
+                {
+                    _tutorialManager.CompleteTutorial();
+                }
+            }
+
+            // Publish level completed event
+            GameEvents.Publish(new GameEvents.LevelCompletedEvent
+            {
+                LevelNumber = _levelConfig.levelNumber,
+                TotalScore = score,
+                StarsEarned = stars,
+                CaurisRewarded = caurisEarned
+            });
+
+            // Build victory data and show results screen
+            string dishName = _levelConfig.dish != null ? _levelConfig.dish.dishName : "???";
+            bool hasMamie = !_levelConfig.skipMamieChallenge && _levelConfig.mamie != null;
+            var victoryData = new VictoryData
+            {
+                Score = score,
+                Stars = stars,
+                CaurisEarned = caurisEarned,
+                DishName = dishName,
+                LevelNumber = _levelConfig.levelNumber,
+                IncludesMamieChallenge = hasMamie,
+                MamieScore = _mamieScore,
+                MamieStarsEarned = hasMamie ? _mamieStars : 0,
+
+                // Sprint 10: Per-stage breakdown
+                KitchenScore = _kitchenScore,
+                KitchenStars = _kitchenStars,
+                KitchenAvgFire = _kitchenManager != null && _kitchenManager.StarTracker != null
+                    ? _kitchenManager.StarTracker.AverageFireValue : 0f,
+                KitchenCascadeX3 = _kitchenManager != null && _kitchenManager.StarTracker != null
+                    ? _kitchenManager.StarTracker.CascadeX3Count : 0,
+                MamieStars = _mamieStars
+            };
+
+            ShowResultsScreen(victoryData);
+        }
+
+        #endregion
+
+        #region Defeat
+
+        private void EnterDefeat(KitchenEndReason reason, int score)
+        {
+            _currentFlowState = FlowState.Defeat;
+            LogDebug($"Phase: Defeat (Reason: {reason}, Score: {score})");
+
+            // Transition game state
+            GameManager.Instance.ChangeState(GameState.Results);
+
+            // End the session with failure (no cauris reward)
+            GameSessionService.EndSession(_levelConfig.levelNumber, score, 0, false);
+
+            // Consume a life on defeat
+            LivesManager.ConsumeLife();
+
+            // Publish level failed event
+            GameEvents.Publish(new GameEvents.LevelFailedEvent
+            {
+                LevelNumber = _levelConfig.levelNumber,
+                StageName = "Kitchen",
+                FailReason = reason.ToString()
+            });
+
+            // Build defeat data and show results screen
+            var defeatData = new DefeatData
+            {
+                Reason = reason,
+                DishName = _levelConfig.dish != null ? _levelConfig.dish.dishName : "???",
+                Score = score
+            };
+
+            ShowResultsScreen(defeatData);
+        }
+
+        #endregion
+
+        #region Results Screen
+
+        /// <summary>
+        /// Shows the results section with victory data.
+        /// Explicitly activates the victory screen child and deactivates defeat screen,
+        /// because BroadcastMessage cannot reach inactive children.
+        /// </summary>
+        private void ShowResultsScreen(VictoryData data)
+        {
+            if (_resultsSection == null)
+            {
+                Debug.LogError("[LevelFlowManager] _resultsSection is NULL! Assign it in Inspector or run 'Mamie Cuisine > Wire LevelPlay Scene'.");
+                return;
+            }
+            if (_victoryScreen == null)
+            {
+                Debug.LogError("[LevelFlowManager] _victoryScreen is NULL! Assign it in Inspector or run 'Mamie Cuisine > Wire LevelPlay Scene'.");
+                return;
+            }
+
+            SetSectionActive(_resultsSection, true);
+            SetSectionActive(_victoryScreen, true);
+            SetSectionActive(_defeatScreen, false);
+
+            _victoryScreen.BroadcastMessage("ShowVictory", data, SendMessageOptions.DontRequireReceiver);
+        }
+
+        /// <summary>
+        /// Shows the results section with defeat data.
+        /// Explicitly activates the defeat screen child and deactivates victory screen,
+        /// because BroadcastMessage cannot reach inactive children.
+        /// </summary>
+        private void ShowResultsScreen(DefeatData data)
+        {
+            if (_resultsSection == null)
+            {
+                Debug.LogError("[LevelFlowManager] _resultsSection is NULL! Assign it in Inspector or run 'Mamie Cuisine > Wire LevelPlay Scene'.");
+                return;
+            }
+            if (_defeatScreen == null)
+            {
+                Debug.LogError("[LevelFlowManager] _defeatScreen is NULL! Assign it in Inspector or run 'Mamie Cuisine > Wire LevelPlay Scene'.");
+                return;
+            }
+
+            SetSectionActive(_resultsSection, true);
+            SetSectionActive(_defeatScreen, true);
+            SetSectionActive(_victoryScreen, false);
+
+            _defeatScreen.BroadcastMessage("ShowDefeat", data, SendMessageOptions.DontRequireReceiver);
+        }
+
+        #endregion
+
+        #region SendMessage Handlers (called by UI via SendMessage)
+
+        private void OnNoLivesReturn()
+        {
+            if (_noLivesPopup != null)
+                _noLivesPopup.SetActive(false);
+            ReloadScene();
+        }
+
+        /// <summary>
+        /// Called by VictoryScreenUI "Continuer" button via SendMessage.
+        /// Returns to the map so the player can see their progression and pick the next level.
+        /// </summary>
+        public void OnVictoryContinue()
+        {
+            LogDebug("Victory continue → returning to map");
+            SetSectionActive(_resultsSection, false);
+            UnsubscribeAll();
+            _currentFlowState = FlowState.Idle;
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.ChangeState(GameState.MainMenu);
+            }
+        }
+
+        /// <summary>
+        /// Called by DefeatScreenUI "Recommencer la Cuisine" button via SendMessage.
+        /// Retries the kitchen phase only, keeping the saved basket data.
+        /// </summary>
+        public void OnRetryKitchen()
+        {
+            LogDebug("Retrying kitchen with saved basket...");
+            SetSectionActive(_resultsSection, false);
+
+            if (_kitchenManager != null)
+            {
+                _kitchenManager.ResetAndRestart();
+            }
+
+            StartKitchenPhase();
+        }
+
+        /// <summary>
+        /// Called by DefeatScreenUI "Recommencer le Marché" button via SendMessage.
+        /// Restarts the entire level from the market phase.
+        /// </summary>
+        public void OnRetryMarket()
+        {
+            LogDebug("Retrying from market...");
+            SetSectionActive(_resultsSection, false);
+            SetSectionActive(_kitchenSection, false);
+
+            RetryLevel();
+        }
+
+        /// <summary>
+        /// Called by DefeatScreenUI "Retour à la carte" button via SendMessage.
+        /// Returns to the map screen without reloading the scene.
+        /// </summary>
+        public void OnReturnToMap()
+        {
+            LogDebug("Returning to map");
+            SetSectionActive(_resultsSection, false);
+            UnsubscribeAll();
+            _currentFlowState = FlowState.Idle;
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.ChangeState(GameState.MainMenu);
+            }
+        }
+
+        #endregion
+
+        #region Helper Methods
+
+        /// <summary>
+        /// Converts recipe ingredient names (from SO_DishData) to a TileType array.
+        /// Ingredient names are stored as List of string (e.g., "BananePlantain", "Tomate", "Oignon").
+        /// Uses Enum.TryParse for safe conversion.
+        /// </summary>
+        private TileType[] ConvertRecipeToTileTypes(List<string> names)
+        {
+            var types = new TileType[names.Count];
+            for (int i = 0; i < names.Count; i++)
+            {
+                if (System.Enum.TryParse<TileType>(names[i], out var tileType))
+                {
+                    types[i] = tileType;
+                }
+                else
+                {
+                    Debug.LogWarning($"[LevelFlowManager] Unknown ingredient: {names[i]}");
+                }
+            }
+            return types;
+        }
+
+        /// <summary>
+        /// Returns the number of tile types to use in the market grid.
+        /// Uses SO_LevelConfig.marketTileTypes if set (> 0), otherwise falls back
+        /// to the recipe ingredient count (typically 3), clamped to valid range.
+        /// </summary>
+        private int GetMarketTileTypes()
+        {
+            if (_levelConfig != null)
+            {
+                // Use explicit override if set
+                if (_levelConfig.marketTileTypes > 0)
+                {
+                    return Mathf.Clamp(_levelConfig.marketTileTypes, 2, TileTypeHelper.IngredientCount);
+                }
+
+                // Fall back to recipe ingredient count
+                if (_levelConfig.dish != null)
+                {
+                    return Mathf.Clamp(_levelConfig.dish.requiredIngredients.Count, 2, TileTypeHelper.IngredientCount);
+                }
+            }
+            return 3;
+        }
+
+        /// <summary>
+        /// Reloads the current scene to restart from the player's frontier level.
+        /// When the scene reloads, LevelFlowManager.Start() will resolve the correct
+        /// level from LevelManager based on the player's progression.
+        /// </summary>
+        private void ReloadScene()
+        {
+            UnsubscribeAll();
+            _currentFlowState = FlowState.Idle;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        /// <summary>
+        /// Safely activates or deactivates a section GameObject.
+        /// Null-safe to handle missing optional sections.
+        /// </summary>
+        private void SetSectionActive(GameObject section, bool active)
+        {
+            if (section != null)
+            {
+                section.SetActive(active);
+            }
+        }
+
+        /// <summary>
+        /// Unsubscribes from all manager callbacks to prevent dangling references.
+        /// </summary>
+        private void UnsubscribeAll()
+        {
+            if (_marketManager != null)
+            {
+                _marketManager.OnMarketEnded -= OnMarketEnded;
+                _marketManager.OnRecapContinueClicked -= OnRecapContinueClicked;
+            }
+
+            if (_kitchenManager != null)
+            {
+                _kitchenManager.OnKitchenEnded -= OnKitchenEnded;
+            }
+
+            if (_mamieManager != null)
+            {
+                _mamieManager.OnChallengeEnded -= OnMamieChallengeEnded;
+            }
+        }
+
+        /// <summary>
+        /// Ensures the scene has an EventSystem with the correct input module.
+        /// Fixes scenes created with the wrong module (reflection fallback).
+        /// </summary>
+        private void EnsureEventSystemInputModule()
+        {
+            var eventSystem = FindFirstObjectByType<EventSystem>();
+            if (eventSystem == null)
+            {
+                var go = new GameObject("EventSystem");
+                eventSystem = go.AddComponent<EventSystem>();
+            }
+
+#if ENABLE_INPUT_SYSTEM
+            // Remove legacy StandaloneInputModule if present (doesn't work with new Input System)
+            var standalone = eventSystem.GetComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+            if (standalone != null)
+            {
+                Debug.LogWarning("[LevelFlowManager] Removing StandaloneInputModule (incompatible with new Input System)");
+                Destroy(standalone);
+            }
+
+            // Add InputSystemUIInputModule if missing
+            if (eventSystem.GetComponent<InputSystemUIInputModule>() == null)
+            {
+                eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
+                Debug.Log("[LevelFlowManager] Added InputSystemUIInputModule to EventSystem");
+            }
+#endif
+        }
+
+        /// <summary>
+        /// Creates TutorialStep objects from the level config's tutorial messages
+        /// and assigns them to the TutorialManager.
+        /// </summary>
+        private void SetupTutorialSteps()
+        {
+            if (_tutorialManager == null || _levelConfig == null) return;
+
+            var steps = new System.Collections.Generic.List<TutorialStep>();
+
+            // Market phase steps
+            foreach (var msg in _levelConfig.tutorialMarketMessages)
+            {
+                steps.Add(new TutorialStep
+                {
+                    message = msg,
+                    phase = "Market",
+                    highlightGrid = true,
+                    showPointer = true,
+                    waitForMatch = false,
+                    autoAdvance = false,
+                    autoAdvanceDelay = 3f
+                });
+            }
+
+            // Kitchen phase steps
+            foreach (var msg in _levelConfig.tutorialKitchenMessages)
+            {
+                steps.Add(new TutorialStep
+                {
+                    message = msg,
+                    phase = "Kitchen",
+                    highlightGrid = true,
+                    showPointer = false,
+                    waitForMatch = false,
+                    autoAdvance = false,
+                    autoAdvanceDelay = 3f
+                });
+            }
+
+            _tutorialManager.SetSteps(steps);
+            LogDebug($"Tutorial configured with {steps.Count} steps");
+        }
+
+        private void LogDebug(string message)
+        {
+            if (_enableDebugLogs)
+            {
+                Debug.Log($"[LevelFlowManager] {message}");
+            }
+        }
+
+        #endregion
+    }
+}

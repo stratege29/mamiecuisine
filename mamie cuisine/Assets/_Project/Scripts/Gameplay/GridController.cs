@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using MamieCuisine.Data;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.Gameplay
@@ -19,6 +20,10 @@ namespace MamieCuisine.Gameplay
         [Header("Visual Settings")]
         [SerializeField] private float _cellSize = 0.8f;
         [SerializeField] private float _cellSpacing = 0.05f;
+
+        [Header("Sprite Config")]
+        [SerializeField] private SO_TileSpriteConfig _tileSpriteConfig;
+        [SerializeField] private bool _isKitchenMode;
 
         [Header("References (optional, auto-created if null)")]
         [SerializeField] private TileView _tilePrefab;
@@ -42,6 +47,20 @@ namespace MamieCuisine.Gameplay
         public int Cols => _cols;
         public int Rows => _rows;
         public bool IsAnimating => _isAnimating;
+
+        /// <summary>
+        /// Optional swap validation delegate. When set, overrides the default
+        /// MatchDetector.WouldCreateMatch check. Used by KitchenGameManager
+        /// to validate swaps using kitchen match rules (recipe + filler matches).
+        /// </summary>
+        public System.Func<GridData, Vector2Int, Vector2Int, bool> SwapValidator;
+
+        /// <summary>
+        /// Optional grid population delegate. When set, overrides the default
+        /// GridGenerator.FillGrid call. Used by KitchenGameManager to populate
+        /// the grid with basket ingredients + fillers via KitchenGridGenerator.
+        /// </summary>
+        public System.Action<GridData> GridPopulator;
 
         /// <summary>
         /// Event fired when a valid swap completes (before gravity/cascades).
@@ -85,6 +104,8 @@ namespace MamieCuisine.Gameplay
             _gridView = gameObject.AddComponent<GridView>();
             _gridView.SetCellSize(_cellSize, _cellSpacing);
             _gridView.Initialize(_gridData, _poolManager);
+            if (_tileSpriteConfig != null)
+                _gridView.SetSpriteConfig(_tileSpriteConfig, _isKitchenMode);
 
             // Swipe input
             _inputManager = gameObject.AddComponent<SwipeInputManager>();
@@ -101,8 +122,29 @@ namespace MamieCuisine.Gameplay
 
         private void GenerateAndRender()
         {
-            GridGenerator.FillGrid(_gridData, _numTileTypes);
+            if (GridPopulator != null)
+                GridPopulator(_gridData);
+            else
+                GridGenerator.FillGrid(_gridData, _numTileTypes);
+
             _gridView.RenderGrid();
+        }
+
+        /// <summary>
+        /// Clears and re-populates the grid using the current GridPopulator (or default).
+        /// Called by KitchenGameManager when basket data changes at runtime.
+        /// </summary>
+        public void RefreshGrid()
+        {
+            if (_isAnimating) return;
+
+            _gridView.ClearGrid();
+            _gridData = new GridData(_cols, _rows);
+            _gridView.Initialize(_gridData, _poolManager);
+            _gravitySystem = new GravitySystem(_gridData, _gridView, _poolManager);
+            _gravitySystem.NumTileTypes = _numTileTypes;
+
+            GenerateAndRender();
         }
 
         private void AdjustCamera()
@@ -178,8 +220,10 @@ namespace MamieCuisine.Gameplay
             _isAnimating = true;
             _inputManager.IsLocked = true;
 
-            // Validate swap: check if it would create a match
-            bool wouldCreateMatch = MatchDetector.WouldCreateMatch(_gridData, from, to);
+            // Validate swap: use SwapValidator if set (kitchen mode), else default match detection
+            bool wouldCreateMatch = SwapValidator != null
+                ? SwapValidator(_gridData, from, to)
+                : MatchDetector.WouldCreateMatch(_gridData, from, to);
 
             // Get views
             var viewA = _gridView.GetTileViewAt(from);
@@ -237,11 +281,18 @@ namespace MamieCuisine.Gameplay
                 yield break;
             }
 
-            // Valid swap: Notify listeners (MarketGameManager will handle cascades)
+            // Valid swap: Notify listeners (MarketGameManager/KitchenGameManager will handle cascades)
             OnValidSwapComplete?.Invoke(from, to);
 
-            // Apply gravity (fills any gaps) - only for prototype mode without MarketGameManager
-            if (OnValidSwapComplete == null && _gravitySystem.HasEmptyCells())
+            if (OnValidSwapComplete != null)
+            {
+                // External manager handles cascades and input unlocking
+                _isAnimating = false;
+                yield break;
+            }
+
+            // Prototype mode (no external manager): apply gravity and unlock input
+            if (_gravitySystem.HasEmptyCells())
                 yield return StartCoroutine(_gravitySystem.ApplyGravity());
 
             _isAnimating = false;
@@ -329,6 +380,8 @@ namespace MamieCuisine.Gameplay
         {
             if (_inputManager != null)
                 _inputManager.OnSwipeDetected -= OnSwipeDetected;
+
+            GridPopulator = null;
         }
     }
 }

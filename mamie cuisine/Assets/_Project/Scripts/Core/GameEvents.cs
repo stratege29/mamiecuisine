@@ -428,6 +428,480 @@ namespace MamieCuisine.Core
 
         #endregion
 
+        #region Lives Events
+
+        /// <summary>
+        /// Fired when the player's lives (cooking energy) change.
+        /// Published by: LivesManager
+        /// Consumed by: LivesDisplayUI, NoLivesPopupUI, LevelFlowManager.
+        /// </summary>
+        public struct LivesChangedEvent
+        {
+            /// <summary>Current number of lives remaining.</summary>
+            public int CurrentLives;
+            /// <summary>Maximum lives capacity.</summary>
+            public int MaxLives;
+            /// <summary>Seconds until next life regenerates. -1 if lives are full.</summary>
+            public float SecondsUntilNextLife;
+        }
+
+        #endregion
+
+        #region Mamie Challenge Events
+
+        /// <summary>
+        /// Fired when a Mamie challenge (Stage 3) starts.
+        /// Published by: MamieChallengeManager
+        /// Consumed by: UIManager (MamieBannerUI, MamieDialogueUI), AudioManager.
+        /// </summary>
+        public struct MamieChallengeStartedEvent
+        {
+            /// <summary>Name of the Mamie character.</summary>
+            public string MamieName;
+            /// <summary>Type of constraint applied.</summary>
+            public string ConstraintType;
+            /// <summary>Level number this challenge belongs to.</summary>
+            public int LevelNumber;
+        }
+
+        /// <summary>
+        /// Fired when a Mamie challenge ends (victory or defeat).
+        /// Published by: MamieChallengeManager
+        /// Consumed by: UIManager (results), MamieStarsManager, LevelFlowManager.
+        /// </summary>
+        public struct MamieChallengeEndedEvent
+        {
+            /// <summary>Name of the Mamie character.</summary>
+            public string MamieName;
+            /// <summary>Whether the player won the challenge.</summary>
+            public bool IsVictory;
+            /// <summary>Score earned during the challenge.</summary>
+            public int Score;
+            /// <summary>Stars earned (0-3).</summary>
+            public int Stars;
+            /// <summary>Cauris reward for winning.</summary>
+            public int CaurisReward;
+            /// <summary>Mamie Stars earned (0-1).</summary>
+            public int MamieStarsEarned;
+        }
+
+        /// <summary>
+        /// Fired when move count changes in "Commande Speciale" mode.
+        /// Published by: MamieChallengeManager
+        /// Consumed by: UI (move counter display).
+        /// </summary>
+        public struct MoveCountChangedEvent
+        {
+            /// <summary>Remaining moves.</summary>
+            public int RemainingMoves;
+            /// <summary>Total moves allowed.</summary>
+            public int TotalMoves;
+        }
+
+        /// <summary>
+        /// Fired when Mamie Stars inventory changes.
+        /// Published by: MamieStarsManager
+        /// Consumed by: UIManager (star counter), ShopSystem.
+        /// </summary>
+        public struct MamieStarsChangedEvent
+        {
+            /// <summary>Current total Mamie Stars.</summary>
+            public int TotalStars;
+            /// <summary>Delta change (+1 typically).</summary>
+            public int Delta;
+        }
+
+        #endregion
+
+        #region Tutorial Events
+
+        /// <summary>
+        /// Fired when a tutorial step changes (shown, advanced, or completed).
+        /// Published by: TutorialManager
+        /// Consumed by: TutorialOverlayUI, SwipeInputManager (to block/allow input).
+        /// </summary>
+        public struct TutorialStepChangedEvent
+        {
+            /// <summary>Index of the current tutorial step (0-based). -1 when tutorial ends.</summary>
+            public int StepIndex;
+            /// <summary>Message text to display for this step.</summary>
+            public string StepMessage;
+            /// <summary>Whether this is the last step in the current sequence.</summary>
+            public bool IsLastStep;
+        }
+
+        #endregion
+
+        #region Economy Events (Sprint 9)
+
+        /// <summary>
+        /// Fired when a power-up or legendary inventory count changes.
+        /// Published by: InventoryManager
+        /// Consumed by: UIManager (inventory display, power-up selection).
+        /// </summary>
+        public struct PowerUpInventoryChangedEvent
+        {
+            /// <summary>Type of power-up (as string for assembly decoupling).</summary>
+            public string PowerUpType;
+            /// <summary>New count after the change.</summary>
+            public int NewCount;
+            /// <summary>"Purchased", "Consumed", or "Granted".</summary>
+            public string Action;
+        }
+
+        /// <summary>
+        /// Fired when a legendary ingredient is activated during kitchen gameplay.
+        /// Published by: KitchenGameManager
+        /// Consumed by: UIManager (VFX), AudioManager, FireGaugeManager.
+        /// </summary>
+        public struct LegendaryActivatedEvent
+        {
+            /// <summary>Type of legendary: "Adjovan", "Kankankan", "SelDuVillage".</summary>
+            public string LegendaryType;
+            /// <summary>Duration in seconds (0 for instant effects like Adjovan).</summary>
+            public float Duration;
+        }
+
+        /// <summary>
+        /// Fired when the daily reward is claimed.
+        /// Published by: DailyRewardManager
+        /// Consumed by: UIManager (daily reward popup).
+        /// </summary>
+        public struct DailyRewardClaimedEvent
+        {
+            /// <summary>Day index (0-6).</summary>
+            public int DayIndex;
+            /// <summary>Cauris amount awarded.</summary>
+            public int CaurisAmount;
+            /// <summary>Bonus item name ("", "OeilDeMamie", "Melangeur", "RandomLegendary").</summary>
+            public string BonusItem;
+        }
+
+        /// <summary>
+        /// Fired when Credit Mamie safety net is claimed.
+        /// Published by: CreditMamieManager
+        /// Consumed by: UIManager (Credit Mamie popup confirmation).
+        /// </summary>
+        public struct CreditMamieClaimedEvent
+        {
+            /// <summary>Amount of cauris given (always 200).</summary>
+            public int AmountGiven;
+            /// <summary>New balance after credit.</summary>
+            public int NewBalance;
+        }
+
+        #endregion
+
+        #region Sprint 10 - Score Feedback Events
+
+        /// <summary>
+        /// Fired when a floating score popup should be shown.
+        /// Published by: ScoringManager
+        /// Consumed by: ScorePopupUI.
+        /// </summary>
+        public struct ScorePopupEvent
+        {
+            /// <summary>Points to display (e.g. "+100").</summary>
+            public int Points;
+            /// <summary>Active multiplier text (e.g. "x2!" or ""). Empty if no multiplier.</summary>
+            public string MultiplierText;
+            /// <summary>World position to spawn the popup near.</summary>
+            public Vector3 WorldPosition;
+            /// <summary>Whether this is from a recipe match (vs filler).</summary>
+            public bool IsRecipeMatch;
+        }
+
+        /// <summary>
+        /// Fired when a cascade combo event occurs (cascade depth 3+ or 5+).
+        /// Published by: KitchenGameManager
+        /// Consumed by: ComboDisplayUI, AudioManager, HapticManager.
+        /// </summary>
+        public struct CascadeComboEvent
+        {
+            /// <summary>Current cascade depth.</summary>
+            public int CascadeDepth;
+            /// <summary>Bonus points awarded for this combo.</summary>
+            public int BonusPoints;
+            /// <summary>True if this is a DJAKOUADJO! mega combo (5+).</summary>
+            public bool IsMegaCombo;
+        }
+
+        /// <summary>
+        /// Fired when a fire zone label should be displayed (on zone transition).
+        /// Published by: FireGaugeManager
+        /// Consumed by: FireGaugeUI.
+        /// </summary>
+        public struct FireZoneLabelEvent
+        {
+            /// <summary>Zone name ("Cold", "Tepid", "Ok", "Good", "Hot").</summary>
+            public string ZoneName;
+            /// <summary>Display label ("CHAUD!", "TIEDE...", "DANGER!", "OK", "BON!").</summary>
+            public string DisplayLabel;
+            /// <summary>True if this is the danger zone.</summary>
+            public bool IsDanger;
+        }
+
+        /// <summary>
+        /// Fired when the fire gauge approaches or enters the danger zone.
+        /// Level 1: Tepid warning (fire &lt; 25, approaching cold).
+        /// Level 2: Cold zone countdown (5 seconds to game over).
+        /// Published by: FireGaugeManager
+        /// Consumed by: FireGaugeUI (visual pulse/shake), AudioManager (warning SFX).
+        /// </summary>
+        public struct FireWarningEvent
+        {
+            /// <summary>1 = tepid warning (approaching danger), 2 = cold zone (5s countdown).</summary>
+            public int WarningLevel;
+            /// <summary>Current fire value at warning time.</summary>
+            public float CurrentValue;
+            /// <summary>Estimated seconds until cold zone (level 1) or until extinguished (level 2).</summary>
+            public float SecondsUntilDanger;
+        }
+
+        /// <summary>
+        /// Fired when a deadlock is detected and shuffle occurs.
+        /// Published by: DeadlockResolver
+        /// Consumed by: UI (shuffle animation), AudioManager.
+        /// </summary>
+        public struct DeadlockShuffleEvent
+        {
+            /// <summary>Number of shuffles performed so far (1-based).</summary>
+            public int ShuffleCount;
+            /// <summary>Maximum shuffles before failure.</summary>
+            public int MaxShuffles;
+        }
+
+        /// <summary>
+        /// Fired when stage stars are calculated at end of a stage.
+        /// Published by: StageStarTracker
+        /// Consumed by: VictoryScreenUI, LevelFlowManager.
+        /// </summary>
+        public struct StageStarsCalculatedEvent
+        {
+            /// <summary>Stage type ("Market", "Kitchen", "MamieChallenge").</summary>
+            public string StageType;
+            /// <summary>Stars earned (0-3).</summary>
+            public int Stars;
+            /// <summary>Total score for this stage.</summary>
+            public int Score;
+            /// <summary>Average fire zone value during the stage.</summary>
+            public float AverageFireValue;
+            /// <summary>Number of cascade x3+ chains.</summary>
+            public int CascadeX3Count;
+        }
+
+        #endregion
+
+        #region Sprint 11 - UI Events
+
+        /// <summary>
+        /// Fired when a transition should play between game screens.
+        /// Published by: LevelFlowManager, GameManager
+        /// Consumed by: TransitionManagerUI
+        /// </summary>
+        public struct TransitionRequestedEvent
+        {
+            /// <summary>"Loading", "MapToLevel", "MarketToKitchen", "KitchenToResult".</summary>
+            public string TransitionType;
+            /// <summary>Optional context (e.g., city name for MapToLevel).</summary>
+            public string Context;
+        }
+
+        /// <summary>
+        /// Fired when a level is unlocked for the first time.
+        /// Published by: LevelManager
+        /// Consumed by: LevelUnlockedPopupUI
+        /// </summary>
+        public struct LevelUnlockedEvent
+        {
+            public int LevelNumber;
+            public string DishName;
+            public string CityName;
+        }
+
+        /// <summary>
+        /// Fired when the player achieves a new high score on a level.
+        /// Published by: LevelFlowManager
+        /// Consumed by: NewRecordPopupUI
+        /// </summary>
+        public struct NewRecordEvent
+        {
+            public int LevelNumber;
+            public int OldScore;
+            public int NewScore;
+        }
+
+        #endregion
+
+        #region Sprint 12 - Mamie 5 Couches Events
+
+        /// <summary>
+        /// Fired when a Mamie voice comment should play during gameplay.
+        /// Published by: VoiceManager
+        /// Consumed by: SubtitleUI, AudioManager (play clip).
+        /// </summary>
+        public struct VoiceCommentEvent
+        {
+            /// <summary>Trigger type: "BonCoup", "Combo", "FeuBaisse", "PlatProduit", "Echec", "Inactivite".</summary>
+            public string TriggerType;
+            /// <summary>The selected phrase text (for subtitles).</summary>
+            public string PhraseText;
+            /// <summary>Audio clip key (for AudioManager lookup). Empty if placeholder.</summary>
+            public string AudioClipKey;
+            /// <summary>Mamie name who is speaking.</summary>
+            public string MamieName;
+        }
+
+        /// <summary>
+        /// Fired when a Mamie hostess screen should be displayed between stages.
+        /// Published by: LevelFlowManager
+        /// Consumed by: MamieHostessUI.
+        /// </summary>
+        public struct MamieHostessEvent
+        {
+            /// <summary>"PreMarket", "PreKitchen", "PostKitchen1Star", "PostKitchen2Stars", "PostKitchen3Stars", "Defeat".</summary>
+            public string ScreenType;
+            /// <summary>Mamie data for portrait and dialogue.</summary>
+            public string MamieName;
+            /// <summary>Dialogue text to display.</summary>
+            public string DialogueText;
+            /// <summary>Contextual info (e.g., dish name, basket quality rating).</summary>
+            public string ContextInfo;
+        }
+
+        /// <summary>
+        /// Fired when a subtitle should be shown/hidden.
+        /// Published by: VoiceManager, MamieHostessUI
+        /// Consumed by: SubtitleUI.
+        /// </summary>
+        public struct SubtitleEvent
+        {
+            /// <summary>True to show subtitle, false to hide.</summary>
+            public bool Show;
+            /// <summary>Text to display as subtitle.</summary>
+            public string Text;
+            /// <summary>Duration to display (seconds). 0 = until next event.</summary>
+            public float Duration;
+        }
+
+        /// <summary>
+        /// Fired when a Mamie is unlocked for the first time (beaten in boss fight).
+        /// Published by: MamieStarsManager
+        /// Consumed by: MamieGalleryUI.
+        /// </summary>
+        public struct MamieUnlockedEvent
+        {
+            /// <summary>Name of the Mamie unlocked.</summary>
+            public string MamieName;
+            /// <summary>City of the Mamie.</summary>
+            public string CityName;
+        }
+
+        #endregion
+
+        #region Sprint 13 - Map & Progression Events
+
+        /// <summary>
+        /// Fired when the player selects a level on the map.
+        /// Published by: CoteIvoireMapUI
+        /// Consumed by: LevelFlowManager, TransitionManagerUI.
+        /// </summary>
+        public struct MapLevelSelectedEvent
+        {
+            /// <summary>The level number selected on the map.</summary>
+            public int LevelNumber;
+            /// <summary>Dish name for display in popup.</summary>
+            public string DishName;
+            /// <summary>City/location name.</summary>
+            public string CityName;
+            /// <summary>Player's best stars on this level (0 if never played).</summary>
+            public int BestStars;
+            /// <summary>Player's best score on this level (0 if never played).</summary>
+            public int BestScore;
+        }
+
+        /// <summary>
+        /// Fired when a recipe is unlocked (first completion of a level).
+        /// Published by: LevelFlowManager
+        /// Consumed by: CahierRecettesUI.
+        /// </summary>
+        public struct RecipeUnlockedEvent
+        {
+            /// <summary>Name of the dish unlocked.</summary>
+            public string DishName;
+            /// <summary>City of origin.</summary>
+            public string CityName;
+            /// <summary>Level number that unlocked this recipe.</summary>
+            public int LevelNumber;
+        }
+
+        /// <summary>
+        /// Fired when the map should navigate to a specific zone.
+        /// Published by: MapZoneButtonUI
+        /// Consumed by: CoteIvoireMapUI.
+        /// </summary>
+        public struct MapZoneNavigateEvent
+        {
+            /// <summary>Zone index (1-based).</summary>
+            public int ZoneIndex;
+        }
+
+        #endregion
+
+        #region Sprint 14 - Audio & Feedback Events
+
+        /// <summary>
+        /// Published when audio volume settings change.
+        /// Published by: SettingsScreenUI
+        /// Consumed by: AudioManager.
+        /// </summary>
+        public struct AudioVolumeChangedEvent
+        {
+            /// <summary>"Music", "SFX", or "Voice".</summary>
+            public string Category;
+            /// <summary>New volume (0.0 to 1.0).</summary>
+            public float Volume;
+        }
+
+        /// <summary>
+        /// Published when screen shake feedback should occur.
+        /// Published by: FeedbackOrchestrator
+        /// Consumed by: GridView.
+        /// </summary>
+        public struct ScreenShakeEvent
+        {
+            /// <summary>Shake intensity (world units offset).</summary>
+            public float Intensity;
+            /// <summary>Shake duration in seconds.</summary>
+            public float Duration;
+        }
+
+        /// <summary>
+        /// Published when a music context transition should occur.
+        /// Published by: FeedbackOrchestrator, LevelFlowManager
+        /// Consumed by: MusicController.
+        /// </summary>
+        public struct MusicContextChangedEvent
+        {
+            /// <summary>"Menu", "Market", "Kitchen", "MamieChallenge", "Victory", "Defeat".</summary>
+            public string Context;
+            /// <summary>Crossfade duration in seconds.</summary>
+            public float CrossfadeDuration;
+        }
+
+        #endregion
+
+        #region Progress Reset Events
+
+        /// <summary>
+        /// Fired after all player progress has been reset to defaults.
+        /// Published by: SettingsScreenUI (after calling all ResetToDefault methods)
+        /// Consumed by: Any UI or system that caches progress data and needs to refresh.
+        /// </summary>
+        public struct ProgressResetEvent { }
+
+        #endregion
+
         #region Editor Support
 
 #if UNITY_EDITOR

@@ -1,0 +1,276 @@
+using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Core;
+
+namespace MamieCuisine.UI
+{
+    /// <summary>
+    /// Visual representation of the fire gauge as a vertical bar on the left side of the screen.
+    /// 5 colored zones from bottom to top:
+    ///   - Cold  (0-20%):   Dark Blue  - DANGER, score multiplier x0
+    ///   - Tepid (20-33%):  Light Blue  - x0.5
+    ///   - Ok    (33-50%):  Yellow      - x1
+    ///   - Good  (50-66%):  Orange      - x2
+    ///   - Hot   (66-100%): Red/Fire    - x3, BONUS
+    ///
+    /// The bar fills from bottom to top based on FireGaugeManager's current value.
+    /// Displays a flashing danger overlay when in the Cold zone.
+    /// Shows the current score multiplier and percentage next to the bar.
+    ///
+    /// Sprint 10: Zone transition labels ("CHAUD!", "TIEDE...", "DANGER!") appear
+    /// briefly when the fire moves between zones.
+    ///
+    /// Subscribes to <see cref="GameEvents.FireGaugeChangedEvent"/> and
+    /// <see cref="GameEvents.FireZoneLabelEvent"/> for reactive updates.
+    /// </summary>
+    public class FireGaugeUI : MonoBehaviour
+    {
+        #region Serialized Fields
+
+        [Header("Bar Components")]
+        [SerializeField] private Image _fillImage;
+        [SerializeField] private Image _backgroundImage;
+        [SerializeField] private Image _dangerOverlay;
+
+        [Header("Zone Markers")]
+        [SerializeField] private RectTransform _coldMarker;
+        [SerializeField] private RectTransform _tepidMarker;
+        [SerializeField] private RectTransform _okMarker;
+        [SerializeField] private RectTransform _goodMarker;
+
+        [Header("Labels")]
+        [SerializeField] private Text _multiplierText;
+        [SerializeField] private Text _percentText;
+
+        [Header("Sprint 10: Zone Transition Label")]
+        [SerializeField] private TextMeshProUGUI _zoneLabelText;
+        [SerializeField] private float _zoneLabelDuration = 1.5f;
+        [SerializeField] private Color _zoneLabelDangerColor = new Color(1f, 0.2f, 0.1f);
+        [SerializeField] private Color _zoneLabelNormalColor = new Color(1f, 0.85f, 0.2f);
+
+        [Header("Colors")]
+        [SerializeField] private Color _coldColor = new Color(0.2f, 0.3f, 0.8f);
+        [SerializeField] private Color _tepidColor = new Color(0.4f, 0.7f, 0.9f);
+        [SerializeField] private Color _okColor = new Color(1f, 0.8f, 0.2f);
+        [SerializeField] private Color _goodColor = new Color(1f, 0.5f, 0.1f);
+        [SerializeField] private Color _hotColor = new Color(0.9f, 0.2f, 0.1f);
+
+        [Header("Animation")]
+        [SerializeField] private float _fillSpeed = 5f;
+        [SerializeField] private float _dangerFlashSpeed = 3f;
+
+        [Header("Flame Animation")]
+        [SerializeField] [Tooltip("Flame sprite to animate with sway effect")]
+        private Image _flameSprite;
+
+        [SerializeField] [Tooltip("Speed of flame sway oscillation")]
+        private float _flameSwaySpeed = 3f;
+
+        [SerializeField] [Tooltip("Amount of Y-axis sway in pixels")]
+        private float _flameSwayAmount = 3f;
+
+        [Header("Sprint 14: Ember Particles")]
+        [SerializeField] [Tooltip("Optional particle system for ember/spark effect")]
+        private ParticleSystem _emberParticles;
+
+        #endregion
+
+        #region Private State
+
+        private float _targetFillAmount;
+        private float _currentFillAmount;
+        private Color _targetBarColor;
+        private bool _isDangerFlashing;
+
+        // Sprint 10: Zone label animation
+        private float _zoneLabelTimer;
+
+        // Sprint 11: Flame animation
+        private Vector3 _flameBasePos;
+
+        #endregion
+
+        #region Unity Lifecycle
+
+        private void Start()
+        {
+            GameEvents.Subscribe<GameEvents.FireGaugeChangedEvent>(OnFireGaugeChanged);
+            GameEvents.Subscribe<GameEvents.FireZoneLabelEvent>(OnFireZoneLabel);
+
+            if (_dangerOverlay != null)
+                _dangerOverlay.gameObject.SetActive(false);
+
+            if (_zoneLabelText != null)
+                _zoneLabelText.gameObject.SetActive(false);
+
+            // Cache flame base position
+            if (_flameSprite != null)
+            {
+                _flameBasePos = _flameSprite.rectTransform.localPosition;
+            }
+
+            // Set initial display
+            if (_multiplierText != null)
+                _multiplierText.text = "x1";
+            if (_percentText != null)
+                _percentText.text = "0%";
+            if (_fillImage != null)
+            {
+                _targetBarColor = _okColor;
+                _fillImage.color = _okColor;
+            }
+        }
+
+        private void Update()
+        {
+            // Smooth bar fill animation
+            _currentFillAmount = Mathf.Lerp(_currentFillAmount, _targetFillAmount, Time.deltaTime * _fillSpeed);
+
+            if (_fillImage != null)
+            {
+                _fillImage.fillAmount = _currentFillAmount;
+                _fillImage.color = Color.Lerp(_fillImage.color, _targetBarColor, Time.deltaTime * _fillSpeed);
+            }
+
+            // Danger flash animation
+            if (_isDangerFlashing && _dangerOverlay != null)
+            {
+                float alpha = Mathf.PingPong(Time.time * _dangerFlashSpeed, 1f);
+                var color = _dangerOverlay.color;
+                color.a = alpha * 0.5f;
+                _dangerOverlay.color = color;
+            }
+
+            // Sprint 10: Zone label fade out
+            if (_zoneLabelTimer > 0f)
+            {
+                _zoneLabelTimer -= Time.deltaTime;
+
+                if (_zoneLabelText != null)
+                {
+                    float t = _zoneLabelTimer / _zoneLabelDuration;
+                    // Fade out in last 40%
+                    float alpha = t < 0.4f ? t / 0.4f : 1f;
+                    var color = _zoneLabelText.color;
+                    color.a = alpha;
+                    _zoneLabelText.color = color;
+
+                    // Scale punch at start
+                    float elapsed = _zoneLabelDuration - _zoneLabelTimer;
+                    float scale = elapsed < 0.15f ? 1f + (1f - elapsed / 0.15f) * 0.4f : 1f;
+                    _zoneLabelText.rectTransform.localScale = Vector3.one * scale;
+
+                    if (_zoneLabelTimer <= 0f)
+                        _zoneLabelText.gameObject.SetActive(false);
+                }
+            }
+
+            // Sprint 11: Flame sway animation
+            if (_flameSprite != null)
+            {
+                float swayOffset = Mathf.Sin(Time.time * _flameSwaySpeed) * _flameSwayAmount;
+                Vector3 newPos = _flameBasePos;
+                newPos.y += swayOffset;
+                _flameSprite.rectTransform.localPosition = newPos;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            GameEvents.Unsubscribe<GameEvents.FireGaugeChangedEvent>(OnFireGaugeChanged);
+            GameEvents.Unsubscribe<GameEvents.FireZoneLabelEvent>(OnFireZoneLabel);
+        }
+
+        #endregion
+
+        #region Event Handlers
+
+        /// <summary>
+        /// Handles fire gauge value changes. Updates the bar fill, color, labels, and danger state.
+        /// </summary>
+        private void OnFireGaugeChanged(GameEvents.FireGaugeChangedEvent evt)
+        {
+            _targetFillAmount = evt.NormalizedValue;
+
+            // Determine bar color from zone
+            _targetBarColor = GetColorForZone(evt.FireZone);
+
+            // Update multiplier label
+            if (_multiplierText != null)
+            {
+                string multiplierStr = evt.ScoreMultiplier == Mathf.Floor(evt.ScoreMultiplier)
+                    ? $"x{evt.ScoreMultiplier:F0}"
+                    : $"x{evt.ScoreMultiplier:F1}";
+                _multiplierText.text = multiplierStr;
+            }
+
+            // Update percent label
+            if (_percentText != null)
+                _percentText.text = $"{Mathf.RoundToInt(evt.NormalizedValue * 100f)}%";
+
+            // Toggle danger flash
+            bool inDanger = evt.FireZone == "Cold";
+            if (inDanger != _isDangerFlashing)
+            {
+                _isDangerFlashing = inDanger;
+                if (_dangerOverlay != null)
+                    _dangerOverlay.gameObject.SetActive(inDanger);
+            }
+
+            // Sprint 14: Scale ember particle emission by fire zone
+            if (_emberParticles != null)
+            {
+                var emission = _emberParticles.emission;
+                float rate = evt.FireZone switch
+                {
+                    "Cold" => 0f,
+                    "Tepid" => 2f,
+                    "Ok" => 5f,
+                    "Good" => 10f,
+                    "Hot" => 20f,
+                    _ => 5f
+                };
+                emission.rateOverTime = rate;
+            }
+        }
+
+        /// <summary>
+        /// Sprint 10: Handles fire zone transition labels.
+        /// Shows "CHAUD!", "TIEDE...", "DANGER!" etc. briefly on zone change.
+        /// </summary>
+        private void OnFireZoneLabel(GameEvents.FireZoneLabelEvent evt)
+        {
+            if (_zoneLabelText == null) return;
+            if (string.IsNullOrEmpty(evt.DisplayLabel)) return;
+
+            _zoneLabelText.text = evt.DisplayLabel;
+            _zoneLabelText.color = evt.IsDanger ? _zoneLabelDangerColor : _zoneLabelNormalColor;
+            _zoneLabelText.gameObject.SetActive(true);
+            _zoneLabelText.rectTransform.localScale = Vector3.one;
+            _zoneLabelTimer = _zoneLabelDuration;
+        }
+
+        #endregion
+
+        #region Helpers
+
+        /// <summary>
+        /// Maps a fire zone name to its display color.
+        /// </summary>
+        private Color GetColorForZone(string zone)
+        {
+            return zone switch
+            {
+                "Cold" => _coldColor,
+                "Tepid" => _tepidColor,
+                "Ok" => _okColor,
+                "Good" => _goodColor,
+                "Hot" => _hotColor,
+                _ => _okColor
+            };
+        }
+
+        #endregion
+    }
+}

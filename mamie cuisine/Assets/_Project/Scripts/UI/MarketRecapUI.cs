@@ -30,8 +30,11 @@ namespace MamieCuisine.UI
 
         private void Awake()
         {
-            // Hide by default
-            gameObject.SetActive(false);
+            // Note: Do NOT call gameObject.SetActive(false) here.
+            // The scene sets this panel inactive. If Awake deactivates it,
+            // ShowRecapScreen's SetActive(true) triggers Awake which immediately
+            // deactivates it again, causing SendMessage("ShowRecap") to fail
+            // on the now-inactive object.
 
             // Setup continue button
             if (_continueButton != null)
@@ -234,12 +237,15 @@ namespace MamieCuisine.UI
         /// </summary>
         private void OnContinueClicked()
         {
-            // Transition to Kitchen phase
             Debug.Log("[MarketRecapUI] Continue clicked - transitioning to Kitchen phase");
-
-            // TODO: Implement transition to Kitchen phase
-            // For now, just hide the recap
             gameObject.SetActive(false);
+
+            // Notify via the MarketGameManager found in the scene
+            var marketManager = FindFirstObjectByType<MarketGameManager>();
+            if (marketManager != null)
+            {
+                marketManager.OnRecapContinueClicked?.Invoke();
+            }
         }
 
         /// <summary>

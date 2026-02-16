@@ -30,11 +30,38 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
+        /// Fills the grid using specific ingredient types from the recipe.
+        /// Used by the market phase to ensure the grid contains the correct recipe ingredients.
+        /// </summary>
+        public static void FillGrid(GridData grid, TileType[] ingredientTypes)
+        {
+            for (int c = 0; c < grid.Cols; c++)
+            {
+                for (int r = 0; r < grid.Rows; r++)
+                {
+                    var type = GetSafeType(grid, c, r, ingredientTypes);
+                    var tile = new Tile(type, new Vector2Int(c, r));
+                    grid.SetTile(c, r, tile);
+                }
+            }
+        }
+
+        /// <summary>
         /// Creates a single random tile at the given position.
         /// </summary>
         public static Tile CreateRandomTile(int col, int row, int numTileTypes)
         {
             var type = TileTypeHelper.GetRandomIngredient(numTileTypes);
+            return new Tile(type, new Vector2Int(col, row));
+        }
+
+        /// <summary>
+        /// Creates a single random tile from specific ingredient types.
+        /// Used by GravitySystem when recipe ingredients are specified.
+        /// </summary>
+        public static Tile CreateRandomTile(int col, int row, TileType[] ingredientTypes)
+        {
+            var type = ingredientTypes[Random.Range(0, ingredientTypes.Length)];
             return new Tile(type, new Vector2Int(col, row));
         }
 
@@ -61,6 +88,30 @@ namespace MamieCuisine.Gameplay
 
             // Last resort (should only happen with fewer than 3 tile types)
             return TileTypeHelper.GetRandomIngredient(numTileTypes);
+        }
+
+        /// <summary>
+        /// Returns a random ingredient type from the given array that does not create
+        /// a 3-in-a-row match with already-placed tiles.
+        /// </summary>
+        private static TileType GetSafeType(GridData grid, int col, int row, TileType[] ingredientTypes)
+        {
+            for (int attempt = 0; attempt < MAX_RETRIES; attempt++)
+            {
+                var candidate = ingredientTypes[Random.Range(0, ingredientTypes.Length)];
+                if (!WouldCreateMatch(grid, col, row, candidate))
+                    return candidate;
+            }
+
+            // Fallback: try each type explicitly
+            for (int i = 0; i < ingredientTypes.Length; i++)
+            {
+                if (!WouldCreateMatch(grid, col, row, ingredientTypes[i]))
+                    return ingredientTypes[i];
+            }
+
+            // Last resort
+            return ingredientTypes[Random.Range(0, ingredientTypes.Length)];
         }
 
         /// <summary>

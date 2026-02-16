@@ -15,12 +15,33 @@ namespace MamieCuisine.Gameplay
         private readonly GridView _gridView;
         private readonly TilePoolManager _poolManager;
         private int _numTileTypes = 3;
+        private TileType[] _recipeIngredients;
 
         public int NumTileTypes
         {
             get => _numTileTypes;
             set => _numTileTypes = Mathf.Clamp(value, 1, 7);
         }
+
+        /// <summary>
+        /// When set, gravity spawns only these specific ingredient types
+        /// instead of the first N types by index. Used by the market phase
+        /// to ensure spawned tiles match the recipe ingredients.
+        /// </summary>
+        public TileType[] RecipeIngredients
+        {
+            get => _recipeIngredients;
+            set => _recipeIngredients = value;
+        }
+
+        /// <summary>
+        /// Optional custom tile spawn function for gravity refill.
+        /// When set, overrides the default ingredient-only spawning.
+        /// Used by kitchen/Mamie phases to spawn a mix of ingredients and fillers
+        /// via KitchenGridGenerator.CreateKitchenSpawnTile.
+        /// Signature: (col, row) => Tile
+        /// </summary>
+        public System.Func<int, int, Tile> SpawnTileFunc { get; set; }
 
         public GravitySystem(GridData gridData, GridView gridView, TilePoolManager poolManager)
         {
@@ -126,12 +147,25 @@ namespace MamieCuisine.Gameplay
 
         private void SpawnTileAt(int col, int row, int dropDistance, List<IEnumerator> animations)
         {
-            var tile = GridGenerator.CreateRandomTile(col, row, _numTileTypes);
+            Tile tile;
+            if (SpawnTileFunc != null)
+            {
+                tile = SpawnTileFunc(col, row);
+            }
+            else if (_recipeIngredients != null && _recipeIngredients.Length > 0)
+            {
+                tile = GridGenerator.CreateRandomTile(col, row, _recipeIngredients);
+            }
+            else
+            {
+                tile = GridGenerator.CreateRandomTile(col, row, _numTileTypes);
+            }
             _gridData.SetTile(col, row, tile);
 
             var view = _poolManager.GetTile();
             Color color = GetColorForType(tile.Type);
             view.Initialize(tile, color, _gridView.CellSize);
+            _gridView.AssignSprite(view, tile.Type);
 
             // Start above the grid
             Vector3 targetPos = _gridView.GridToWorldPosition(col, row);

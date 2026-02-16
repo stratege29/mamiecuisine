@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using MamieCuisine.Utils;
 
@@ -42,13 +43,23 @@ namespace MamieCuisine.Gameplay
 
         private void HandleInput()
         {
+            // Ignore input when pointer is over UI (buttons, panels, etc.)
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+                return;
+
             // Touch input (mobile)
             var touchscreen = Touchscreen.current;
             if (touchscreen != null)
             {
                 var primaryTouch = touchscreen.primaryTouch;
+
+                // For touch, also check IsPointerOverGameObject with touch ID
                 if (primaryTouch.press.wasPressedThisFrame)
                 {
+                    if (EventSystem.current != null &&
+                        EventSystem.current.IsPointerOverGameObject(primaryTouch.touchId.ReadValue()))
+                        return;
+
                     OnPointerDown(primaryTouch.position.ReadValue());
                     return;
                 }

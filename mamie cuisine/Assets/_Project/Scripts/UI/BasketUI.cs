@@ -1,8 +1,10 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using MamieCuisine.Gameplay;
+using MamieCuisine.Data;
 
 namespace MamieCuisine.UI
 {
@@ -16,10 +18,18 @@ namespace MamieCuisine.UI
         [Header("References")]
         [SerializeField] private Transform _ingredientContainer;
         [SerializeField] private GameObject _ingredientRowPrefab; // Prefab with Text + Slider
+        [SerializeField] private SO_TileSpriteConfig _tileSpriteConfig;
 
         [Header("Settings")]
         [SerializeField] private Color _normalColor = Color.white;
         [SerializeField] private Color _cappedColor = Color.gray;
+
+        [Header("Full Indicator")]
+        [SerializeField] [Tooltip("GameObject shown when ingredient reaches 8/8")]
+        private GameObject _pleinIndicator;
+
+        [SerializeField] [Tooltip("Duration for fill animation")]
+        private float _fillAnimDuration = 0.3f;
 
         private BasketManager _basketManager;
         private Dictionary<string, IngredientRow> _ingredientRows;
@@ -27,6 +37,7 @@ namespace MamieCuisine.UI
         private class IngredientRow
         {
             public GameObject GameObject;
+            public Image IconImage;
             public TextMeshProUGUI NameText;
             public TextMeshProUGUI CountText;
             public Slider ProgressSlider;
@@ -36,6 +47,10 @@ namespace MamieCuisine.UI
         private void Awake()
         {
             _ingredientRows = new Dictionary<string, IngredientRow>();
+
+            // Hide plein indicator initially
+            if (_pleinIndicator != null)
+                _pleinIndicator.SetActive(false);
         }
 
         /// <summary>
@@ -104,6 +119,13 @@ namespace MamieCuisine.UI
                 // Change color to indicate capped
                 if (row.FillImage != null)
                     row.FillImage.color = _cappedColor;
+
+                // Show plein indicator with bounce animation
+                if (_pleinIndicator != null)
+                {
+                    _pleinIndicator.SetActive(true);
+                    StartCoroutine(AnimatePleinBounce());
+                }
             }
         }
 
@@ -120,15 +142,54 @@ namespace MamieCuisine.UI
 
             GameObject rowObj = Instantiate(_ingredientRowPrefab, _ingredientContainer);
             rowObj.name = $"Ingredient_{ingredientName}";
+            rowObj.SetActive(true);
 
             var row = new IngredientRow
             {
                 GameObject = rowObj,
+                IconImage = rowObj.transform.Find("IngredientIcon")?.GetComponent<Image>(),
                 NameText = rowObj.transform.Find("NameText")?.GetComponent<TextMeshProUGUI>(),
                 CountText = rowObj.transform.Find("CountText")?.GetComponent<TextMeshProUGUI>(),
-                ProgressSlider = rowObj.GetComponentInChildren<Slider>(),
-                FillImage = rowObj.GetComponentInChildren<Slider>()?.fillRect?.GetComponent<Image>()
+                ProgressSlider = rowObj.GetComponentInChildren<Slider>(true),
+                FillImage = rowObj.GetComponentInChildren<Slider>(true)?.fillRect?.GetComponent<Image>()
             };
+
+            // Create icon programmatically if not found in prefab
+            if (row.IconImage == null)
+            {
+                var iconGO = new GameObject("IngredientIcon");
+                iconGO.transform.SetParent(rowObj.transform, false);
+                iconGO.transform.SetAsFirstSibling();
+
+                var iconRect = iconGO.AddComponent<RectTransform>();
+                iconRect.anchorMin = new Vector2(0, 0);
+                iconRect.anchorMax = new Vector2(0, 1);
+                iconRect.pivot = new Vector2(0, 0.5f);
+                iconRect.anchoredPosition = new Vector2(5, 0);
+                iconRect.sizeDelta = new Vector2(40, 0);
+
+                row.IconImage = iconGO.AddComponent<Image>();
+                row.IconImage.preserveAspect = true;
+                row.IconImage.raycastTarget = false;
+            }
+
+            // Set ingredient icon sprite or fallback color
+            TileType tileType = TileTypeHelper.FromName(ingredientName);
+            string spriteKey = TileTypeHelper.GetRawSpriteKey(tileType);
+            Sprite sprite = spriteKey != null && _tileSpriteConfig != null
+                ? _tileSpriteConfig.GetSprite(spriteKey) : null;
+
+            if (sprite != null)
+            {
+                row.IconImage.sprite = sprite;
+                row.IconImage.color = Color.white;
+            }
+            else
+            {
+                // Fallback: colored square matching the tile color
+                row.IconImage.sprite = null;
+                row.IconImage.color = TileTypeHelper.GetColorForType(tileType);
+            }
 
             // Set ingredient name
             if (row.NameText != null)
@@ -161,9 +222,12 @@ namespace MamieCuisine.UI
             if (row.CountText != null)
                 row.CountText.text = $"{count}/8";
 
-            // Update slider
+            // Update slider with animation
             if (row.ProgressSlider != null)
-                row.ProgressSlider.value = count;
+            {
+                float previousValue = row.ProgressSlider.value;
+                StartCoroutine(AnimateFill(row.ProgressSlider, previousValue, count));
+            }
 
             // Update color if capped
             if (isCapped && row.FillImage != null)
@@ -213,6 +277,26 @@ namespace MamieCuisine.UI
             }
         }
 
+        /// <summary>
+        /// Returns the RectTransform of an ingredient row's icon.
+        /// Used by IngredientFlyAnimator to determine fly-to target.
+        /// Returns null if the row doesn't exist yet.
+        /// </summary>
+        public RectTransform GetIngredientIconTransform(string ingredientName)
+        {
+            if (!_ingredientRows.TryGetValue(ingredientName, out IngredientRow row))
+                return null;
+            return row.IconImage?.rectTransform;
+        }
+
+        /// <summary>
+        /// Returns the RectTransform of the ingredient container (fallback target).
+        /// </summary>
+        public RectTransform GetContainerTransform()
+        {
+            return _ingredientContainer as RectTransform;
+        }
+
         private void OnDestroy()
         {
             if (_basketManager != null)
@@ -220,6 +304,50 @@ namespace MamieCuisine.UI
                 _basketManager.OnIngredientCollected -= OnIngredientCollected;
                 _basketManager.OnIngredientCapped -= OnIngredientCapped;
             }
+        }
+
+        /// <summary>
+        /// Animates the fill of a slider from one value to another.
+        /// </summary>
+        private IEnumerator AnimateFill(Slider slider, float from, float to)
+        {
+            if (slider == null) yield break;
+
+            float elapsed = 0f;
+
+            while (elapsed < _fillAnimDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = elapsed / _fillAnimDuration;
+                slider.value = Mathf.Lerp(from, to, t);
+                yield return null;
+            }
+
+            slider.value = to;
+        }
+
+        /// <summary>
+        /// Animates the plein indicator with a bounce effect.
+        /// Scales from 1.3 to 1.0 over 0.5s then keeps it visible.
+        /// </summary>
+        private IEnumerator AnimatePleinBounce()
+        {
+            if (_pleinIndicator == null) yield break;
+
+            float duration = 0.5f;
+            float elapsed = 0f;
+            Vector3 startScale = Vector3.one * 1.3f;
+            Vector3 endScale = Vector3.one;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = elapsed / duration;
+                _pleinIndicator.transform.localScale = Vector3.Lerp(startScale, endScale, t);
+                yield return null;
+            }
+
+            _pleinIndicator.transform.localScale = endScale;
         }
     }
 }

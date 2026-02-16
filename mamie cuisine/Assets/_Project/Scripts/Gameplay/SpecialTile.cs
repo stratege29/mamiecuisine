@@ -21,7 +21,7 @@ namespace MamieCuisine.Gameplay
     /// Represents a special tile that can be activated to produce area effects.
     /// Created when specific match patterns occur (match 4, 5, L-shape).
     /// </summary>
-    public class SpecialTile : IMatchable, IPowerUp
+    public class SpecialTile : IMatchable
     {
         private readonly SpecialTileType _specialType;
         private readonly bool _isHorizontal; // For Élan: true = row clear, false = column clear
@@ -46,25 +46,26 @@ namespace MamieCuisine.Gameplay
             return false;
         }
 
-        // IPowerUp implementation
-        public string PowerUpType => _specialType.ToString();
-
-        public void Activate(IGridCell[,] grid, Vector2Int activationPosition)
-        {
-            // Activation logic handled by SpecialTileActivator
-            // This method is for interface compliance
-        }
-
-        public Vector2Int[] GetAffectedPositions(IGridCell[,] grid, Vector2Int activationPosition)
-        {
-            // Calculate affected positions based on special type
-            // Used for preview highlights and actual destruction
-            return SpecialTileActivator.GetAffectedPositions(grid, _specialType, activationPosition, _isHorizontal);
-        }
-
         // Special tile properties
         public SpecialTileType SpecialType => _specialType;
         public bool IsHorizontal => _isHorizontal;
+
+        /// <summary>
+        /// Activates the special tile effect on the grid.
+        /// Actual destruction logic is handled by SpecialTileActivator.
+        /// </summary>
+        public void Activate(IGridCell[,] grid, Vector2Int activationPosition)
+        {
+            // Activation logic handled by SpecialTileActivator
+        }
+
+        /// <summary>
+        /// Returns all positions affected by this special tile's activation.
+        /// </summary>
+        public Vector2Int[] GetAffectedPositions(IGridCell[,] grid, Vector2Int activationPosition)
+        {
+            return SpecialTileActivator.GetAffectedPositions(grid, _specialType, activationPosition, _isHorizontal);
+        }
 
         /// <summary>
         /// Returns true if this special tile is orientation-dependent (Élan).

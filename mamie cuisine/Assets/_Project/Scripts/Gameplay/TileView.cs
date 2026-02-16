@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using MamieCuisine.Utils;
 
 namespace MamieCuisine.Gameplay
 {
@@ -96,15 +97,38 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Same as AnimateMoveTo, named distinctly for swap clarity.
+        /// Animates swap with elastic overshoot for juicy feel.
         /// </summary>
         public IEnumerator AnimateSwap(Vector3 target, float duration)
         {
-            return AnimateMoveTo(target, duration);
+            Vector3 start = transform.position;
+            float elapsed = 0f;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                // Ease-out with elastic overshoot
+                float eased = 1f - Mathf.Cos(t * Mathf.PI * 0.5f);
+                Vector3 basePos = Vector3.Lerp(start, target, eased);
+
+                // Add overshoot in middle of animation
+                if (t > 0.4f && t < 0.85f)
+                {
+                    float overshootT = (t - 0.4f) / 0.45f;
+                    float overshoot = Mathf.Sin(overshootT * Mathf.PI) * GameConstants.SWAP_ELASTIC_OVERSHOOT;
+                    Vector3 direction = (target - start).normalized;
+                    basePos += direction * overshoot;
+                }
+
+                transform.position = basePos;
+                yield return null;
+            }
+            transform.position = target;
         }
 
         /// <summary>
-        /// Animates tile destruction with scale down and fade out.
+        /// Animates tile destruction with pop-then-shrink and fade out.
         /// Returns a coroutine (but doesn't need to be yielded - animation is fire-and-forget).
         /// </summary>
         public IEnumerator AnimateDestroy(float duration)
@@ -112,30 +136,73 @@ namespace MamieCuisine.Gameplay
             Vector3 startScale = transform.localScale;
             Color startColor = _spriteRenderer.color;
             float elapsed = 0f;
+            float popPhase = duration * 0.2f;
 
-            while (elapsed < duration)
+            // Phase 1: Quick pop (scale up 20%)
+            while (elapsed < popPhase)
             {
                 elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-
-                // Scale down with ease-in
-                float scaleT = 1f - t;
-                scaleT = scaleT * scaleT; // Quadratic ease-in
-                transform.localScale = startScale * scaleT;
-
-                // Fade out
-                Color newColor = startColor;
-                newColor.a = 1f - t;
-                _spriteRenderer.color = newColor;
-
+                float t = Mathf.Clamp01(elapsed / popPhase);
+                float pop = 1f + 0.2f * Mathf.Sin(t * Mathf.PI);
+                transform.localScale = startScale * pop;
                 yield return null;
             }
 
-            // Ensure final state
+            // Phase 2: Shrink and fade
+            float shrinkDuration = duration - popPhase;
+            float shrinkElapsed = 0f;
+            while (shrinkElapsed < shrinkDuration)
+            {
+                shrinkElapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(shrinkElapsed / shrinkDuration);
+                float scaleT = (1f - t) * (1f - t); // Quadratic ease-in
+                transform.localScale = startScale * scaleT;
+
+                Color c = startColor;
+                c.a = 1f - t;
+                _spriteRenderer.color = c;
+                yield return null;
+            }
+
             transform.localScale = Vector3.zero;
             Color finalColor = startColor;
             finalColor.a = 0f;
             _spriteRenderer.color = finalColor;
+        }
+
+        /// <summary>
+        /// Animates gravity fall with accelerating drop and bounce at landing.
+        /// </summary>
+        public IEnumerator AnimateGravityFall(Vector3 target, float fallDuration)
+        {
+            Vector3 start = transform.position;
+            float elapsed = 0f;
+
+            // Phase 1: Accelerating fall (ease-in)
+            while (elapsed < fallDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / fallDuration);
+                t = t * t; // Ease-in (acceleration)
+                transform.position = Vector3.Lerp(start, target, t);
+                yield return null;
+            }
+            transform.position = target;
+
+            // Phase 2: Bounce
+            float bounceHeight = GameConstants.GRAVITY_BOUNCE_HEIGHT;
+            float bounceDuration = GameConstants.GRAVITY_BOUNCE_DURATION;
+            elapsed = 0f;
+
+            while (elapsed < bounceDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / bounceDuration);
+                float y = Mathf.Sin(t * Mathf.PI) * bounceHeight;
+                transform.position = target + Vector3.up * y;
+                yield return null;
+            }
+            transform.position = target;
         }
 
         /// <summary>
@@ -146,7 +213,10 @@ namespace MamieCuisine.Gameplay
             _tileData = null;
             transform.localScale = Vector3.one;
             if (_spriteRenderer != null)
+            {
                 _spriteRenderer.color = Color.white;
+                _spriteRenderer.sprite = GetDefaultSprite();
+            }
         }
 
         private void EnsureSprite()

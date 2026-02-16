@@ -214,7 +214,8 @@ namespace MamieCuisine.Core
                     return to == GameState.MainMenu;
 
                 case GameState.MainMenu:
-                    return to == GameState.Loading;
+                    return to == GameState.Loading ||
+                           to == GameState.Market;
 
                 case GameState.Loading:
                     return to == GameState.MainMenu ||
@@ -225,10 +226,12 @@ namespace MamieCuisine.Core
 
                 case GameState.Market:
                     return to == GameState.Loading ||
+                           to == GameState.Kitchen ||
                            to == GameState.Results;
 
                 case GameState.Kitchen:
                     return to == GameState.Loading ||
+                           to == GameState.MamieChallenge ||
                            to == GameState.Results;
 
                 case GameState.MamieChallenge:

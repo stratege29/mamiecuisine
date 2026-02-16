@@ -1,0 +1,865 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using MamieCuisine.Core;
+using MamieCuisine.Data;
+using MamieCuisine.Utils;
+
+namespace MamieCuisine.Gameplay
+{
+    /// <summary>
+    /// Reason why the kitchen phase ended.
+    /// </summary>
+    public enum KitchenEndReason
+    {
+        DishTargetReached,  // Player produced enough dishes (success)
+        FireExtinguished,   // Fire gauge hit 0 (failure)
+        NoMovesLeft,        // No valid moves remain on the grid (failure)
+        Manual              // Forced end (testing/debug)
+    }
+
+    /// <summary>
+    /// Main orchestrator for the Kitchen phase gameplay.
+    /// Manages the lifecycle: initialization -> active gameplay -> kitchen end.
+    ///
+    /// Sprint 10 integration:
+    ///   - ScoringManager for centralized scoring with all multipliers
+    ///   - StageStarTracker for fire average tracking and star calculation
+    ///   - DeadlockResolver for detecting and resolving deadlocks with auto-shuffle
+    ///   - Cascade combo events (x3 bonus, x5+ DJAKOUADJO!)
+    ///
+    /// Coordinates:
+    ///   - GridController (grid display, swipe input, swap validation)
+    ///   - CascadeController (match-destroy-gravity-spawn loop)
+    ///   - FireGaugeManager (fire timer with decay/boost)
+    ///   - FillerEffectManager (Charbon, Maggi, Piment, Eau, Ustensile effects)
+    ///   - DishProductionTracker (dish count toward target)
+    ///   - ScoringManager (centralized scoring)
+    ///   - StageStarTracker (star criteria tracking)
+    ///   - DeadlockResolver (deadlock detection + shuffle)
+    /// </summary>
+    public class KitchenGameManager : MonoBehaviour
+    {
+        #region Serialized Fields
+
+        [Header("Core Systems")]
+        [SerializeField] private GridController _gridController;
+
+        [Header("Dish Settings")]
+        [SerializeField] private string _dishName = "Garba";
+        [SerializeField] private int _dishTargetCount = 5;
+
+        [Header("Fire Settings")]
+        [SerializeField] private float _fireStartValue = 50f;
+
+        [Header("Recipe")]
+        [SerializeField] private TileType[] _recipeIngredients = new TileType[]
+        {
+            TileType.Tomate, TileType.Oignon, TileType.Ail
+        };
+
+        [Header("Ingredient Rarity")]
+        [SerializeField] private float _ingredientRarityStart = 0.25f;
+        [SerializeField] private float _ingredientRarityMin = 0.1f;
+        [SerializeField] private float _ingredientRarityDecayRate = 0.001f;
+
+        [Header("Test Basket (Editor prototype)")]
+        [SerializeField] private string[] _testBasketIngredients = new string[] { "Tomate", "Oignon", "Ail" };
+        [SerializeField] private int[] _testBasketCounts = new int[] { 5, 5, 5 };
+
+        [Header("Initialization")]
+        [SerializeField] private bool _autoInitialize = true;
+
+        [Header("UI (optional)")]
+        [SerializeField] private GameObject _recipeTrackerUIObject;
+        [SerializeField] private GameObject _activeBonusUIObject;
+        [SerializeField] private GameObject _fireGaugeUIObject;
+
+        #endregion
+
+        #region Private State
+
+        // Core systems
+        private CascadeController _cascadeController;
+        private GravitySystem _gravitySystem;
+        private FireGaugeManager _fireGauge;
+        private FillerEffectManager _fillerEffects;
+        private DishProductionTracker _dishTracker;
+
+        // Sprint 10 systems
+        private ScoringManager _scoringManager;
+        private StageStarTracker _starTracker;
+        private DeadlockResolver _deadlockResolver;
+
+        // Basket data (injected at runtime from Market, or built from test arrays)
+        private Dictionary<TileType, int> _runtimeBasketData;
+
+        // Power-up and legendary effect (set by LevelFlowManager before init)
+        private IPowerUp _equippedPowerUp;
+        private ILegendaryEffect _equippedLegendary;
+
+        // Fire decay multiplier (configured externally by LevelFlowManager)
+        private float _fireDecayMultiplier = 1f;
+
+        // Whether this is a Mamie challenge stage (for scoring multiplier)
+        private bool _isMamieChallenge;
+
+        // State
+        private bool _isKitchenActive;
+        private bool _isProcessingCascade;
+        private float _currentIngredientRarity;
+        private int _cascadeDepth;
+
+        #endregion
+
+        #region Public Properties
+
+        /// <summary>Whether the kitchen phase is currently active.</summary>
+        public bool IsKitchenActive => _isKitchenActive;
+
+        /// <summary>The fire gauge manager instance.</summary>
+        public FireGaugeManager FireGauge => _fireGauge;
+
+        /// <summary>The filler effect manager instance.</summary>
+        public FillerEffectManager FillerEffects => _fillerEffects;
+
+        /// <summary>The dish production tracker instance.</summary>
+        public DishProductionTracker DishTracker => _dishTracker;
+
+        /// <summary>Current total score in the kitchen phase (via ScoringManager).</summary>
+        public int CurrentScore => _scoringManager?.TotalScore ?? 0;
+
+        /// <summary>The star tracker for this stage.</summary>
+        public StageStarTracker StarTracker => _starTracker;
+
+        /// <summary>Callback invoked when the kitchen phase ends (reason, score, stars).</summary>
+        public System.Action<KitchenEndReason, int, int> OnKitchenEnded;
+
+        /// <summary>
+        /// Sets the equipped power-up before initialization.
+        /// Called by LevelFlowManager after PowerUpSelection phase.
+        /// </summary>
+        public void SetEquippedPowerUp(IPowerUp powerUp)
+        {
+            _equippedPowerUp = powerUp;
+        }
+
+        /// <summary>
+        /// Sets the equipped legendary effect before initialization.
+        /// Called by LevelFlowManager after PowerUpSelection phase.
+        /// </summary>
+        public void SetEquippedLegendary(ILegendaryEffect legendary)
+        {
+            _equippedLegendary = legendary;
+        }
+
+        /// <summary>
+        /// Sets whether this kitchen stage is a Mamie challenge (applies x1.5 scoring).
+        /// </summary>
+        public void SetIsMamieChallenge(bool isMamie)
+        {
+            _isMamieChallenge = isMamie;
+        }
+
+        #endregion
+
+        #region Unity Lifecycle
+
+        /// <summary>
+        /// Sets up the GridPopulator delegate BEFORE GridController.Start() runs.
+        /// Validates basket contents and logs warnings for missing ingredients.
+        /// </summary>
+        private void Awake()
+        {
+            if (_gridController != null)
+            {
+                TileType[] recipe = _recipeIngredients;
+                _gridController.GridPopulator = (gridData) =>
+                {
+                    var basket = _runtimeBasketData ?? BuildBasketContents();
+
+                    // Validate basket - log missing ingredients (no injection, market performance matters)
+                    BasketToKitchenConverter.ValidateBasketForRecipe(basket, recipe, out _);
+
+                    KitchenGridGenerator.GenerateKitchenGrid(gridData, basket, recipe);
+                };
+            }
+        }
+
+        private void Start()
+        {
+            if (_autoInitialize) InitializeKitchen();
+        }
+
+        private void Update()
+        {
+            if (!_isKitchenActive) return;
+
+            float dt = Time.deltaTime;
+
+            // Update fire gauge
+            _fireGauge.UpdateFire(dt);
+
+            // Track fire value for star calculation
+            _starTracker.RecordFireSample(_fireGauge.CurrentValue, dt);
+
+            // Update filler effects (Piment countdown)
+            _fillerEffects.UpdateEffects(dt);
+
+            // Update legendary effect timer (Kankankan, Sel du Village)
+            if (_equippedLegendary != null && _equippedLegendary.IsActive)
+            {
+                _equippedLegendary.Update(dt);
+            }
+
+            // Adjust ingredient rarity based on fire zone (rubber-banding)
+            // When fire is low, boost ingredient spawn rate to help the player recover
+            if (_fireGauge.CurrentValue < GameConstants.FIRE_ZONE_LOW)
+            {
+                // Danger zone: boost ingredient rarity toward max to help recovery
+                float targetRarity = _ingredientRarityStart * 1.5f; // 50% above start value
+                _currentIngredientRarity = Mathf.MoveTowards(
+                    _currentIngredientRarity, targetRarity, 0.05f * dt);
+            }
+            else if (_currentIngredientRarity > _ingredientRarityMin)
+            {
+                // Normal: gradually decrease ingredient rarity over time
+                _currentIngredientRarity -= _ingredientRarityDecayRate * dt;
+                if (_currentIngredientRarity < _ingredientRarityMin)
+                    _currentIngredientRarity = _ingredientRarityMin;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            CleanupSubscriptions();
+        }
+
+        #endregion
+
+        #region Initialization
+
+        /// <summary>
+        /// Initializes all kitchen systems and starts the kitchen phase.
+        /// </summary>
+        public void InitializeKitchen()
+        {
+            Debug.Log("[KitchenGameManager] Initializing kitchen...");
+
+            // Regenerate grid with current GridPopulator (set by ConfigureFromLevel).
+            // Required because GridController.Start() only runs once in Unity's lifecycle,
+            // so on level transitions the grid must be explicitly refreshed.
+            if (_gridController != null)
+            {
+                _gridController.RefreshGrid();
+            }
+
+            _currentIngredientRarity = _ingredientRarityStart;
+            _cascadeDepth = 0;
+
+            // Create Sprint 10 systems
+            _scoringManager = new ScoringManager(_isMamieChallenge);
+            _starTracker = new StageStarTracker(_isMamieChallenge ? "MamieChallenge" : "Kitchen");
+            _deadlockResolver = new DeadlockResolver();
+
+            // Create fire gauge
+            _fireGauge = new FireGaugeManager();
+            _fireGauge.Initialize(_fireStartValue);
+            _fireGauge.DecayMultiplier = _fireDecayMultiplier;
+            _fireGauge.OnFireExtinguished += OnFireExtinguished;
+
+            // Apply passive power-up (e.g. AllumeFeu sets fire to 66)
+            if (_equippedPowerUp != null && _equippedPowerUp.IsPassive)
+            {
+                var context = BuildPowerUpContext();
+                _equippedPowerUp.Apply(context);
+                Debug.Log($"[KitchenGameManager] Applied passive power-up: {_equippedPowerUp.DisplayName}");
+            }
+
+            // Activate legendary effect (e.g. Adjovan places wildcard, Kankankan locks fire)
+            if (_equippedLegendary != null)
+            {
+                var context = BuildPowerUpContext();
+                _equippedLegendary.Activate(context);
+                Debug.Log($"[KitchenGameManager] Activated legendary: {_equippedLegendary.DisplayName}");
+
+                GameEvents.Publish(new GameEvents.LegendaryActivatedEvent
+                {
+                    LegendaryType = _equippedLegendary.LegendaryType.ToString(),
+                    Duration = _equippedLegendary.Duration
+                });
+            }
+
+            // Create filler effects manager
+            _fillerEffects = new FillerEffectManager();
+
+            // Create dish production tracker
+            _dishTracker = new DishProductionTracker(_dishName, _dishTargetCount);
+            _dishTracker.OnTargetReached += OnDishTargetReached;
+
+            // Set up grid controller
+            if (_gridController != null)
+            {
+                TileType[] recipe = _recipeIngredients;
+                _gridController.SwapValidator = (grid, from, to) =>
+                    RecipeMatchDetector.WouldCreateKitchenMatch(grid, from, to, recipe);
+
+                // Create and cache gravity system with kitchen-style spawning
+                _gravitySystem = new GravitySystem(
+                    _gridController.GridData,
+                    GetGridView(),
+                    GetTilePoolManager()
+                );
+                _gravitySystem.SpawnTileFunc = (col, row) =>
+                    KitchenGridGenerator.CreateKitchenSpawnTile(col, row, recipe, _currentIngredientRarity);
+
+                _cascadeController = new CascadeController(
+                    _gridController.GridData,
+                    GetGridView(),
+                    GetTilePoolManager(),
+                    _gravitySystem
+                );
+
+                _gridController.OnValidSwapComplete += OnSwapComplete;
+            }
+
+            // Initialize UI
+            if (_recipeTrackerUIObject != null)
+            {
+                _recipeTrackerUIObject.SendMessage("InitializeFromManager",
+                    new object[] { _recipeIngredients, _dishName, _dishTargetCount },
+                    SendMessageOptions.DontRequireReceiver);
+            }
+
+            // Start kitchen
+            StartKitchen();
+        }
+
+        private void StartKitchen()
+        {
+            _isKitchenActive = true;
+            _fireGauge.StartFire();
+
+            Debug.Log("[KitchenGameManager] Kitchen started!");
+
+            GameEvents.Publish(new GameEvents.StageStartedEvent
+            {
+                StageType = _isMamieChallenge ? "MamieChallenge" : "Kitchen",
+                LevelNumber = 0
+            });
+        }
+
+        #endregion
+
+        #region Swap and Cascade Processing
+
+        private void OnSwapComplete(Vector2Int posA, Vector2Int posB)
+        {
+            if (_isProcessingCascade) return;
+
+            _fireGauge.ResetInactivityTimer();
+
+            StartCoroutine(ProcessKitchenCascades());
+        }
+
+        /// <summary>
+        /// Main cascade coroutine for the kitchen phase.
+        /// Sprint 10: Integrates ScoringManager, cascade combo events, deadlock detection.
+        /// </summary>
+        private IEnumerator ProcessKitchenCascades()
+        {
+            _isProcessingCascade = true;
+            _cascadeDepth = 0;
+
+            _gridController.LockInput();
+
+            int maxLoops = 20;
+            int loopCount = 0;
+
+            while (loopCount < maxLoops)
+            {
+                loopCount++;
+                _cascadeDepth++;
+                bool foundAnyMatch = false;
+
+                // 1. Find recipe matches
+                var recipeMatches = RecipeMatchDetector.FindRecipeMatches(
+                    _gridController.GridData, _recipeIngredients);
+
+                // 2. Find filler matches
+                var fillerMatches = RecipeMatchDetector.FindFillerMatches(_gridController.GridData);
+
+                if (recipeMatches.Count == 0 && fillerMatches.Count == 0)
+                    break;
+
+                foundAnyMatch = true;
+
+                // 3. Process recipe matches (produce dishes, score, fire boost)
+                foreach (var recipeMatch in recipeMatches)
+                {
+                    ProcessRecipeMatch(recipeMatch, _cascadeDepth > 1);
+                }
+
+                // 4. Process filler matches (activate effects, score)
+                var allPositionsToDestroy = new HashSet<Vector2Int>();
+
+                foreach (var recipeMatch in recipeMatches)
+                {
+                    for (int i = 0; i < recipeMatch.Positions.Length; i++)
+                    {
+                        allPositionsToDestroy.Add(recipeMatch.Positions[i]);
+                    }
+                }
+
+                foreach (var fillerMatch in fillerMatches)
+                {
+                    TileType fillerType = TileType.None;
+                    if (fillerMatch.Tiles.Count > 0)
+                    {
+                        var firstTile = fillerMatch.Tiles[0] as Tile;
+                        if (firstTile != null) fillerType = firstTile.Type;
+                    }
+
+                    ProcessFillerMatch(fillerMatch, fillerType, allPositionsToDestroy);
+                }
+
+                // 5. Destroy all matched tiles
+                yield return DestroyPositions(allPositionsToDestroy);
+
+                // 6. Apply gravity and spawn new tiles
+                yield return ApplyKitchenGravity();
+
+                // 7. Fire cascade boost if deep enough
+                _fireGauge.BoostFromCascade(_cascadeDepth);
+
+                // Small delay between cascade iterations for visual clarity
+                yield return new WaitForSeconds(GameConstants.CASCADE_DELAY);
+
+                if (!foundAnyMatch) break;
+            }
+
+            // Award cascade combo bonus after all cascades complete
+            if (_cascadeDepth >= 3)
+            {
+                _scoringManager.ScoreCascadeCombo(_cascadeDepth);
+                _starTracker.RecordCascade(_cascadeDepth);
+
+                bool isMega = _cascadeDepth >= GameConstants.MEGA_COMBO_THRESHOLD;
+                int bonusPoints = isMega ? GameConstants.COMBO_BONUS_5 : GameConstants.COMBO_BONUS_3;
+
+                GameEvents.Publish(new GameEvents.CascadeComboEvent
+                {
+                    CascadeDepth = _cascadeDepth,
+                    BonusPoints = bonusPoints,
+                    IsMegaCombo = isMega
+                });
+
+                Debug.Log(isMega
+                    ? $"[KitchenGameManager] DJAKOUADJO! Cascade x{_cascadeDepth} +{bonusPoints} pts"
+                    : $"[KitchenGameManager] Combo x{_cascadeDepth} +{bonusPoints} pts");
+            }
+
+            if (loopCount >= maxLoops)
+            {
+                Debug.LogWarning("[KitchenGameManager] Reached max cascade loops.");
+            }
+
+            _isProcessingCascade = false;
+
+            // Deadlock detection (Sprint 10)
+            if (_isKitchenActive && !RecipeMatchDetector.HasAnyValidMove(
+                    _gridController.GridData, _recipeIngredients))
+            {
+                Debug.Log("[KitchenGameManager] Deadlock detected! Attempting shuffle...");
+
+                bool resolved = _deadlockResolver.TryResolve(_gridController.GridData, _recipeIngredients);
+
+                if (!resolved)
+                {
+                    if (_deadlockResolver.IsExhausted)
+                    {
+                        Debug.Log("[KitchenGameManager] Deadlock unresolvable after max shuffles.");
+                        EndKitchen(KitchenEndReason.NoMovesLeft);
+                    }
+                    else
+                    {
+                        // Try more shuffles
+                        while (!resolved && !_deadlockResolver.IsExhausted)
+                        {
+                            resolved = _deadlockResolver.TryResolve(_gridController.GridData, _recipeIngredients);
+                        }
+
+                        if (!resolved)
+                        {
+                            EndKitchen(KitchenEndReason.NoMovesLeft);
+                        }
+                    }
+                }
+
+                // If resolved, update grid view
+                if (resolved && _isKitchenActive)
+                {
+                    // The grid data has been shuffled; views need updating
+                    // In production, animate the shuffle. For now, just unlock input.
+                    Debug.Log("[KitchenGameManager] Deadlock resolved via shuffle.");
+                }
+            }
+
+            // Unlock input and process any queued swipes
+            if (_isKitchenActive)
+            {
+                _gridController.UnlockInput();
+            }
+        }
+
+        /// <summary>
+        /// Processes a single recipe match using ScoringManager.
+        /// </summary>
+        private void ProcessRecipeMatch(RecipeMatch match, bool fromCascade)
+        {
+            // Produce a dish
+            _dishTracker.ProduceDish(fromCascade);
+
+            // Boost fire gauge
+            _fireGauge.BoostFromRecipeMatch();
+
+            // Calculate score via ScoringManager
+            float fireMultiplier = _fireGauge.ScoreMultiplier;
+            float maggiMultiplier = _fillerEffects.ConsumeMaggiIfActive();
+            float pimentMultiplier = _fillerEffects.GetCurrentMultiplier();
+
+            int finalScore = _scoringManager.ScoreRecipeMatch(
+                fireMultiplier, maggiMultiplier, pimentMultiplier, fromCascade);
+
+            Debug.Log($"[KitchenGameManager] Recipe match! Score: +{finalScore} " +
+                      $"(fire:{fireMultiplier:F1}x maggi:{maggiMultiplier:F1}x piment:{pimentMultiplier:F1}x) " +
+                      $"Total: {_scoringManager.TotalScore}");
+
+            // Publish match event
+            GameEvents.Publish(new GameEvents.MatchDetectedEvent
+            {
+                MatchType = "RecipeMatch",
+                TileCount = 3,
+                MatchedPositions = match.Positions,
+                IsRecipeMatch = true,
+                IsCascade = fromCascade,
+                CascadeDepth = _cascadeDepth
+            });
+        }
+
+        /// <summary>
+        /// Processes a single filler match using ScoringManager.
+        /// </summary>
+        private void ProcessFillerMatch(Match match, TileType fillerType,
+            HashSet<Vector2Int> positionsToDestroy)
+        {
+            foreach (var tile in match.Tiles)
+            {
+                if (tile != null)
+                    positionsToDestroy.Add(tile.GridPosition);
+            }
+
+            FillerEffectType effectType = FillerEffectManager.GetEffectForTileType(fillerType);
+
+            // Boost fire from filler match
+            if (effectType == FillerEffectType.Charbon)
+            {
+                _fireGauge.BoostFromCharbonMatch();
+                _fillerEffects.ActivateCharbon();
+            }
+            else
+            {
+                _fireGauge.BoostFromFillerMatch();
+            }
+
+            // Activate specific filler effect
+            switch (effectType)
+            {
+                case FillerEffectType.Maggi:
+                    _fillerEffects.ActivateMaggi();
+                    break;
+
+                case FillerEffectType.Piment:
+                    _fillerEffects.ActivatePiment();
+                    break;
+
+                case FillerEffectType.Eau:
+                    if (match.Tiles.Count > 0)
+                    {
+                        Vector2Int center = match.Tiles[0].GridPosition;
+                        var eauPositions = FillerEffectManager.GetEauAffectedPositions(
+                            _gridController.GridData, center);
+                        foreach (var pos in eauPositions)
+                        {
+                            positionsToDestroy.Add(pos);
+                        }
+                    }
+                    break;
+
+                case FillerEffectType.Ustensile:
+                    break;
+            }
+
+            // Award filler score via ScoringManager
+            float pimentMultiplier = _fillerEffects.GetCurrentMultiplier();
+            int finalFillerScore = _scoringManager.ScoreFillerMatch(effectType, pimentMultiplier);
+
+            Debug.Log($"[KitchenGameManager] Filler match ({effectType}): +{finalFillerScore} pts. Total: {_scoringManager.TotalScore}");
+        }
+
+        #endregion
+
+        #region Grid Operations
+
+        private IEnumerator DestroyPositions(HashSet<Vector2Int> positions)
+        {
+            if (positions.Count == 0) yield break;
+
+            var gridData = _gridController.GridData;
+            var gridView = GetGridView();
+            var poolManager = GetTilePoolManager();
+            bool hasAnimations = false;
+
+            foreach (var pos in positions)
+            {
+                if (!gridData.IsValidPosition(pos)) continue;
+
+                var tile = gridData.GetTile(pos.x, pos.y);
+                if (tile == null) continue;
+
+                tile.IsMatched = true;
+
+                var view = gridView.GetTileViewAt(pos);
+                if (view != null)
+                {
+                    view.StartCoroutine(view.AnimateDestroy(GameConstants.MATCH_DISAPPEAR_DURATION));
+                    hasAnimations = true;
+
+                    gridData.ClearTile(pos.x, pos.y);
+                    gridView.RemoveTileViewAt(pos);
+                    poolManager.ReleaseTile(view);
+                }
+                else
+                {
+                    gridData.ClearTile(pos.x, pos.y);
+                }
+            }
+
+            if (hasAnimations)
+            {
+                yield return new WaitForSeconds(GameConstants.MATCH_DISAPPEAR_DURATION);
+            }
+        }
+
+        private IEnumerator ApplyKitchenGravity()
+        {
+            if (_gravitySystem != null && _gravitySystem.HasEmptyCells())
+            {
+                yield return _gravitySystem.ApplyGravity();
+            }
+        }
+
+        #endregion
+
+        #region End Conditions
+
+        private void OnFireExtinguished()
+        {
+            if (!_isKitchenActive) return;
+
+            Debug.Log("[KitchenGameManager] Fire extinguished! Kitchen failed.");
+            EndKitchen(KitchenEndReason.FireExtinguished);
+        }
+
+        private void OnDishTargetReached()
+        {
+            if (!_isKitchenActive) return;
+
+            Debug.Log("[KitchenGameManager] Dish target reached! Kitchen complete.");
+            _starTracker.MarkObjectiveAchieved();
+            EndKitchen(KitchenEndReason.DishTargetReached);
+        }
+
+        /// <summary>
+        /// Ends the kitchen phase with the given reason.
+        /// Sprint 10: Uses StageStarTracker for star calculation instead of score thresholds.
+        /// </summary>
+        private void EndKitchen(KitchenEndReason reason)
+        {
+            if (!_isKitchenActive) return;
+
+            _isKitchenActive = false;
+            _gridController.UnlockInput();
+            _fireGauge.StopFire();
+            _fillerEffects.ResetAllEffects();
+
+            // Clean up power-up and legendary
+            _equippedPowerUp?.OnStageEnd();
+            _equippedLegendary?.Deactivate();
+
+            bool isSuccess = reason == KitchenEndReason.DishTargetReached;
+
+            // Finalize star tracker
+            _starTracker.StageScore = _scoringManager.TotalScore;
+            if (isSuccess) _starTracker.MarkObjectiveAchieved();
+            int stars = _starTracker.FinalizeAndPublish();
+
+            Debug.Log($"[KitchenGameManager] Kitchen ended: {reason}. " +
+                      $"Score: {_scoringManager.TotalScore}. Stars: {stars}. " +
+                      $"Dishes: {_dishTracker.CurrentCount}/{_dishTracker.TargetCount}");
+
+            // Publish stage ended event
+            GameEvents.Publish(new GameEvents.StageEndedEvent
+            {
+                StageType = _isMamieChallenge ? "MamieChallenge" : "Kitchen",
+                IsSuccess = isSuccess,
+                StarsEarned = stars,
+                Score = _scoringManager.TotalScore
+            });
+
+            // Publish level failed event if not successful
+            if (!isSuccess)
+            {
+                GameEvents.Publish(new GameEvents.LevelFailedEvent
+                {
+                    LevelNumber = 0,
+                    StageName = _isMamieChallenge ? "MamieChallenge" : "Kitchen",
+                    FailReason = reason.ToString()
+                });
+            }
+
+            OnKitchenEnded?.Invoke(reason, _scoringManager.TotalScore, stars);
+        }
+
+        /// <summary>
+        /// Manually triggers kitchen end (for testing/debugging).
+        /// </summary>
+        public void ForceEndKitchen()
+        {
+            EndKitchen(KitchenEndReason.Manual);
+        }
+
+        /// <summary>
+        /// Configures kitchen parameters from an external LevelFlowManager before initialization.
+        /// Call this before InitializeKitchen().
+        /// </summary>
+        public void ConfigureFromLevel(string dishName, int targetDishes, float fireStart, float fireDecayMult, TileType[] recipe)
+        {
+            // Disable auto-initialize so Start() doesn't run InitializeKitchen()
+            // before LevelFlowManager has finished configuring everything.
+            _autoInitialize = false;
+
+            _dishName = dishName;
+            _dishTargetCount = targetDishes;
+            _fireStartValue = fireStart;
+            _fireDecayMultiplier = fireDecayMult;
+            _recipeIngredients = recipe;
+
+            // Update GridPopulator with the new recipe (Awake() only runs once,
+            // so the delegate must be refreshed on each level transition).
+            if (_gridController != null)
+            {
+                TileType[] capturedRecipe = _recipeIngredients;
+                _gridController.GridPopulator = (gridData) =>
+                {
+                    var basket = _runtimeBasketData ?? BuildBasketContents();
+                    BasketToKitchenConverter.ValidateBasketForRecipe(basket, capturedRecipe, out _);
+                    KitchenGridGenerator.GenerateKitchenGrid(gridData, basket, capturedRecipe);
+                };
+            }
+        }
+
+        /// <summary>
+        /// Resets the kitchen and restarts from scratch (used for retry).
+        /// </summary>
+        public void ResetAndRestart()
+        {
+            _isKitchenActive = false;
+            CleanupSubscriptions();
+            if (_gridController != null)
+            {
+                TileType[] recipe = _recipeIngredients;
+                _gridController.GridPopulator = (gridData) =>
+                {
+                    var basket = _runtimeBasketData ?? BuildBasketContents();
+
+                    // Validate basket - log missing ingredients (no injection)
+                    BasketToKitchenConverter.ValidateBasketForRecipe(basket, recipe, out _);
+
+                    KitchenGridGenerator.GenerateKitchenGrid(gridData, basket, recipe);
+                };
+            }
+            InitializeKitchen();
+        }
+
+        #endregion
+
+        #region Helper Methods
+
+        private GridView GetGridView()
+        {
+            return _gridController.GetComponent<GridView>();
+        }
+
+        private TilePoolManager GetTilePoolManager()
+        {
+            return _gridController.GetComponent<TilePoolManager>();
+        }
+
+        private GravitySystem GetGravitySystem()
+        {
+            return new GravitySystem(
+                _gridController.GridData,
+                GetGridView(),
+                GetTilePoolManager()
+            );
+        }
+
+        private PowerUpContext BuildPowerUpContext()
+        {
+            return new PowerUpContext
+            {
+                GridController = _gridController,
+                GridData = _gridController != null ? _gridController.GridData : null,
+                FireGauge = _fireGauge,
+                RecipeIngredients = _recipeIngredients,
+                DishTracker = _dishTracker
+            };
+        }
+
+        /// <summary>
+        /// Injects basket data from the Market phase at runtime.
+        /// </summary>
+        public void SetBasketData(Dictionary<string, int> marketBasketData)
+        {
+            _runtimeBasketData = BasketToKitchenConverter.ConvertBasket(marketBasketData);
+        }
+
+        private Dictionary<TileType, int> BuildBasketContents()
+        {
+            return BasketToKitchenConverter.FromParallelArrays(_testBasketIngredients, _testBasketCounts);
+        }
+
+        private void CleanupSubscriptions()
+        {
+            if (_fireGauge != null)
+            {
+                _fireGauge.OnFireExtinguished -= OnFireExtinguished;
+            }
+
+            if (_dishTracker != null)
+            {
+                _dishTracker.OnTargetReached -= OnDishTargetReached;
+            }
+
+            if (_gridController != null)
+            {
+                _gridController.OnValidSwapComplete -= OnSwapComplete;
+                _gridController.SwapValidator = null;
+                _gridController.GridPopulator = null;
+            }
+        }
+
+        #endregion
+    }
+}

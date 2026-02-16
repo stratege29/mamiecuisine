@@ -4,6 +4,8 @@
     "references": [
         "MamieCuisine.Core",
         "MamieCuisine.Utils",
+        "MamieCuisine.Data",
+        "MamieCuisine.Economy",
         "Unity.InputSystem"
     ],
     "includePlatforms": [],

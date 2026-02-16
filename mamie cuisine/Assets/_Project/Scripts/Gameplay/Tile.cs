@@ -8,7 +8,7 @@ namespace MamieCuisine.Gameplay
     /// </summary>
     public class Tile : IMatchable
     {
-        private readonly TileType _type;
+        private TileType _type;
 
         public Tile(TileType type, Vector2Int gridPosition)
         {
@@ -19,6 +19,16 @@ namespace MamieCuisine.Gameplay
 
         /// <summary>The TileType enum value.</summary>
         public TileType Type => _type;
+
+        /// <summary>
+        /// Changes the tile type at runtime. Used by power-ups (Melangeur shuffle)
+        /// and legendary effects (Adjovan wildcard placement).
+        /// </summary>
+        /// <param name="newType">The new tile type to assign.</param>
+        public void SetType(TileType newType)
+        {
+            _type = newType;
+        }
 
         // IMatchable implementation
         public string TileType => TileTypeHelper.ToDisplayName(_type);

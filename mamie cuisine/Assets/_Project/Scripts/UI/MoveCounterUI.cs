@@ -1,0 +1,183 @@
+using UnityEngine;
+using UnityEngine.UI;
+using MamieCuisine.Core;
+using MamieCuisine.Utils;
+
+namespace MamieCuisine.UI
+{
+    /// <summary>
+    /// Displays remaining moves for "Commande Speciale" Mamie constraint.
+    /// Shows "X moves restants" with color change at low moves (red when &lt; 3).
+    ///
+    /// Subscribes to <see cref="GameEvents.MoveCountChangedEvent"/> for reactive updates.
+    ///
+    /// Usage:
+    ///   Show(totalMoves); // Initialize and show panel
+    ///   Hide();           // Hide panel when not in move-limited mode
+    /// </summary>
+    public class MoveCounterUI : MonoBehaviour
+    {
+        #region Serialized Fields
+
+        [Header("UI References")]
+        [SerializeField] [Tooltip("Move count text (e.g. '15')")]
+        private Text _moveCountText;
+
+        [SerializeField] [Tooltip("Move label text (e.g. 'moves restants')")]
+        private Text _moveLabelText;
+
+        [SerializeField] [Tooltip("Root panel for move counter display")]
+        private GameObject _moveCounterPanel;
+
+        [Header("Colors")]
+        [SerializeField] [Tooltip("Normal color for move count (default white)")]
+        private Color _normalColor = Color.white;
+
+        [SerializeField] [Tooltip("Warning color when moves are low (default yellow)")]
+        private Color _warningColor = Color.yellow;
+
+        [SerializeField] [Tooltip("Critical color when moves are very low (default red)")]
+        private Color _criticalColor = Color.red;
+
+        [Header("Thresholds")]
+        [SerializeField] [Tooltip("Moves remaining to trigger warning color")]
+        private int _warningThreshold = 5;
+
+        [SerializeField] [Tooltip("Moves remaining to trigger critical color")]
+        private int _criticalThreshold = 3;
+
+        [Header("Debug")]
+        [SerializeField] [Tooltip("Enable debug logging")]
+        private bool _enableDebugLogs;
+
+        #endregion
+
+        #region Private State
+
+        private int _totalMoves;
+
+        #endregion
+
+        #region Unity Lifecycle
+
+        private void Awake()
+        {
+            // Hide by default
+            if (_moveCounterPanel != null)
+            {
+                _moveCounterPanel.SetActive(false);
+            }
+        }
+
+        private void OnEnable()
+        {
+            GameEvents.Subscribe<GameEvents.MoveCountChangedEvent>(OnMoveCountChanged);
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.Unsubscribe<GameEvents.MoveCountChangedEvent>(OnMoveCountChanged);
+        }
+
+        #endregion
+
+        #region Public API
+
+        /// <summary>
+        /// Show the move counter panel and initialize with total moves.
+        /// </summary>
+        /// <param name="totalMoves">Total moves allowed for this challenge</param>
+        public void Show(int totalMoves)
+        {
+            _totalMoves = totalMoves;
+
+            // Show panel
+            if (_moveCounterPanel != null)
+            {
+                _moveCounterPanel.SetActive(true);
+            }
+
+            // Set initial display
+            UpdateDisplay(totalMoves, totalMoves);
+
+            if (_enableDebugLogs)
+            {
+                Debug.Log($"[MoveCounterUI] Shown with {totalMoves} moves.");
+            }
+        }
+
+        /// <summary>
+        /// Hide the move counter panel.
+        /// </summary>
+        public void Hide()
+        {
+            if (_moveCounterPanel != null)
+            {
+                _moveCounterPanel.SetActive(false);
+            }
+
+            if (_enableDebugLogs)
+            {
+                Debug.Log("[MoveCounterUI] Hidden.");
+            }
+        }
+
+        #endregion
+
+        #region Event Handlers
+
+        /// <summary>
+        /// Handles MoveCountChangedEvent: update display with current remaining moves.
+        /// </summary>
+        private void OnMoveCountChanged(GameEvents.MoveCountChangedEvent evt)
+        {
+            UpdateDisplay(evt.RemainingMoves, evt.TotalMoves);
+
+            if (_enableDebugLogs)
+            {
+                Debug.Log($"[MoveCounterUI] Move count changed: {evt.RemainingMoves}/{evt.TotalMoves}");
+            }
+        }
+
+        #endregion
+
+        #region Private Methods
+
+        /// <summary>
+        /// Update the move counter display with current remaining moves.
+        /// Changes color based on remaining moves thresholds.
+        /// </summary>
+        private void UpdateDisplay(int remainingMoves, int totalMoves)
+        {
+            // Update count text
+            if (_moveCountText != null)
+            {
+                _moveCountText.text = remainingMoves.ToString();
+
+                // Set color based on remaining moves
+                Color targetColor = _normalColor;
+
+                if (remainingMoves <= _criticalThreshold)
+                {
+                    targetColor = _criticalColor;
+                }
+                else if (remainingMoves <= _warningThreshold)
+                {
+                    targetColor = _warningColor;
+                }
+
+                _moveCountText.color = targetColor;
+            }
+
+            // Update label text (optional - show "moves restants" or similar)
+            if (_moveLabelText != null)
+            {
+                // Singular/plural handling
+                string label = remainingMoves <= 1 ? "move restant" : "moves restants";
+                _moveLabelText.text = label;
+            }
+        }
+
+        #endregion
+    }
+}
