@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 using MamieCuisine.Core;
 
 namespace MamieCuisine.UI
@@ -146,15 +145,21 @@ namespace MamieCuisine.UI
 
         private void OnPlayButtonClicked()
         {
-            if (_enableDebugLogs)
-            {
-                Debug.Log($"[LevelInfoPopupUI] Play clicked for level {_currentLevelNumber}");
-            }
+            Debug.Log($"[LevelInfoPopupUI] Play clicked for level {_currentLevelNumber}");
 
-            // Set the selected level and reload the scene for a clean game state.
-            // LevelFlowManager.Start() will detect the pre-selected level and start directly.
+            // Set the selected level and trigger level flow via GameState transition.
+            // LevelFlowManager listens for Loading state and calls ResolveAndStartLevel().
             LevelManager.SelectedLevelNumber = _currentLevelNumber;
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            Hide();
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.ChangeState(GameState.Loading);
+            }
+            else
+            {
+                Debug.LogError("[LevelInfoPopupUI] GameManager not found! Cannot start level.");
+            }
         }
 
         private void OnCloseButtonClicked()

@@ -164,6 +164,14 @@ namespace MamieCuisine.Economy
                 BonusItem = bonusItem
             });
 
+            // Sprint 15: Sync to server via GameEvents bridge
+            string payload = $"{{\"day\":{newStreakDay},\"cauris_earned\":{caurisAmount}}}";
+            GameEvents.Publish(new GameEvents.EconomySyncRequestEvent
+            {
+                ActionType = 2, // SyncActionType.DailyReward
+                Payload = payload
+            });
+
             Debug.Log($"[DailyRewardManager] Claimed Day {newStreakDay + 1}: {caurisAmount} cauris + {bonusItem}");
 
             return new DailyRewardResult

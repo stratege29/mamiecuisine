@@ -62,7 +62,10 @@ namespace MamieCuisine.Gameplay
         Sauce = 33,
 
         // === Legendary ingredient (Adjovan joker) ===
-        Adjovan = 40
+        Adjovan = 40,
+
+        // === Caisse (Market obstacle - Sprint 19) ===
+        Caisse = 50
     }
 
     /// <summary>
@@ -111,7 +114,8 @@ namespace MamieCuisine.Gameplay
             { TileType.Explosion, "Explosion" },
             // Others
             { TileType.Obstacle, "Obstacle" },
-            { TileType.Adjovan, "Adjovan" }
+            { TileType.Adjovan, "Adjovan" },
+            { TileType.Caisse, "Caisse" }
         };
 
         private static readonly Dictionary<string, TileType> _nameToType = new()
@@ -151,7 +155,8 @@ namespace MamieCuisine.Gameplay
             { "Tornade", TileType.Tornade },
             { "Explosion", TileType.Explosion },
             { "Obstacle", TileType.Obstacle },
-            { "Adjovan", TileType.Adjovan }
+            { "Adjovan", TileType.Adjovan },
+            { "Caisse", TileType.Caisse }
         };
 
         /// <summary>All valid ingredient TileTypes used for grid population and recipe matching.</summary>
@@ -206,6 +211,18 @@ namespace MamieCuisine.Gameplay
         public static bool IsObstacle(TileType type)
         {
             return type == TileType.Obstacle;
+        }
+
+        /// <summary>Returns true if the tile is a caisse (market obstacle, destructible by adjacent matches).</summary>
+        public static bool IsCaisse(TileType type)
+        {
+            return type == TileType.Caisse;
+        }
+
+        /// <summary>Returns true if the tile blocks movement (obstacle or caisse).</summary>
+        public static bool IsBlocker(TileType type)
+        {
+            return type == TileType.Obstacle || type == TileType.Caisse;
         }
 
         /// <summary>Returns true if the tile is a legendary ingredient (Adjovan joker).</summary>
@@ -291,6 +308,7 @@ namespace MamieCuisine.Gameplay
                 TileType.Explosion => new Color(1f, 0.388f, 0.278f),
                 // Others
                 TileType.Obstacle => new Color(0.3f, 0.3f, 0.3f),
+                TileType.Caisse => new Color(0.6f, 0.4f, 0.2f),
                 TileType.Adjovan => new Color(1f, 0.843f, 0f),
                 _ => Color.gray
             };

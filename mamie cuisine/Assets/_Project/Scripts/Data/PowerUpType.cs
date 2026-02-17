@@ -10,7 +10,11 @@ namespace MamieCuisine.Data
         AllumeFeu = 2,      // Kitchen: fire starts in green zone
         Melangeur = 3,      // Kitchen: shuffle all tiles once
         OeilDeMamie = 4,    // Both: highlight best move, 2 uses
-        PanierDAvance = 5   // Market: start with 3 pre-collected ingredients
+        PanierDAvance = 5,  // Market: start with 3 pre-collected ingredients
+        Pilon = 6,          // Both: destroy 1 tile of choice, 1 use
+        MainDeMamie = 7,    // Both: swap any 2 tiles (free swap), 1 use
+        Sablier = 8,        // Kitchen: +15 fire at start (passive)
+        DerniereChance = 9  // Kitchen: rescue popup on defeat, +20 fire
     }
 
     /// <summary>
@@ -39,6 +43,10 @@ namespace MamieCuisine.Data
                 PowerUpType.Melangeur => MamieCuisine.Utils.GameConstants.COST_MELANGEUR,
                 PowerUpType.OeilDeMamie => MamieCuisine.Utils.GameConstants.COST_OEIL_DE_MAMIE,
                 PowerUpType.PanierDAvance => MamieCuisine.Utils.GameConstants.COST_PANIER_DAVANCE,
+                PowerUpType.Pilon => MamieCuisine.Utils.GameConstants.COST_PILON,
+                PowerUpType.MainDeMamie => MamieCuisine.Utils.GameConstants.COST_MAIN_DE_MAMIE,
+                PowerUpType.Sablier => MamieCuisine.Utils.GameConstants.COST_SABLIER,
+                PowerUpType.DerniereChance => MamieCuisine.Utils.GameConstants.COST_DERNIERE_CHANCE,
                 _ => 0
             };
         }
@@ -53,6 +61,10 @@ namespace MamieCuisine.Data
                 PowerUpType.Melangeur => "Melangeur",
                 PowerUpType.OeilDeMamie => "Oeil de Mamie",
                 PowerUpType.PanierDAvance => "Panier d'avance",
+                PowerUpType.Pilon => "Pilon",
+                PowerUpType.MainDeMamie => "Main de Mamie",
+                PowerUpType.Sablier => "Sablier",
+                PowerUpType.DerniereChance => "Derniere Chance",
                 _ => "Aucun"
             };
         }
@@ -67,6 +79,10 @@ namespace MamieCuisine.Data
                 PowerUpType.Melangeur => "Kitchen",
                 PowerUpType.OeilDeMamie => "Both",
                 PowerUpType.PanierDAvance => "Market",
+                PowerUpType.Pilon => "Both",
+                PowerUpType.MainDeMamie => "Both",
+                PowerUpType.Sablier => "Kitchen",
+                PowerUpType.DerniereChance => "Kitchen",
                 _ => "None"
             };
         }

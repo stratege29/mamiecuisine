@@ -36,7 +36,6 @@ namespace MamieCuisine.UI
 
             // Subscribe to budget events
             _budgetManager.OnBudgetChanged += OnBudgetChanged;
-            _budgetManager.OnTimeBonus += OnTimeBonus;
             _budgetManager.OnBudgetDepleted += OnBudgetDepleted;
 
             // Initial display
@@ -67,22 +66,6 @@ namespace MamieCuisine.UI
         private void OnBudgetChanged(float currentBudget, float maxBudget)
         {
             UpdateDisplay();
-        }
-
-        /// <summary>
-        /// Called when a time bonus is added from cascades.
-        /// </summary>
-        private void OnTimeBonus(int bonusSeconds, int cascadeMultiplier)
-        {
-            // Display bonus popup
-            if (_bonusText != null)
-            {
-                _bonusText.text = $"+{bonusSeconds}s (x{cascadeMultiplier})";
-                _bonusText.gameObject.SetActive(true);
-                _bonusDisplayTimer = _bonusDisplayDuration;
-            }
-
-            // Optional: Play bonus sound/animation here
         }
 
         /// <summary>
@@ -160,7 +143,6 @@ namespace MamieCuisine.UI
             if (_budgetManager != null)
             {
                 _budgetManager.OnBudgetChanged -= OnBudgetChanged;
-                _budgetManager.OnTimeBonus -= OnTimeBonus;
                 _budgetManager.OnBudgetDepleted -= OnBudgetDepleted;
             }
         }

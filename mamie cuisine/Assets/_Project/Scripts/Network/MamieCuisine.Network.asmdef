@@ -4,7 +4,8 @@
     "references": [
         "MamieCuisine.Core",
         "MamieCuisine.Utils",
-        "MamieCuisine.Data"
+        "MamieCuisine.Data",
+        "MamieCuisine.Economy"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
 using MamieCuisine.Economy;
+using MamieCuisine.Network;
 using MamieCuisine.Utils;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem.UI;
@@ -37,6 +38,10 @@ namespace MamieCuisine.Gameplay
         public float KitchenAvgFire;
         public int KitchenCascadeX3;
         public int MamieStars;
+
+        // Power-up rewards (milestone unlock or 3-star bonus)
+        public string MilestoneUnlockName;
+        public string BonusPowerUpName;
     }
 
     /// <summary>
@@ -172,6 +177,16 @@ namespace MamieCuisine.Gameplay
 
         private void Start()
         {
+            // Ensure HUD canvases are active so their OnEnable() fires and events get subscribed.
+            // HUDs now use CanvasGroup (alpha=0) for hiding instead of SetActive(false).
+            EnsureHudCanvasesActive();
+
+            // Grant starter kit on first launch (1x Oeil de Mamie)
+            InventoryManager.GrantStarterKit();
+
+            // Initialize free chest timer
+            FreeChestManager.EnsureInitialized();
+
             // Deactivate all sections at startup to ensure a clean slate
             SetSectionActive(_introSection, false);
             SetSectionActive(_powerUpSelectionSection, false);
@@ -226,6 +241,16 @@ namespace MamieCuisine.Gameplay
         {
             if (evt.NewState == GameState.Loading && evt.PreviousState == GameState.MainMenu)
             {
+                // Clean up any stale sections from a previous level session
+                UnsubscribeAll();
+                SetSectionActive(_introSection, false);
+                SetSectionActive(_powerUpSelectionSection, false);
+                SetSectionActive(_marketSection, false);
+                SetSectionActive(_kitchenSection, false);
+                SetSectionActive(_mamieSection, false);
+                SetSectionActive(_resultsSection, false);
+                _currentFlowState = FlowState.Idle;
+
                 ResolveAndStartLevel();
             }
         }
@@ -277,6 +302,12 @@ namespace MamieCuisine.Gameplay
             if (_levelConfig == null)
             {
                 Debug.LogError("[LevelFlowManager] Cannot start level: SO_LevelConfig is null.");
+                return;
+            }
+
+            if (_levelConfig.dish == null)
+            {
+                Debug.LogError($"[LevelFlowManager] Cannot start level {_levelConfig.levelNumber}: SO_DishData (dish) is null. Run 'Mamie Cuisine > Sprint 18 > Setup Complet' to create dish assets.");
                 return;
             }
 
@@ -596,7 +627,15 @@ namespace MamieCuisine.Gameplay
                 {
                     marketRecipe = ConvertRecipeToTileTypes(_levelConfig.dish.requiredIngredients);
                 }
-                _marketManager.ConfigureFromLevel(_levelConfig.marketBudget, GetMarketTileTypes(), marketRecipe);
+
+                // Sprint 19: Compute move budget, caisses, parasites from zone defaults
+                int moves = GetMarketMoves();
+                int caisseCount = GetMarketCaisseCount();
+                int caisseHealth = GetMarketCaisseHealth();
+                TileType[] parasites = GetParasiteIngredients(marketRecipe);
+
+                _marketManager.ConfigureFromLevel(moves, GetMarketTileTypes(), marketRecipe,
+                    parasites, caisseCount, caisseHealth);
 
                 // Pass equipped power-up if it targets Market stage
                 if (_equippedPowerUp != null)
@@ -1112,6 +1151,31 @@ namespace MamieCuisine.Gameplay
                 LevelManager.Instance.RecordLevelResult(_levelConfig.levelNumber, score, stars);
             }
 
+            // Sprint 15: Sync level result to server
+            if (CloudSaveManager.Instance != null)
+            {
+                CloudSaveManager.Instance.SyncLevelResult(
+                    _levelConfig.levelNumber, score, stars, true, GameSessionService.CurrentSessionId);
+            }
+
+            // Sprint 15: Prompt account linking for guest players after level 5
+            if (_levelConfig.levelNumber >= 5)
+            {
+                // Check auth provider from saved player data (avoids Auth assembly dependency)
+                string savedPlayerData = PlayerPrefs.GetString("player_data", "");
+                bool isGuest = string.IsNullOrEmpty(savedPlayerData) ||
+                               savedPlayerData.Contains("\"auth_provider\":\"guest\"") ||
+                               !savedPlayerData.Contains("auth_provider");
+
+                if (isGuest)
+                {
+                    GameEvents.Publish(new GameEvents.AccountLinkPromptEvent
+                    {
+                        PlayerLevel = _levelConfig.levelNumber
+                    });
+                }
+            }
+
             // Complete tutorial if this was the last tutorial level
             if (_levelConfig.isTutorialLevel && _tutorialManager != null)
             {
@@ -1130,7 +1194,20 @@ namespace MamieCuisine.Gameplay
                 CaurisRewarded = caurisEarned
             });
 
-            // Build victory data and show results screen
+            // Process power-up rewards (milestone unlocks + 3-star bonus)
+            string milestoneUnlockName = null;
+            string bonusPowerUpName = null;
+            if (PowerUpRewardManager.Instance != null)
+            {
+                var rewardResult = PowerUpRewardManager.Instance.ProcessVictoryRewards(
+                    _levelConfig.levelNumber, stars);
+                if (rewardResult.MilestoneUnlock != null)
+                    milestoneUnlockName = rewardResult.MilestoneUnlock.powerUpType.ToString();
+                if (rewardResult.BonusPowerUp != Data.PowerUpType.None)
+                    bonusPowerUpName = rewardResult.BonusPowerUp.ToString();
+            }
+
+            // Build victory data
             string dishName = _levelConfig.dish != null ? _levelConfig.dish.dishName : "???";
             bool hasMamie = !_levelConfig.skipMamieChallenge && _levelConfig.mamie != null;
             var victoryData = new VictoryData
@@ -1151,9 +1228,37 @@ namespace MamieCuisine.Gameplay
                     ? _kitchenManager.StarTracker.AverageFireValue : 0f,
                 KitchenCascadeX3 = _kitchenManager != null && _kitchenManager.StarTracker != null
                     ? _kitchenManager.StarTracker.CascadeX3Count : 0,
-                MamieStars = _mamieStars
+                MamieStars = _mamieStars,
+
+                // Power-up rewards
+                MilestoneUnlockName = milestoneUnlockName,
+                BonusPowerUpName = bonusPowerUpName
             };
 
+            // Sprint 17: Show interstitial ad before results (non-blocking)
+            StartCoroutine(ShowInterstitialThenResults(victoryData));
+        }
+
+        /// <summary>
+        /// Sprint 17: Shows an interstitial ad between level completion and results screen.
+        /// Skipped for VIP players and respects the 3-minute cooldown.
+        /// </summary>
+        private IEnumerator ShowInterstitialThenResults(VictoryData victoryData)
+        {
+#if UNITY_ADS
+            if (AdManager.CanShowInterstitial)
+            {
+                AdManager.ShowInterstitial();
+                // Wait a short moment for the ad to display, then show results
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+            else
+            {
+                yield return null;
+            }
+#else
+            yield return null;
+#endif
             ShowResultsScreen(victoryData);
         }
 
@@ -1171,6 +1276,13 @@ namespace MamieCuisine.Gameplay
 
             // End the session with failure (no cauris reward)
             GameSessionService.EndSession(_levelConfig.levelNumber, score, 0, false);
+
+            // Sprint 15: Sync defeat result to server
+            if (CloudSaveManager.Instance != null)
+            {
+                CloudSaveManager.Instance.SyncLevelResult(
+                    _levelConfig.levelNumber, score, 0, false, GameSessionService.CurrentSessionId);
+            }
 
             // Consume a life on defeat
             LivesManager.ConsumeLife();
@@ -1374,6 +1486,104 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
+        /// Returns the market move budget: uses SO_LevelConfig override if > 0,
+        /// otherwise returns the zone default from GameConstants.
+        /// </summary>
+        private int GetMarketMoves()
+        {
+            if (_levelConfig.marketMoves > 0)
+                return _levelConfig.marketMoves;
+
+            int lvl = _levelConfig.levelNumber;
+            if (lvl <= 10) return GameConstants.MARKET_MOVES_ZONE_1;
+            if (lvl <= 15) return GameConstants.MARKET_MOVES_ZONE_2;
+            if (lvl <= 25) return GameConstants.MARKET_MOVES_ZONE_3;
+            if (lvl <= 35) return GameConstants.MARKET_MOVES_ZONE_4;
+            return GameConstants.MARKET_MOVES_ZONE_5;
+        }
+
+        /// <summary>
+        /// Returns the number of caisse obstacles for the market grid.
+        /// Uses SO_LevelConfig override if explicitly set, otherwise zone default.
+        /// </summary>
+        private int GetMarketCaisseCount()
+        {
+            // marketCaisseCount is 0 by default → use zone default
+            if (_levelConfig.marketCaisseCount > 0)
+                return _levelConfig.marketCaisseCount;
+
+            int lvl = _levelConfig.levelNumber;
+            if (lvl <= 10) return GameConstants.MARKET_CAISSES_ZONE_1;
+            if (lvl <= 15) return GameConstants.MARKET_CAISSES_ZONE_2;
+            if (lvl <= 25) return GameConstants.MARKET_CAISSES_ZONE_3;
+            if (lvl <= 35) return GameConstants.MARKET_CAISSES_ZONE_4;
+            return GameConstants.MARKET_CAISSES_ZONE_5;
+        }
+
+        /// <summary>
+        /// Returns caisse health for the level. Zone 4-5 use HARD (2 hits), others use DEFAULT (1).
+        /// </summary>
+        private int GetMarketCaisseHealth()
+        {
+            if (_levelConfig.marketCaisseHealth > 0)
+                return _levelConfig.marketCaisseHealth;
+
+            int lvl = _levelConfig.levelNumber;
+            if (lvl > 25) return GameConstants.MARKET_CAISSE_HEALTH_HARD;
+            return GameConstants.MARKET_CAISSE_HEALTH_DEFAULT;
+        }
+
+        /// <summary>
+        /// Selects parasite ingredient types (not in the recipe) based on zone defaults.
+        /// Returns null if no parasites for this zone.
+        /// </summary>
+        private TileType[] GetParasiteIngredients(TileType[] recipeTypes)
+        {
+            int parasiteCount = _levelConfig.marketParasiteCount;
+            if (parasiteCount <= 0)
+            {
+                // Use zone default
+                int lvl = _levelConfig.levelNumber;
+                if (lvl <= 10) parasiteCount = GameConstants.MARKET_PARASITES_ZONE_1;
+                else if (lvl <= 15) parasiteCount = GameConstants.MARKET_PARASITES_ZONE_2;
+                else if (lvl <= 25) parasiteCount = GameConstants.MARKET_PARASITES_ZONE_3;
+                else if (lvl <= 35) parasiteCount = GameConstants.MARKET_PARASITES_ZONE_4;
+                else parasiteCount = GameConstants.MARKET_PARASITES_ZONE_5;
+            }
+
+            if (parasiteCount <= 0 || recipeTypes == null) return null;
+
+            // Build a set of recipe types for exclusion
+            var recipeSet = new System.Collections.Generic.HashSet<TileType>();
+            foreach (var t in recipeTypes)
+                recipeSet.Add(t);
+
+            // Collect all non-recipe ingredients
+            var candidates = new System.Collections.Generic.List<TileType>();
+            for (int i = 0; i < TileTypeHelper.IngredientCount; i++)
+            {
+                var candidate = TileTypeHelper.GetIngredientByIndex(i);
+                if (!recipeSet.Contains(candidate))
+                    candidates.Add(candidate);
+            }
+
+            // Shuffle and pick parasiteCount types
+            for (int i = candidates.Count - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                (candidates[i], candidates[j]) = (candidates[j], candidates[i]);
+            }
+
+            int count = Mathf.Min(parasiteCount, candidates.Count);
+            var result = new TileType[count];
+            for (int i = 0; i < count; i++)
+                result[i] = candidates[i];
+
+            LogDebug($"Parasite ingredients ({count}): {string.Join(", ", result)}");
+            return result;
+        }
+
+        /// <summary>
         /// Reloads the current scene to restart from the player's frontier level.
         /// When the scene reloads, LevelFlowManager.Start() will resolve the correct
         /// level from LevelManager based on the player's progression.
@@ -1394,6 +1604,28 @@ namespace MamieCuisine.Gameplay
             if (section != null)
             {
                 section.SetActive(active);
+            }
+        }
+
+        /// <summary>
+        /// Ensures HUD canvases (KitchenHud, MarketHud) are active so their OnEnable()
+        /// fires and events get subscribed. HUDs use CanvasGroup for visibility, not SetActive.
+        /// Searches for canvases by name in case they were created inactive by Sprint11UISetup.
+        /// </summary>
+        private void EnsureHudCanvasesActive()
+        {
+            string[] hudCanvasNames = { "KitchenHud_Canvas", "MarketHud_Canvas" };
+            var allCanvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var canvas in allCanvases)
+            {
+                foreach (var name in hudCanvasNames)
+                {
+                    if (canvas.gameObject.name == name && !canvas.gameObject.activeSelf)
+                    {
+                        canvas.gameObject.SetActive(true);
+                        LogDebug($"Activated inactive HUD canvas: {name}");
+                    }
+                }
             }
         }
 

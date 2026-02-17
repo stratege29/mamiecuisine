@@ -2,62 +2,47 @@ using UnityEngine;
 using UnityEngine.UI;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
+using MamieCuisine.Gameplay;
 
 namespace MamieCuisine.UI
 {
     /// <summary>
     /// HUD orchestrator for the Market phase.
-    /// Manages visibility and layout of all market-related UI components:
-    ///   - BasketUI (ingredient collection progress)
-    ///   - PowerUpActivationUI (power-up selection)
-    ///   - Budget display
-    ///   - Pause button
-    ///
-    /// Shows when GameState is Market, hides otherwise.
-    /// Subscribes to GameStateChangedEvent for reactive visibility.
-    /// Calculates responsive layout based on Screen.width.
+    /// Uses CanvasGroup for visibility (NOT SetActive) so events stay subscribed
+    /// even when the HUD is hidden. The GameObject must remain active.
     /// </summary>
+    [RequireComponent(typeof(CanvasGroup))]
     public class MarketHudUI : MonoBehaviour
     {
         #region Serialized Fields
 
         [Header("Sub-Components")]
-        [SerializeField] [Tooltip("Basket UI showing ingredient collection progress")]
-        private BasketUI _basketUI;
+        [SerializeField] private BasketUI _basketUI;
+        [SerializeField] private PowerUpSlotsHUD _powerUpSlotsHUD;
 
-        [SerializeField] [Tooltip("Power-up activation panel")]
-        private PowerUpActivationUI _powerUpActivationUI;
-
-        [Header("Budget Display")]
-        [SerializeField] [Tooltip("Text showing remaining budget in cauris")]
-        private Text _budgetText;
+        [Header("Moves Display")]
+        [SerializeField] private Text _budgetText;
+        [SerializeField] private Text _movesLabel;
 
         [Header("Controls")]
-        [SerializeField] [Tooltip("Pause button")]
-        private Button _pauseButton;
+        [SerializeField] private Button _pauseButton;
 
         [Header("Layout Settings")]
-        [SerializeField] [Tooltip("Minimum screen width for responsive layout")]
-        private float _minScreenWidth = 720f;
-
-        [SerializeField] [Tooltip("Maximum screen width for responsive layout")]
-        private float _maxScreenWidth = 1440f;
-
-        [SerializeField] [Tooltip("Base font size at min width")]
-        private int _minFontSize = 24;
-
-        [SerializeField] [Tooltip("Max font size at max width")]
-        private int _maxFontSize = 36;
+        [SerializeField] private float _minScreenWidth = 720f;
+        [SerializeField] private float _maxScreenWidth = 1440f;
+        [SerializeField] private int _minFontSize = 24;
+        [SerializeField] private int _maxFontSize = 36;
 
         [Header("Debug")]
-        [SerializeField] [Tooltip("Enable debug logging for this component")]
-        private bool _enableDebugLogs;
+        [SerializeField] private bool _enableDebugLogs;
 
         #endregion
 
         #region Private State
 
-        private int _currentBudget;
+        private CanvasGroup _canvasGroup;
+        private int _currentMoves;
+        private int _startingMoves;
         private bool _isVisible;
 
         #endregion
@@ -66,11 +51,15 @@ namespace MamieCuisine.UI
 
         private void Awake()
         {
-            // Cache references
+            _canvasGroup = GetComponent<CanvasGroup>();
+            if (_canvasGroup == null)
+                _canvasGroup = gameObject.AddComponent<CanvasGroup>();
+
             if (_pauseButton != null)
                 _pauseButton.onClick.AddListener(OnPauseButtonClicked);
 
-            // Hide by default
+            // Ensure GO stays active so OnEnable fires and events get subscribed.
+            gameObject.SetActive(true);
             Hide();
         }
 
@@ -80,21 +69,17 @@ namespace MamieCuisine.UI
             GameEvents.Subscribe<GameEvents.MarketBudgetChangedEvent>(OnMarketBudgetChanged);
 
             if (_enableDebugLogs)
-                Debug.Log("[MarketHudUI] Subscribed to GameStateChangedEvent and MarketBudgetChangedEvent");
+                Debug.Log("[MarketHudUI] Subscribed to events");
         }
 
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
             GameEvents.Unsubscribe<GameEvents.MarketBudgetChangedEvent>(OnMarketBudgetChanged);
-
-            if (_enableDebugLogs)
-                Debug.Log("[MarketHudUI] Unsubscribed from events");
         }
 
         private void Start()
         {
-            // Calculate initial layout
             CalculateLayout();
         }
 
@@ -108,32 +93,46 @@ namespace MamieCuisine.UI
 
         #region Public API
 
-        /// <summary>
-        /// Shows the market HUD and all sub-components.
-        /// </summary>
         public void Show()
         {
             if (_isVisible) return;
-
             _isVisible = true;
-            gameObject.SetActive(true);
 
-            // Recalculate layout on show
+            if (!gameObject.activeSelf)
+                gameObject.SetActive(true);
+
+            if (_canvasGroup == null)
+                _canvasGroup = GetComponent<CanvasGroup>();
+            if (_canvasGroup != null)
+            {
+                _canvasGroup.alpha = 1f;
+                _canvasGroup.interactable = true;
+                _canvasGroup.blocksRaycasts = true;
+            }
+
+            // Auto-discover or create PowerUpSlotsHUD
+            EnsurePowerUpSlotsHUD();
+            if (_powerUpSlotsHUD != null)
+                _powerUpSlotsHUD.gameObject.SetActive(true);
+
             CalculateLayout();
 
             if (_enableDebugLogs)
                 Debug.Log("[MarketHudUI] Market HUD shown");
         }
 
-        /// <summary>
-        /// Hides the market HUD and all sub-components.
-        /// </summary>
         public void Hide()
         {
-            if (!_isVisible) return;
-
             _isVisible = false;
-            gameObject.SetActive(false);
+
+            if (_canvasGroup == null)
+                _canvasGroup = GetComponent<CanvasGroup>();
+            if (_canvasGroup != null)
+            {
+                _canvasGroup.alpha = 0f;
+                _canvasGroup.interactable = false;
+                _canvasGroup.blocksRaycasts = false;
+            }
 
             if (_enableDebugLogs)
                 Debug.Log("[MarketHudUI] Market HUD hidden");
@@ -143,9 +142,6 @@ namespace MamieCuisine.UI
 
         #region Event Handlers
 
-        /// <summary>
-        /// Handles game state changes. Shows HUD during Market state, hides otherwise.
-        /// </summary>
         private void OnGameStateChanged(GameEvents.GameStateChangedEvent evt)
         {
             if (evt.NewState == GameState.Market)
@@ -161,27 +157,19 @@ namespace MamieCuisine.UI
                 Debug.Log($"[MarketHudUI] GameState changed: {evt.PreviousState} -> {evt.NewState}");
         }
 
-        /// <summary>
-        /// Handles market budget changes. Updates the budget display text.
-        /// </summary>
         private void OnMarketBudgetChanged(GameEvents.MarketBudgetChangedEvent evt)
         {
-            _currentBudget = evt.RemainingBudget;
-            UpdateBudgetDisplay();
+            _currentMoves = evt.RemainingBudget;
+            _startingMoves = evt.StartingBudget;
+            UpdateMovesDisplay();
 
             if (_enableDebugLogs)
-                Debug.Log($"[MarketHudUI] Budget updated: {evt.RemainingBudget}/{evt.StartingBudget} ({evt.NormalizedRemaining:P0})");
+                Debug.Log($"[MarketHudUI] Moves updated: {evt.RemainingBudget}/{evt.StartingBudget} ({evt.NormalizedRemaining:P0})");
         }
 
-        /// <summary>
-        /// Handles pause button click. Publishes PauseStateChangedEvent.
-        /// </summary>
         private void OnPauseButtonClicked()
         {
-            GameEvents.Publish(new GameEvents.PauseStateChangedEvent
-            {
-                IsPaused = true
-            });
+            GameEvents.Publish(new GameEvents.PauseStateChangedEvent { IsPaused = true });
 
             if (_enableDebugLogs)
                 Debug.Log("[MarketHudUI] Pause button clicked - game paused");
@@ -191,40 +179,39 @@ namespace MamieCuisine.UI
 
         #region Helper Methods
 
-        /// <summary>
-        /// Calculates responsive layout based on screen width.
-        /// Adjusts font sizes and element spacing to fit various screen sizes.
-        /// </summary>
         private void CalculateLayout()
         {
             float screenWidth = Screen.width;
-
-            // Clamp screen width to responsive range
             float clampedWidth = Mathf.Clamp(screenWidth, _minScreenWidth, _maxScreenWidth);
-
-            // Calculate normalized width (0 to 1)
             float normalizedWidth = (clampedWidth - _minScreenWidth) / (_maxScreenWidth - _minScreenWidth);
 
-            // Calculate responsive font size for budget text
             if (_budgetText != null)
             {
                 int fontSize = Mathf.RoundToInt(Mathf.Lerp(_minFontSize, _maxFontSize, normalizedWidth));
                 _budgetText.fontSize = fontSize;
             }
-
-            if (_enableDebugLogs)
-                Debug.Log($"[MarketHudUI] Layout calculated for screen width {screenWidth}px (normalized: {normalizedWidth:F2})");
         }
 
-        /// <summary>
-        /// Updates the budget text display with current budget value.
-        /// </summary>
-        private void UpdateBudgetDisplay()
+        private void UpdateMovesDisplay()
         {
             if (_budgetText != null)
+                _budgetText.text = $"Coups: {_currentMoves}/{_startingMoves}";
+        }
+
+        private void EnsurePowerUpSlotsHUD()
+        {
+            if (_powerUpSlotsHUD != null) return;
+
+            _powerUpSlotsHUD = GetComponentInChildren<PowerUpSlotsHUD>(true);
+            if (_powerUpSlotsHUD != null)
             {
-                _budgetText.text = $"Budget: {_currentBudget}";
+                if (_enableDebugLogs)
+                    Debug.Log("[MarketHudUI] Found existing PowerUpSlotsHUD in children");
+                return;
             }
+
+            _powerUpSlotsHUD = PowerUpSlotsHUDFactory.Create(transform);
+            Debug.Log("[MarketHudUI] Created PowerUpSlotsHUD at runtime");
         }
 
         #endregion

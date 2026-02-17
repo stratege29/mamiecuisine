@@ -77,6 +77,8 @@ namespace MamieCuisine.Gameplay
                 var animations = new List<IEnumerator>();
 
                 // For each column, shift tiles down into empty spaces
+                // Caisses (blockers) are anchored: they don't fall, and tiles above them
+                // fall into the segment below the caisse, not through it.
                 for (int c = 0; c < _gridData.Cols; c++)
                 {
                     int writeRow = 0; // next row to write to (from bottom)
@@ -86,10 +88,18 @@ namespace MamieCuisine.Gameplay
                         var cell = _gridData.GetCell(c, r);
                         if (cell.IsEmpty) continue;
 
+                        var tile = cell.CurrentTile as Tile;
+
+                        // Caisses are anchored: reset writeRow to above the caisse
+                        if (tile != null && tile.IsBlocker)
+                        {
+                            writeRow = r + 1;
+                            continue;
+                        }
+
                         if (r != writeRow)
                         {
                             // Move tile data down
-                            var tile = cell.CurrentTile;
                             cell.ClearTile();
                             _gridData.SetTile(c, writeRow, tile);
 
@@ -120,21 +130,35 @@ namespace MamieCuisine.Gameplay
                 if (animations.Count > 0)
                     yield return RunParallel(animations);
 
-                // Spawn new tiles for remaining empty cells at top
+                // Spawn new tiles for empty cells.
+                // Only spawn into contiguous empty runs that reach the top of a column segment.
+                // A "segment" is the portion of a column above a caisse (or from row 0 if no caisse).
                 var spawnAnimations = new List<IEnumerator>();
 
                 for (int c = 0; c < _gridData.Cols; c++)
                 {
+                    // Find the topmost row of the column (or segment above last caisse)
+                    int segmentTop = _gridData.Rows - 1;
+
+                    // Count empty cells from the top of the segment downward
                     int emptyCount = 0;
-                    for (int r = _gridData.Rows - 1; r >= 0; r--)
+                    for (int r = segmentTop; r >= 0; r--)
                     {
-                        if (!_gridData.GetCell(c, r).IsEmpty) break;
-                        emptyCount++;
+                        var cell = _gridData.GetCell(c, r);
+                        if (cell.IsEmpty)
+                        {
+                            emptyCount++;
+                        }
+                        else
+                        {
+                            // Stop: hit a non-empty cell (tile or caisse)
+                            break;
+                        }
                     }
 
                     for (int i = 0; i < emptyCount; i++)
                     {
-                        int row = _gridData.Rows - emptyCount + i;
+                        int row = segmentTop - emptyCount + 1 + i;
                         SpawnTileAt(c, row, emptyCount - i, spawnAnimations);
                         anyMoved = true;
                     }

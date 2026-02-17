@@ -18,4 +18,15 @@ export const REDIS_KEYS = {
   LEADERBOARD_ALLTIME: 'leaderboard:alltime',
   CACHE_PLAYER: (playerId: string) => `cache:player:${playerId}`,
   CACHE_LEVEL: (levelId: number) => `cache:level:${levelId}`,
+  // Social (Sprint 16)
+  LIFE_DAILY: (senderId: string, receiverId: string) =>
+    `life:${senderId}:${receiverId}`,
+  CHALLENGE: (challengerId: string, friendId: string) =>
+    `challenge:${challengerId}:${friendId}`,
+  // Monetisation (Sprint 17)
+  VIP_STATUS: (playerId: string) => `vip:status:${playerId}`,
+  VIP_DAILY: (playerId: string, date: string) => `vip:daily:${playerId}:${date}`,
+  VIP_WEEKLY: (playerId: string, week: string) => `vip:weekly:${playerId}:${week}`,
+  CINETPAY_PENDING: (transactionId: string) => `cinetpay:pending:${transactionId}`,
+  AD_INTERSTITIAL_COOLDOWN: (playerId: string) => `ad:interstitial:${playerId}`,
 };

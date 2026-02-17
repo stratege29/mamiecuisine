@@ -15,17 +15,45 @@ namespace MamieCuisine.Economy
         private const string CAURIS_KEY = "PlayerCauris";
 
         /// <summary>
+        /// Server-authoritative balance. -1 means no server data received yet.
+        /// When >= 0, this value takes precedence over PlayerPrefs.
+        /// </summary>
+        private static int _serverBalance = -1;
+
+        /// <summary>
         /// Current cauris balance.
-        /// Returns CAURIS_WELCOME_GIFT (500) on first access if key doesn't exist.
+        /// If server balance is set (>= 0), returns server balance.
+        /// Otherwise returns PlayerPrefs value (CAURIS_WELCOME_GIFT on first access).
         /// </summary>
         public static int Balance
         {
-            get => PlayerPrefs.GetInt(CAURIS_KEY, GameConstants.CAURIS_WELCOME_GIFT);
+            get
+            {
+                if (_serverBalance >= 0)
+                    return _serverBalance;
+                return PlayerPrefs.GetInt(CAURIS_KEY, GameConstants.CAURIS_WELCOME_GIFT);
+            }
             private set
             {
                 PlayerPrefs.SetInt(CAURIS_KEY, value);
                 PlayerPrefs.Save();
+                // Also update server balance cache if it was previously set
+                if (_serverBalance >= 0)
+                    _serverBalance = value;
             }
+        }
+
+        /// <summary>
+        /// Sets the server-authoritative balance and also caches to PlayerPrefs.
+        /// Called by CloudSaveManager after fetching server state or receiving server responses.
+        /// </summary>
+        /// <param name="balance">The authoritative balance from the server.</param>
+        public static void SetServerBalance(int balance)
+        {
+            _serverBalance = balance;
+            PlayerPrefs.SetInt(CAURIS_KEY, balance);
+            PlayerPrefs.Save();
+            Debug.Log($"[CaurisManager] Server balance set: {balance}");
         }
 
         /// <summary>
@@ -79,6 +107,16 @@ namespace MamieCuisine.Economy
             TransactionLog.Record(source, amount, newBalance, source);
 
             Debug.Log($"[CaurisManager] Earned {amount} cauris from {source}. Balance: {previousBalance} -> {newBalance}");
+
+            // Queue sync if the source isn't already handled by a specific sync flow
+            // (LevelReward is synced via GameSessionService, DailyLogin via DailyRewardManager, etc.)
+            // Generic earn sources get queued here
+            if (!source.StartsWith("LevelReward") && !source.StartsWith("DailyLogin") &&
+                !source.StartsWith("CreditMamie") && source != "LegacySet")
+            {
+                PublishSyncRequest(source, amount, newBalance);
+            }
+
             return newBalance;
         }
 
@@ -121,6 +159,13 @@ namespace MamieCuisine.Economy
             TransactionLog.Record(source, -amount, newBalance, source);
 
             Debug.Log($"[CaurisManager] Spent {amount} cauris on {source}. Balance: {previousBalance} -> {newBalance}");
+
+            // Queue sync for purchase-type spending
+            if (source.StartsWith("PowerUpPurchase"))
+            {
+                PublishSyncRequest(source, -amount, newBalance);
+            }
+
             return true;
         }
 
@@ -140,10 +185,26 @@ namespace MamieCuisine.Economy
         /// </summary>
         public static void ResetToDefault()
         {
+            _serverBalance = -1;
             PlayerPrefs.DeleteKey(CAURIS_KEY);
             PlayerPrefs.Save();
             TransactionLog.ResetToDefault();
             Debug.Log($"[CaurisManager] Reset to default. Balance: {Balance}");
+        }
+
+        /// <summary>
+        /// Publishes an economy sync request event for CloudSaveManager to pick up.
+        /// Uses GameEvents as a bridge to avoid Economy -> Network assembly dependency.
+        /// </summary>
+        private static void PublishSyncRequest(string source, int amount, int newBalance)
+        {
+            // SyncActionType.Purchase = 1 (generic economy action)
+            string payload = $"{{\"source\":\"{source}\",\"amount\":{amount},\"new_balance\":{newBalance}}}";
+            GameEvents.Publish(new GameEvents.EconomySyncRequestEvent
+            {
+                ActionType = 1, // SyncActionType.Purchase
+                Payload = payload
+            });
         }
     }
 }

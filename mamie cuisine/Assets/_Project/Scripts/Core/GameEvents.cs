@@ -339,6 +339,41 @@ namespace MamieCuisine.Core
             public bool IsMegaCombo;
         }
 
+        /// <summary>
+        /// Fired when Derniere Chance is used to rescue the player from failure.
+        /// Published by: FailureRescueManager / LevelFlowManager
+        /// Consumed by: UIManager (rescue animation), InventoryManager (decrement stock), AudioManager.
+        /// </summary>
+        public struct DerniereChanceUsedEvent
+        {
+            /// <summary>How many Derniere Chance items remain in inventory after this use.</summary>
+            public int RemainingCount;
+        }
+
+        /// <summary>
+        /// Fired when a power-up enters tile targeting mode (Pilon or MainDeMamie).
+        /// Published by: PowerUpManager
+        /// Consumed by: UIManager (highlight grid, show cancel button), InputManager (enable tile selection).
+        /// </summary>
+        public struct TargetingModeEnteredEvent
+        {
+            /// <summary>Which power-up is in targeting mode: "Pilon" or "MainDeMamie".</summary>
+            public string PowerUpType;
+            /// <summary>How many tiles the player must select (1 for Pilon, 2 for MainDeMamie).</summary>
+            public int TargetCount;
+        }
+
+        /// <summary>
+        /// Fired when targeting mode ends, either by completing selection or cancelling.
+        /// Published by: PowerUpManager
+        /// Consumed by: UIManager (clear grid highlights, hide cancel button), InputManager (restore normal input).
+        /// </summary>
+        public struct TargetingModeExitedEvent
+        {
+            /// <summary>True if the player cancelled targeting, false if targets were successfully selected.</summary>
+            public bool WasCancelled;
+        }
+
         #endregion
 
         #region Market Events
@@ -561,6 +596,30 @@ namespace MamieCuisine.Core
             /// <summary>Duration in seconds (0 for instant effects like Adjovan).</summary>
             public float Duration;
         }
+
+        /// <summary>
+        /// Fired when a power-up is unlocked via milestone progression.
+        /// Published by: PowerUpRewardManager
+        /// Consumed by: PowerUpUnlockPopupUI (tutorial popup).
+        /// </summary>
+        public struct PowerUpUnlockedEvent
+        {
+            /// <summary>Power-up type name (as string for assembly decoupling).</summary>
+            public string PowerUpType;
+            /// <summary>Level number that triggered the unlock.</summary>
+            public int LevelNumber;
+            /// <summary>Popup title (FR).</summary>
+            public string TitleFR;
+            /// <summary>Popup description (FR).</summary>
+            public string DescriptionFR;
+        }
+
+        /// <summary>
+        /// Fired when the free chest is ready to be opened.
+        /// Published by: FreeChestManager
+        /// Consumed by: MainMenuUI (chest button glow).
+        /// </summary>
+        public struct FreeChestReadyEvent { }
 
         /// <summary>
         /// Fired when the daily reward is claimed.
@@ -899,6 +958,266 @@ namespace MamieCuisine.Core
         /// Consumed by: Any UI or system that caches progress data and needs to refresh.
         /// </summary>
         public struct ProgressResetEvent { }
+
+        #endregion
+
+        #region Sprint 15 - Cloud Save Events
+
+        /// <summary>
+        /// Fired when a cloud sync operation begins (offline queue replay).
+        /// Published by: CloudSaveManager
+        /// Consumed by: UIManager (sync indicator).
+        /// </summary>
+        public struct CloudSyncStartedEvent { }
+
+        /// <summary>
+        /// Fired when a cloud sync operation completes.
+        /// Published by: CloudSaveManager
+        /// Consumed by: UIManager (sync indicator).
+        /// </summary>
+        public struct CloudSyncCompletedEvent
+        {
+            /// <summary>Whether all queued actions were successfully synced.</summary>
+            public bool Success;
+            /// <summary>Number of actions still remaining in the queue.</summary>
+            public int QueuedActionsRemaining;
+        }
+
+        /// <summary>
+        /// Fired when network connectivity state changes.
+        /// Published by: CloudSaveManager
+        /// Consumed by: UIManager (online/offline indicator), economy managers.
+        /// </summary>
+        public struct ConnectionStateChangedEvent
+        {
+            /// <summary>True if the server is now reachable.</summary>
+            public bool IsOnline;
+        }
+
+        /// <summary>
+        /// Fired when a guest player should be prompted to link their account.
+        /// Published by: LevelFlowManager (after level 5 completion for guests).
+        /// Consumed by: UIManager (account link popup).
+        /// </summary>
+        public struct AccountLinkPromptEvent
+        {
+            /// <summary>The player's current level number.</summary>
+            public int PlayerLevel;
+        }
+
+        /// <summary>
+        /// Bridge event for Economy managers to request sync actions
+        /// without directly referencing the Network assembly.
+        /// Published by: CaurisManager, DailyRewardManager, CreditMamieManager, InventoryManager, IAPManager, VIPManager
+        /// Consumed by: CloudSaveManager
+        /// </summary>
+        public struct EconomySyncRequestEvent
+        {
+            /// <summary>
+            /// Matches SyncActionType enum:
+            /// 0=LevelEnd, 1=Purchase, 2=DailyReward, 3=CreditMamie, 4=AdReward,
+            /// 5=IAPReceipt, 6=VipDailyBonus, 7=VipWeeklyLegendary, 8=CinetPayInitiate.
+            /// </summary>
+            public int ActionType;
+            /// <summary>JSON-serialized payload for the action.</summary>
+            public string Payload;
+        }
+
+        #endregion
+
+        #region Sprint 16 - Social Events
+
+        /// <summary>
+        /// Fired when the friends list is refreshed from the server.
+        /// Published by: FriendManager
+        /// Consumed by: FriendsScreenUI, MainMenuUI (badge).
+        /// </summary>
+        public struct FriendsListChangedEvent
+        {
+            public int FriendCount;
+            public int PendingRequestCount;
+        }
+
+        /// <summary>
+        /// Fired when a friend request is received or status changes.
+        /// Published by: FriendManager
+        /// Consumed by: FriendsScreenUI, MainMenuUI (notification badge).
+        /// </summary>
+        public struct FriendRequestReceivedEvent
+        {
+            public string FriendName;
+        }
+
+        /// <summary>
+        /// Fired when life gifts are received from friends.
+        /// Published by: LifeGiftManager
+        /// Consumed by: FriendsScreenUI (badge), LivesDisplayUI.
+        /// </summary>
+        public struct LivesReceivedEvent
+        {
+            public int Count;
+        }
+
+        /// <summary>
+        /// Fired when a life is successfully sent to a friend.
+        /// Published by: LifeGiftManager
+        /// Consumed by: FriendsScreenUI (button state update).
+        /// </summary>
+        public struct LifeSentEvent
+        {
+            public string FriendName;
+            public bool Success;
+        }
+
+        /// <summary>
+        /// Fired when leaderboard data is refreshed.
+        /// Published by: LeaderboardManager
+        /// Consumed by: LeaderboardScreenUI.
+        /// </summary>
+        public struct LeaderboardUpdatedEvent
+        {
+            public string LeaderboardType;
+        }
+
+        /// <summary>
+        /// Fired when a challenge is received from a friend.
+        /// Published by: FriendManager
+        /// Consumed by: ChallengePopupUI.
+        /// </summary>
+        public struct ChallengeReceivedEvent
+        {
+            public string FriendName;
+            public int LevelNumber;
+            public string ChallengerName;
+        }
+
+        #endregion
+
+        #region Sprint 17 - Monetisation Events
+
+        /// <summary>
+        /// Fired when an IAP purchase completes successfully (before server validation).
+        /// Published by: IAPManager
+        /// Consumed by: ShopScreenUI, CloudSaveManager.
+        /// </summary>
+        public struct IAPPurchaseCompletedEvent
+        {
+            public string ProductId;
+            public int CaurisGranted;
+            public bool IsSubscription;
+        }
+
+        /// <summary>
+        /// Fired when an IAP purchase fails.
+        /// Published by: IAPManager
+        /// Consumed by: ShopScreenUI (show error).
+        /// </summary>
+        public struct IAPPurchaseFailedEvent
+        {
+            public string ProductId;
+            public string ErrorMessage;
+        }
+
+        /// <summary>
+        /// Fired when a rewarded ad is fully watched and reward granted.
+        /// Published by: AdManager
+        /// Consumed by: UI (show reward animation).
+        /// </summary>
+        public struct RewardedAdCompletedEvent
+        {
+            /// <summary>"Cauris" or "Life".</summary>
+            public string RewardType;
+            public int Amount;
+        }
+
+        /// <summary>
+        /// Fired when an interstitial ad finishes showing.
+        /// Published by: AdManager
+        /// Consumed by: LevelFlowManager (resume flow).
+        /// </summary>
+        public struct InterstitialShownEvent { }
+
+        /// <summary>
+        /// Fired when VIP status changes (activated, expired, synced from server).
+        /// Published by: VIPManager
+        /// Consumed by: AdManager (skip interstitials), ShopScreenUI, MainMenuUI (badge).
+        /// </summary>
+        public struct VIPStatusChangedEvent
+        {
+            public bool IsVip;
+            public string ExpiresAt;
+        }
+
+        /// <summary>
+        /// Fired when the shop screen should open (from various entry points).
+        /// Published by: MainMenuUI, NoLivesPopupUI, DefeatScreenUI
+        /// Consumed by: ShopScreenUI.
+        /// </summary>
+        public struct OpenShopEvent
+        {
+            /// <summary>Which tab to open: "Cauris", "PowerUps", "VIP", "Cosmetics".</summary>
+            public string TabName;
+        }
+
+        /// <summary>
+        /// Fired when a CinetPay payment status is received.
+        /// Published by: CloudSaveManager (webhook polling / push)
+        /// Consumed by: ShopScreenUI, PaymentMethodPopupUI.
+        /// </summary>
+        public struct MobileMoneyPaymentStatusEvent
+        {
+            public string TransactionId;
+            /// <summary>"pending", "completed", "failed".</summary>
+            public string Status;
+            public int CaurisGranted;
+        }
+
+        #endregion
+
+        #region Sprint 18 - Seasonal Events
+
+        /// <summary>
+        /// Fired when the active events list is refreshed from the server.
+        /// Published by: EventManager
+        /// Consumed by: MainMenuUI (event banner), EventBannerUI.
+        /// </summary>
+        public struct EventsListUpdatedEvent
+        {
+            /// <summary>Number of currently active events.</summary>
+            public int ActiveEventCount;
+        }
+
+        /// <summary>
+        /// Fired when player progress on an event updates.
+        /// Published by: EventManager
+        /// Consumed by: EventBannerUI.
+        /// </summary>
+        public struct EventProgressUpdatedEvent
+        {
+            /// <summary>Unique event key identifier.</summary>
+            public string EventKey;
+            /// <summary>Current progress value.</summary>
+            public int CurrentProgress;
+            /// <summary>Target progress to claim reward.</summary>
+            public int TargetProgress;
+            /// <summary>Whether a reward is available to claim.</summary>
+            public bool CanClaim;
+        }
+
+        /// <summary>
+        /// Fired when an event reward is successfully claimed.
+        /// Published by: EventManager
+        /// Consumed by: EventBannerUI, MainMenuUI.
+        /// </summary>
+        public struct EventRewardClaimedEvent
+        {
+            /// <summary>Unique event key identifier.</summary>
+            public string EventKey;
+            /// <summary>Cauris amount awarded.</summary>
+            public int CaurisAwarded;
+            /// <summary>Item awarded (null if cauris only).</summary>
+            public string ItemAwarded;
+        }
 
         #endregion
 

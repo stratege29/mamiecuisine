@@ -11,6 +11,13 @@ import { AuthModule } from './modules/auth/auth.module';
 import { PlayerModule } from './modules/player/player.module';
 import { GameModule } from './modules/game/game.module';
 import { EconomyModule } from './modules/economy/economy.module';
+import { AnticheatModule } from './modules/anticheat/anticheat.module';
+import { EventsModule } from './modules/events/events.module';
+import { RemoteConfigModule } from './modules/remote-config/remote-config.module';
+import { SocialModule } from './modules/social/social.module';
+import { IapModule } from './modules/iap/iap.module';
+import { CinetPayModule } from './modules/cinetpay/cinetpay.module';
+import { VipModule } from './modules/vip/vip.module';
 
 @Module({
   imports: [
@@ -39,6 +46,13 @@ import { EconomyModule } from './modules/economy/economy.module';
     PlayerModule,
     GameModule,
     EconomyModule,
+    AnticheatModule,
+    EventsModule,
+    RemoteConfigModule,
+    SocialModule,
+    IapModule,
+    CinetPayModule,
+    VipModule,
   ],
 })
 export class AppModule {}

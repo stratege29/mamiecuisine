@@ -56,6 +56,19 @@ namespace MamieCuisine.Data
         [Tooltip("Tutorial messages shown during the kitchen phase. Empty = no kitchen tutorial.")]
         public List<string> tutorialKitchenMessages = new List<string>();
 
+        [Header("Market Phase - Sprint 19 Balance")]
+        [Tooltip("Number of moves (swaps) allowed at market. 0 = use zone default.")]
+        public int marketMoves;
+
+        [Tooltip("Number of caisse obstacles on market grid. 0 = none.")]
+        public int marketCaisseCount;
+
+        [Tooltip("Health of each caisse (1 = one adjacent match to break, 2 = two). 0 = use zone default.")]
+        public int marketCaisseHealth;
+
+        [Tooltip("Number of parasite ingredient types added to market grid. 0 = none.")]
+        public int marketParasiteCount;
+
         [Header("Difficulty Tuning")]
         [Tooltip("Number of tile types in market grid (fewer = easier). 0 = auto from recipe.")]
         public int marketTileTypes;

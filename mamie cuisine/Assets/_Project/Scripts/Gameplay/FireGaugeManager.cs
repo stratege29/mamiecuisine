@@ -326,6 +326,14 @@ namespace MamieCuisine.Gameplay
             _isDecaying = false;
         }
 
+        /// <summary>
+        /// Applies a generic fire boost. Used by power-ups (Sablier, Derniere Chance).
+        /// </summary>
+        public void AddBoost(float amount)
+        {
+            ApplyBoost(amount);
+        }
+
         private void ApplyBoost(float amount)
         {
             _currentValue = Mathf.Min(_currentValue + amount, _maxValue);

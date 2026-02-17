@@ -15,6 +15,7 @@ namespace MamieCuisine.Gameplay
             _type = type;
             GridPosition = gridPosition;
             IsMatched = false;
+            CaisseHealth = 0;
         }
 
         /// <summary>The TileType enum value.</summary>
@@ -30,6 +31,22 @@ namespace MamieCuisine.Gameplay
             _type = newType;
         }
 
+        /// <summary>
+        /// Health points for Caisse tiles. When reduced to 0, the caisse is destroyed.
+        /// Ignored for non-Caisse tiles.
+        /// </summary>
+        public int CaisseHealth { get; set; }
+
+        /// <summary>
+        /// Returns true if this tile is a caisse obstacle.
+        /// </summary>
+        public bool IsCaisse => TileTypeHelper.IsCaisse(_type);
+
+        /// <summary>
+        /// Returns true if this tile blocks swapping (caisse or obstacle).
+        /// </summary>
+        public bool IsBlocker => TileTypeHelper.IsBlocker(_type);
+
         // IMatchable implementation
         public string TileType => TileTypeHelper.ToDisplayName(_type);
         public Vector2Int GridPosition { get; set; }
@@ -37,7 +54,29 @@ namespace MamieCuisine.Gameplay
 
         public bool CanMatch()
         {
+            // Caisses and obstacles cannot participate in matches
+            if (TileTypeHelper.IsBlocker(_type)) return false;
             return _type != Gameplay.TileType.None && !IsMatched;
+        }
+
+        /// <summary>
+        /// Creates a Caisse tile with the specified health.
+        /// </summary>
+        public static Tile CreateCaisse(Vector2Int gridPosition, int health)
+        {
+            var tile = new Tile(Gameplay.TileType.Caisse, gridPosition);
+            tile.CaisseHealth = health;
+            return tile;
+        }
+
+        /// <summary>
+        /// Damages this caisse. Returns true if it is destroyed (health <= 0).
+        /// </summary>
+        public bool DamageCaisse()
+        {
+            if (!IsCaisse) return false;
+            CaisseHealth--;
+            return CaisseHealth <= 0;
         }
     }
 }

@@ -1,7 +1,7 @@
 import { Controller, Post, Body, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { GameService } from './game.service';
-import { StartGameDto, EndGameDto } from './dto';
+import { StartGameDto, EndGameDto, EndMamieDto } from './dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators';
 import { Player } from '@database/entities';
@@ -27,5 +27,13 @@ export class GameController {
   @ApiResponse({ status: 404, description: 'Game session not found' })
   async endGame(@CurrentUser() user: Player, @Body() dto: EndGameDto) {
     return this.gameService.endGame(user.id, dto);
+  }
+
+  @Post('end-mamie')
+  @ApiOperation({ summary: 'End a Mamie challenge session' })
+  @ApiResponse({ status: 201, description: 'Mamie challenge ended successfully' })
+  @ApiResponse({ status: 404, description: 'Game session not found' })
+  async endMamie(@CurrentUser() user: Player, @Body() dto: EndMamieDto) {
+    return this.gameService.endMamie(user.id, dto);
   }
 }

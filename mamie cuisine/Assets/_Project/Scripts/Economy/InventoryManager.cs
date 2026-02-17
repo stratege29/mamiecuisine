@@ -23,6 +23,10 @@ namespace MamieCuisine.Economy
             public int melangeur;
             public int oeilDeMamie;
             public int panierDAvance;
+            public int pilon;
+            public int mainDeMamie;
+            public int sablier;
+            public int derniereChance;
             public int adjovan;
             public int kankankan;
             public int selDuVillage;
@@ -43,6 +47,10 @@ namespace MamieCuisine.Economy
                 PowerUpType.Melangeur => _data.melangeur,
                 PowerUpType.OeilDeMamie => _data.oeilDeMamie,
                 PowerUpType.PanierDAvance => _data.panierDAvance,
+                PowerUpType.Pilon => _data.pilon,
+                PowerUpType.MainDeMamie => _data.mainDeMamie,
+                PowerUpType.Sablier => _data.sablier,
+                PowerUpType.DerniereChance => _data.derniereChance,
                 _ => 0
             };
         }
@@ -86,6 +94,14 @@ namespace MamieCuisine.Economy
             IncrementPowerUp(type);
             PublishInventoryEvent(type.ToString(), GetPowerUpCount(type), "Purchased");
             Save();
+
+            // Sprint 15: Sync purchase to server via GameEvents bridge
+            string payload = $"{{\"item_type\":\"power_up\",\"item_name\":\"{type}\",\"quantity\":1}}";
+            GameEvents.Publish(new GameEvents.EconomySyncRequestEvent
+            {
+                ActionType = 1, // SyncActionType.Purchase
+                Payload = payload
+            });
 
             Debug.Log($"[InventoryManager] Purchased {type} for {cost} cauris. New count: {GetPowerUpCount(type)}");
             return true;
@@ -204,6 +220,61 @@ namespace MamieCuisine.Economy
         }
 
         /// <summary>
+        /// Overwrites local inventory with server data.
+        /// Called by CloudSaveManager during state reconciliation.
+        /// Sprint 15: Cloud save integration.
+        /// </summary>
+        /// <param name="poussePousse">Count of PoussePousse power-ups.</param>
+        /// <param name="allumeFeu">Count of AllumeFeu power-ups.</param>
+        /// <param name="melangeur">Count of Melangeur power-ups.</param>
+        /// <param name="oeilDeMamie">Count of OeilDeMamie power-ups.</param>
+        /// <param name="panierDAvance">Count of PanierDAvance power-ups.</param>
+        /// <param name="adjovan">Count of Adjovan legendary ingredients.</param>
+        /// <param name="kankankan">Count of Kankankan legendary ingredients.</param>
+        /// <param name="selDuVillage">Count of SelDuVillage legendary ingredients.</param>
+        public static void SyncFromServer(
+            int poussePousse, int allumeFeu, int melangeur,
+            int oeilDeMamie, int panierDAvance,
+            int pilon, int mainDeMamie, int sablier, int derniereChance,
+            int adjovan, int kankankan, int selDuVillage)
+        {
+            EnsureLoaded();
+
+            _data.poussePousse = poussePousse;
+            _data.allumeFeu = allumeFeu;
+            _data.melangeur = melangeur;
+            _data.oeilDeMamie = oeilDeMamie;
+            _data.panierDAvance = panierDAvance;
+            _data.pilon = pilon;
+            _data.mainDeMamie = mainDeMamie;
+            _data.sablier = sablier;
+            _data.derniereChance = derniereChance;
+            _data.adjovan = adjovan;
+            _data.kankankan = kankankan;
+            _data.selDuVillage = selDuVillage;
+
+            Save();
+            Debug.Log("[InventoryManager] Inventory synced from server");
+        }
+
+        /// <summary>
+        /// Grants the starter kit on first launch: 1x Oeil de Mamie.
+        /// Called once; subsequent calls are no-ops.
+        /// </summary>
+        public static void GrantStarterKit()
+        {
+            const string STARTER_KIT_KEY = "StarterKitGranted";
+            if (PlayerPrefs.GetInt(STARTER_KIT_KEY, 0) == 1)
+                return;
+
+            GrantPowerUp(PowerUpType.OeilDeMamie, 1);
+            PlayerPrefs.SetInt(STARTER_KIT_KEY, 1);
+            PlayerPrefs.Save();
+
+            Debug.Log("[InventoryManager] Starter kit granted: 1x Oeil de Mamie");
+        }
+
+        /// <summary>
         /// Resets inventory to empty state (for testing).
         /// </summary>
         public static void ResetToDefault()
@@ -225,6 +296,10 @@ namespace MamieCuisine.Economy
                 case PowerUpType.Melangeur: _data.melangeur++; break;
                 case PowerUpType.OeilDeMamie: _data.oeilDeMamie++; break;
                 case PowerUpType.PanierDAvance: _data.panierDAvance++; break;
+                case PowerUpType.Pilon: _data.pilon++; break;
+                case PowerUpType.MainDeMamie: _data.mainDeMamie++; break;
+                case PowerUpType.Sablier: _data.sablier++; break;
+                case PowerUpType.DerniereChance: _data.derniereChance++; break;
             }
         }
 
@@ -237,6 +312,10 @@ namespace MamieCuisine.Economy
                 case PowerUpType.Melangeur: _data.melangeur = Mathf.Max(0, _data.melangeur - 1); break;
                 case PowerUpType.OeilDeMamie: _data.oeilDeMamie = Mathf.Max(0, _data.oeilDeMamie - 1); break;
                 case PowerUpType.PanierDAvance: _data.panierDAvance = Mathf.Max(0, _data.panierDAvance - 1); break;
+                case PowerUpType.Pilon: _data.pilon = Mathf.Max(0, _data.pilon - 1); break;
+                case PowerUpType.MainDeMamie: _data.mainDeMamie = Mathf.Max(0, _data.mainDeMamie - 1); break;
+                case PowerUpType.Sablier: _data.sablier = Mathf.Max(0, _data.sablier - 1); break;
+                case PowerUpType.DerniereChance: _data.derniereChance = Mathf.Max(0, _data.derniereChance - 1); break;
             }
         }
 

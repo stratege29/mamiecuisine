@@ -43,10 +43,18 @@ namespace MamieCuisine.Gameplay
         private Queue<(Vector2Int from, Vector2Int to)> _swipeQueue = new Queue<(Vector2Int, Vector2Int)>();
         private bool _isProcessingQueue;
 
+        // Tile targeting mode (for power-ups like Pilon, Main de Mamie)
+        private bool _isTargetingMode;
+        private int _targetCount;
+        private List<Vector2Int> _selectedTargets = new List<Vector2Int>();
+        private System.Action<Vector2Int[]> _onTargetingComplete;
+
         public GridData GridData => _gridData;
         public int Cols => _cols;
         public int Rows => _rows;
         public bool IsAnimating => _isAnimating;
+        public bool IsTargetingMode => _isTargetingMode;
+        public IReadOnlyList<Vector2Int> SelectedTargets => _selectedTargets;
 
         /// <summary>
         /// Optional swap validation delegate. When set, overrides the default
@@ -136,7 +144,11 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         public void RefreshGrid()
         {
-            if (_isAnimating) return;
+            // Force-reset state in case a previous coroutine was killed
+            // mid-animation (e.g. section deactivated during swap animation).
+            _isAnimating = false;
+            if (_inputManager != null) _inputManager.IsLocked = false;
+            _swipeQueue.Clear();
 
             _gridView.ClearGrid();
             _gridData = new GridData(_cols, _rows);
@@ -372,6 +384,93 @@ namespace MamieCuisine.Gameplay
 
             _isAnimating = false;
             _inputManager.IsLocked = false;
+        }
+
+        #endregion
+
+        #region Tile Targeting Mode (Power-ups)
+
+        /// <summary>
+        /// Enters targeting mode. Swipes are disabled; taps select tiles.
+        /// When targetCount tiles are selected, calls onComplete with the selected positions.
+        /// </summary>
+        public void EnterTargetingMode(int targetCount, System.Action<Vector2Int[]> onComplete)
+        {
+            _isTargetingMode = true;
+            _targetCount = targetCount;
+            _selectedTargets.Clear();
+            _onTargetingComplete = onComplete;
+
+            // Lock normal swipe input
+            if (_inputManager != null) _inputManager.IsLocked = true;
+
+            // Publish event for UI feedback
+            MamieCuisine.Core.GameEvents.Publish(new MamieCuisine.Core.GameEvents.TargetingModeEnteredEvent
+            {
+                PowerUpType = "",
+                TargetCount = targetCount
+            });
+        }
+
+        /// <summary>
+        /// Exits targeting mode without completing. Restores normal input.
+        /// </summary>
+        public void ExitTargetingMode()
+        {
+            _isTargetingMode = false;
+            _targetCount = 0;
+            _selectedTargets.Clear();
+            _onTargetingComplete = null;
+
+            // Unlock swipe input
+            if (_inputManager != null) _inputManager.IsLocked = false;
+
+            MamieCuisine.Core.GameEvents.Publish(new MamieCuisine.Core.GameEvents.TargetingModeExitedEvent
+            {
+                WasCancelled = true
+            });
+        }
+
+        /// <summary>
+        /// Called when a tile is tapped during targeting mode.
+        /// Adds the position to the selection and completes targeting when enough tiles are selected.
+        /// </summary>
+        public void OnTileTargeted(Vector2Int position)
+        {
+            if (!_isTargetingMode) return;
+            if (!_gridData.IsValidPosition(position)) return;
+
+            // Don't allow selecting the same tile twice
+            if (_selectedTargets.Contains(position)) return;
+
+            // Don't allow selecting empty cells
+            if (_gridData.GetTile(position.x, position.y) == null) return;
+
+            _selectedTargets.Add(position);
+
+            // Check if we have enough targets
+            if (_selectedTargets.Count >= _targetCount)
+            {
+                var targets = _selectedTargets.ToArray();
+                var callback = _onTargetingComplete;
+
+                // Reset targeting state
+                _isTargetingMode = false;
+                _targetCount = 0;
+                _selectedTargets.Clear();
+                _onTargetingComplete = null;
+
+                // Unlock swipe input
+                if (_inputManager != null) _inputManager.IsLocked = false;
+
+                MamieCuisine.Core.GameEvents.Publish(new MamieCuisine.Core.GameEvents.TargetingModeExitedEvent
+                {
+                    WasCancelled = false
+                });
+
+                // Invoke callback with selected positions
+                callback?.Invoke(targets);
+            }
         }
 
         #endregion

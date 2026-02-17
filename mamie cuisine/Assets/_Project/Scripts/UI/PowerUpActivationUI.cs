@@ -196,4 +196,5 @@ namespace MamieCuisine.UI
 
         #endregion
     }
+
 }

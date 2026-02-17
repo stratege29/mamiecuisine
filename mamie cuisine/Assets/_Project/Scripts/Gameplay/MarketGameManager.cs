@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
@@ -7,6 +8,7 @@ namespace MamieCuisine.Gameplay
 {
     /// <summary>
     /// Main orchestrator for the Market phase gameplay.
+    /// Sprint 19: Move-based budget, caisse obstacles, parasite ingredients.
     /// Manages the lifecycle: initialization → active gameplay → market end.
     /// Coordinates: GridController, CascadeController, BasketManager, BudgetManager.
     /// </summary>
@@ -20,14 +22,22 @@ namespace MamieCuisine.Gameplay
         [SerializeField] private GameObject _budgetUIObject;
         [SerializeField] private GameObject _recapScreen;
         [SerializeField] private GameObject _flyAnimatorObject;
+        [SerializeField] private GameObject _activeBonusUIObject;
 
         [Header("Market Settings")]
         [SerializeField] private bool _autoInitialize = true;
-        [SerializeField] private float _startingBudget = 100f; // Cauris
+        [SerializeField] private float _startingBudget = 25f; // Moves (Sprint 19)
         [SerializeField] private int _numTileTypes = 3;
 
         // Recipe-specific ingredient types for the market grid
         private TileType[] _recipeIngredients;
+
+        // Sprint 19: Parasite ingredients (non-recipe types that dilute the grid)
+        private TileType[] _parasiteIngredients;
+
+        // Sprint 19: Caisse obstacles config
+        private int _caisseCount;
+        private int _caisseHealth = 1;
 
         // Core systems
         private CascadeController _cascadeController;
@@ -64,27 +74,49 @@ namespace MamieCuisine.Gameplay
 
         /// <summary>
         /// Configures market parameters from an external LevelFlowManager before initialization.
+        /// Sprint 19: accepts moves, caisses, and parasites.
         /// Call this before InitializeMarket() when _autoInitialize is false.
         /// </summary>
-        public void ConfigureFromLevel(float budget, int tileTypes, TileType[] recipeIngredients = null)
+        public void ConfigureFromLevel(float moves, int tileTypes, TileType[] recipeIngredients = null,
+            TileType[] parasiteIngredients = null, int caisseCount = 0, int caisseHealth = 1)
         {
             // Disable auto-initialize so Start() doesn't run InitializeMarket()
             // before LevelFlowManager has finished configuring everything.
             _autoInitialize = false;
 
-            _startingBudget = budget;
+            _startingBudget = moves;
             _numTileTypes = tileTypes;
             _recipeIngredients = recipeIngredients;
+            _parasiteIngredients = parasiteIngredients;
+            _caisseCount = caisseCount;
+            _caisseHealth = Mathf.Max(1, caisseHealth);
 
-            // Set up grid populator to use recipe-specific ingredients.
-            // This must happen before the section is activated so GridController.Start()
-            // uses the correct ingredient types instead of the first N by index.
+            // Set up grid populator to use recipe + parasite ingredients.
             if (_gridController != null && _recipeIngredients != null && _recipeIngredients.Length > 0)
             {
                 TileType[] recipe = _recipeIngredients;
+                TileType[] parasites = _parasiteIngredients;
+                int caisses = _caisseCount;
+                int health = _caisseHealth;
+
                 _gridController.GridPopulator = (gridData) =>
                 {
-                    GridGenerator.FillGrid(gridData, recipe);
+                    // Fill grid with recipe + parasite types
+                    if (parasites != null && parasites.Length > 0)
+                    {
+                        GridGenerator.FillGridWithParasites(gridData, recipe, parasites,
+                            Utils.GameConstants.MARKET_PARASITE_RATIO);
+                    }
+                    else
+                    {
+                        GridGenerator.FillGrid(gridData, recipe);
+                    }
+
+                    // Place caisses after filling
+                    if (caisses > 0)
+                    {
+                        GridGenerator.PlaceCaisses(gridData, caisses, health);
+                    }
                 };
             }
         }
@@ -97,8 +129,6 @@ namespace MamieCuisine.Gameplay
             Debug.Log("[MarketGameManager] Initializing market...");
 
             // Regenerate grid with current GridPopulator (set by ConfigureFromLevel).
-            // Required because GridController.Start() only runs once in Unity's lifecycle,
-            // so on level transitions the grid must be explicitly refreshed.
             if (_gridController != null)
             {
                 _gridController.RefreshGrid();
@@ -108,10 +138,10 @@ namespace MamieCuisine.Gameplay
             _basketManager = new BasketManager();
             _budgetManager = new BudgetManager();
 
-            // Initialize budget
+            // Initialize budget (now move-based)
             _budgetManager.Initialize(_startingBudget);
 
-            // Apply passive power-up (e.g. Pousse-pousse adds time, Panier d'avance pre-collects)
+            // Apply passive power-up (e.g. Pousse-pousse adds moves, Panier d'avance pre-collects)
             if (_equippedPowerUp != null && _equippedPowerUp.IsPassive)
             {
                 var context = new PowerUpContext
@@ -123,6 +153,23 @@ namespace MamieCuisine.Gameplay
                 };
                 _equippedPowerUp.Apply(context);
                 Debug.Log($"[MarketGameManager] Applied passive power-up: {_equippedPowerUp.DisplayName}");
+            }
+
+            // Configure power-up slots HUD (4 slots at bottom of grid)
+            if (_activeBonusUIObject == null)
+            {
+                _activeBonusUIObject = FindPowerUpSlotsHUDInParent("MarketHud");
+            }
+
+            if (_activeBonusUIObject != null)
+            {
+                var slotsConfig = BuildSlotsConfig();
+                _activeBonusUIObject.SendMessage("ConfigureSlots", slotsConfig,
+                    SendMessageOptions.DontRequireReceiver);
+            }
+            else
+            {
+                Debug.LogWarning("[MarketGameManager] PowerUpSlotsHUD not found. Run 'Mamie Cuisine > Setup PowerUp Slots HUD' in Editor.");
             }
 
             // Subscribe to basket events
@@ -149,10 +196,9 @@ namespace MamieCuisine.Gameplay
                 _gridController.OnValidSwapComplete += OnSwapComplete;
             }
 
-            // Initialize UI (using GetComponent to avoid assembly dependency)
+            // Initialize UI (using SendMessage to avoid assembly dependency)
             if (_basketUIObject != null)
             {
-                // Use reflection-style access to avoid UI assembly reference
                 _basketUIObject.SendMessage("Initialize", _basketManager, SendMessageOptions.DontRequireReceiver);
             }
 
@@ -170,7 +216,7 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Starts the market phase (begins budget countdown).
+        /// Starts the market phase.
         /// </summary>
         private void StartMarket()
         {
@@ -189,16 +235,31 @@ namespace MamieCuisine.Gameplay
         {
             if (!_isMarketActive || _budgetManager == null) return;
 
-            // Update budget countdown
+            // Move-based: UpdateCountdown is a no-op but kept for API compatibility
             _budgetManager.UpdateCountdown(Time.deltaTime);
         }
 
         /// <summary>
-        /// Called after a successful swap. Processes cascades and collects ingredients.
+        /// Called after a successful swap. Consumes a move and processes cascades.
         /// </summary>
         public void OnSwapComplete(Vector2Int posA, Vector2Int posB)
         {
             if (_isProcessingCascade) return;
+
+            // Sprint 19: Consume one move per valid swap
+            _budgetManager.ConsumeMove();
+
+            // Publish budget change event for HUD
+            GameEvents.Publish(new GameEvents.MarketBudgetChangedEvent
+            {
+                RemainingBudget = _budgetManager.GetBudgetInt(),
+                StartingBudget = Mathf.RoundToInt(_budgetManager.MaxBudget),
+                NormalizedRemaining = _budgetManager.GetBudgetPercent()
+            });
+
+            // If moves exhausted, BudgetManager fires OnBudgetDepleted → EndMarket.
+            // Don't start cascade processing if market just ended.
+            if (!_isMarketActive) return;
 
             StartCoroutine(ProcessSwapCascades());
         }
@@ -224,20 +285,30 @@ namespace MamieCuisine.Gameplay
 
         /// <summary>
         /// Called when tiles are destroyed in a cascade.
-        /// Collects ingredients into the basket.
+        /// Collects ingredients into the basket and damages adjacent caisses.
         /// </summary>
-        private void OnTilesDestroyed(System.Collections.Generic.List<Match> matches, int cascadeMultiplier)
+        private void OnTilesDestroyed(List<Match> matches, int cascadeMultiplier)
         {
+            // Sprint 19: Collect positions of destroyed tiles for caisse damage
+            var destroyedPositions = new HashSet<Vector2Int>();
+
             foreach (var match in matches)
             {
                 if (match.Tiles == null || match.Tiles.Count == 0) continue;
+
+                // Collect destroyed positions
+                foreach (var tile in match.Tiles)
+                {
+                    if (tile != null)
+                        destroyedPositions.Add(tile.GridPosition);
+                }
 
                 // Publish match event for SFX/haptics
                 GameEvents.Publish(new GameEvents.MatchDetectedEvent
                 {
                     MatchType = match.Type.ToString(),
                     TileCount = match.Tiles.Count,
-                    IsRecipeMatch = false // Market doesn't have recipe matches
+                    IsRecipeMatch = false
                 });
 
                 // Collect FIRST so the basket row is created (needed for fly target position)
@@ -259,12 +330,73 @@ namespace MamieCuisine.Gameplay
                 }
             }
 
+            // Sprint 19: Damage caisses adjacent to destroyed tiles
+            DamageAdjacentCaisses(destroyedPositions);
+
             Debug.Log($"[MarketGameManager] Cascade x{cascadeMultiplier}: Collected from {matches.Count} matches. Basket: {_basketManager.GetTotalCount()}/24");
         }
 
         /// <summary>
+        /// Sprint 19: Damages caisses that are orthogonally adjacent to any destroyed tile.
+        /// If a caisse's health reaches 0, it is removed from the grid.
+        /// </summary>
+        private void DamageAdjacentCaisses(HashSet<Vector2Int> destroyedPositions)
+        {
+            if (_gridController == null || _gridController.GridData == null) return;
+
+            var gridData = _gridController.GridData;
+            var gridView = GetGridView();
+            var damagedCaisses = new HashSet<Vector2Int>();
+
+            Vector2Int[] directions = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
+
+            foreach (var pos in destroyedPositions)
+            {
+                foreach (var dir in directions)
+                {
+                    var adjacent = pos + dir;
+                    if (!gridData.IsValidPosition(adjacent)) continue;
+                    if (damagedCaisses.Contains(adjacent)) continue;
+
+                    var tile = gridData.GetTile(adjacent.x, adjacent.y) as Tile;
+                    if (tile == null || !tile.IsCaisse) continue;
+
+                    damagedCaisses.Add(adjacent);
+                    bool destroyed = tile.DamageCaisse();
+
+                    if (destroyed)
+                    {
+                        // Remove caisse from grid
+                        gridData.ClearTile(adjacent.x, adjacent.y);
+
+                        // Remove view
+                        var view = gridView.GetTileViewAt(adjacent);
+                        if (view != null)
+                        {
+                            gridView.RemoveTileViewAt(adjacent);
+                            GetTilePoolManager().ReleaseTile(view);
+                        }
+
+                        Debug.Log($"[MarketGameManager] Caisse destroyed at {adjacent}");
+
+                        GameEvents.Publish(new GameEvents.MatchDetectedEvent
+                        {
+                            MatchType = "CaisseDestroyed",
+                            TileCount = 1,
+                            IsRecipeMatch = false
+                        });
+                    }
+                    else
+                    {
+                        Debug.Log($"[MarketGameManager] Caisse damaged at {adjacent}. Health: {tile.CaisseHealth}");
+                        // TODO: Update caisse sprite to show damage (cracked texture)
+                    }
+                }
+            }
+        }
+
+        /// <summary>
         /// Calculates the average world position of all tiles in a match.
-        /// Used as the spawn point for flying icon animations.
         /// </summary>
         private Vector3 CalculateMatchCenter(Match match)
         {
@@ -289,7 +421,7 @@ namespace MamieCuisine.Gameplay
 
         /// <summary>
         /// Called when all cascades complete.
-        /// Adds time bonus to budget.
+        /// Sprint 19: No more cascade bonuses (move-based budget).
         /// </summary>
         private void OnCascadeComplete(int totalCascades)
         {
@@ -303,39 +435,128 @@ namespace MamieCuisine.Gameplay
                 });
             }
 
-            // Only give bonus for cascades of 3+ iterations.
-            // On a 3-type grid, cascades of 2 are extremely common (almost every swap),
-            // making the budget never deplete if we reward at 2+.
-            if (totalCascades > 2)
+            // Sprint 19: No cascade bonus for move-based budget.
+            // Cascades are free - that's the reward (more tiles cleared per move).
+        }
+
+        #region Power-Up Activation
+
+        private void OnActivePowerUpClicked()
+        {
+            if (_equippedPowerUp == null || !_isMarketActive) return;
+
+            if (_equippedPowerUp.RequiresTargeting)
             {
-                _budgetManager.AddCascadeBonus(totalCascades);
-                Debug.Log($"[MarketGameManager] Cascade bonus: x{totalCascades}");
+                _gridController.EnterTargetingMode(
+                    _equippedPowerUp.TargetCount,
+                    OnTargetingComplete);
+
+                Debug.Log($"[MarketGameManager] Entering targeting mode for {_equippedPowerUp.DisplayName} ({_equippedPowerUp.TargetCount} target(s))");
+            }
+            else
+            {
+                var context = BuildMarketPowerUpContext();
+                bool activated = _equippedPowerUp.Activate(context);
+
+                if (activated)
+                {
+                    Debug.Log($"[MarketGameManager] Activated power-up: {_equippedPowerUp.DisplayName}");
+                    UpdateActivationUI();
+                }
             }
         }
 
-        /// <summary>
-        /// Called when the basket reaches 24 total ingredients.
-        /// Ends the market immediately.
-        /// </summary>
+        private void OnTargetingComplete(Vector2Int[] targets)
+        {
+            if (_equippedPowerUp == null) return;
+
+            var context = BuildMarketPowerUpContext();
+            bool activated = _equippedPowerUp.ActivateWithTargets(context, targets);
+
+            if (activated)
+            {
+                Debug.Log($"[MarketGameManager] Targeting power-up {_equippedPowerUp.DisplayName} applied on {targets.Length} target(s).");
+                UpdateActivationUI();
+
+                // Trigger cascades after tile destruction/swap
+                StartCoroutine(ProcessSwapCascades());
+            }
+        }
+
+        private GameObject FindPowerUpSlotsHUDInParent(string canvasNamePrefix)
+        {
+            var allTransforms = FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var rt in allTransforms)
+            {
+                if (rt.name != "PowerUpSlotsHUD") continue;
+
+                Transform parent = rt.parent;
+                while (parent != null)
+                {
+                    if (parent.name.Contains(canvasNamePrefix))
+                    {
+                        Debug.Log($"[MarketGameManager] Auto-found PowerUpSlotsHUD under {parent.name}.");
+                        return rt.gameObject;
+                    }
+                    parent = parent.parent;
+                }
+            }
+            return null;
+        }
+
+        private PowerUpContext BuildMarketPowerUpContext()
+        {
+            return new PowerUpContext
+            {
+                GridController = _gridController,
+                GridData = _gridController != null ? _gridController.GridData : null,
+                BudgetManager = _budgetManager,
+                BasketManager = _basketManager
+            };
+        }
+
+        private void UpdateActivationUI()
+        {
+            if (_activeBonusUIObject != null && _equippedPowerUp != null)
+            {
+                _activeBonusUIObject.SendMessage("UpdateSlotUses",
+                    new int[] { 0, _equippedPowerUp.RemainingUses },
+                    SendMessageOptions.DontRequireReceiver);
+            }
+        }
+
+        private PowerUpSlotsConfig BuildSlotsConfig()
+        {
+            var config = new PowerUpSlotsConfig { Slots = new SlotData[4] };
+
+            if (_equippedPowerUp != null)
+            {
+                config.Slots[0] = new SlotData
+                {
+                    Name = _equippedPowerUp.DisplayName,
+                    MaxUses = _equippedPowerUp.IsPassive ? 0 : _equippedPowerUp.RemainingUses,
+                    IsActive = !_equippedPowerUp.IsPassive,
+                    OnTap = OnActivePowerUpClicked
+                };
+            }
+
+            return config;
+        }
+
+        #endregion
+
         private void OnBasketFull()
         {
             Debug.Log("[MarketGameManager] Basket full! Ending market...");
             EndMarket(MarketEndReason.BasketFull);
         }
 
-        /// <summary>
-        /// Called when the budget reaches 0.
-        /// Ends the market immediately.
-        /// </summary>
         private void OnBudgetDepleted()
         {
-            Debug.Log("[MarketGameManager] Budget depleted! Ending market...");
+            Debug.Log("[MarketGameManager] Moves exhausted! Ending market...");
             EndMarket(MarketEndReason.BudgetDepleted);
         }
 
-        /// <summary>
-        /// Ends the market phase and shows the recap screen.
-        /// </summary>
         private void EndMarket(MarketEndReason reason)
         {
             if (!_isMarketActive) return;
@@ -343,7 +564,12 @@ namespace MamieCuisine.Gameplay
             _isMarketActive = false;
             _budgetManager.StopCountdown();
 
-            // Lock grid to prevent further swipes during recap
+            if (_gridController != null && _gridController.IsTargetingMode)
+                _gridController.ExitTargetingMode();
+
+            if (_activeBonusUIObject != null)
+                _activeBonusUIObject.SendMessage("HideAll", null, SendMessageOptions.DontRequireReceiver);
+
             if (_gridController != null)
                 _gridController.LockInput();
 
@@ -356,92 +582,68 @@ namespace MamieCuisine.Gameplay
                 IsSuccess = reason == MarketEndReason.BasketFull
             });
 
-            // Show recap screen
             ShowRecapScreen(reason);
-
             OnMarketEnded?.Invoke(reason);
         }
 
-        /// <summary>
-        /// Shows the recap screen with basket contents.
-        /// </summary>
         private void ShowRecapScreen(MarketEndReason reason)
         {
             if (_recapScreen != null)
             {
                 _recapScreen.SetActive(true);
-
-                // Create data holder and send via message to avoid UI assembly dependency
                 var recapData = new MarketRecapData(_basketManager, reason);
                 _recapScreen.SendMessage("ShowRecap", recapData, SendMessageOptions.DontRequireReceiver);
             }
         }
 
-        /// <summary>
-        /// Manually triggers market end (for testing/debugging).
-        /// </summary>
         public void ForceEndMarket()
         {
             EndMarket(MarketEndReason.Manual);
         }
 
-        /// <summary>
-        /// Cleans up all subscriptions and resets managers so the market can be re-initialized.
-        /// Call this before ConfigureFromLevel() + InitializeMarket() on retry.
-        /// </summary>
         public void ResetMarket()
         {
             _isMarketActive = false;
             _isProcessingCascade = false;
 
-            // Unsubscribe from basket events
             if (_basketManager != null)
-            {
                 _basketManager.OnBasketFull -= OnBasketFull;
-            }
 
-            // Unsubscribe from budget events
             if (_budgetManager != null)
             {
                 _budgetManager.OnBudgetDepleted -= OnBudgetDepleted;
                 _budgetManager.StopCountdown();
             }
 
-            // Unsubscribe from cascade events
             if (_cascadeController != null)
             {
                 _cascadeController.OnTilesDestroyed -= OnTilesDestroyed;
                 _cascadeController.OnCascadeComplete -= OnCascadeComplete;
             }
 
-            // Unsubscribe from grid events
             if (_gridController != null)
-            {
                 _gridController.OnValidSwapComplete -= OnSwapComplete;
-            }
 
-            // Clean up power-up
             _equippedPowerUp?.OnStageEnd();
             _equippedPowerUp = null;
 
-            // Clear grid populator and recipe ingredients
             _recipeIngredients = null;
+            _parasiteIngredients = null;
+            _caisseCount = 0;
+
             if (_gridController != null)
                 _gridController.GridPopulator = null;
 
-            // Null out managers so InitializeMarket() creates fresh instances
             _basketManager = null;
             _budgetManager = null;
             _cascadeController = null;
 
-            // Hide recap screen
             if (_recapScreen != null)
                 _recapScreen.SetActive(false);
 
             Debug.Log("[MarketGameManager] Market reset. Ready for re-initialization.");
         }
 
-        // Helper methods to access GridController components
         private GridView GetGridView()
         {
             return _gridController.GetComponent<GridView>();
@@ -454,19 +656,27 @@ namespace MamieCuisine.Gameplay
 
         private GravitySystem GetGravitySystem()
         {
-            // GravitySystem is created internally by GridController
-            // We need to expose it or create it here
-            // For now, create a new one (not ideal, but works for prototype)
             var gravity = new GravitySystem(
                 _gridController.GridData,
                 GetGridView(),
                 GetTilePoolManager()
             );
 
-            // Pass recipe ingredients so gravity spawns the correct types
+            // Sprint 19: Build combined tile types for gravity spawning (recipe + parasites)
             if (_recipeIngredients != null && _recipeIngredients.Length > 0)
             {
-                gravity.RecipeIngredients = _recipeIngredients;
+                if (_parasiteIngredients != null && _parasiteIngredients.Length > 0)
+                {
+                    // Gravity spawns both recipe and parasite types
+                    var allTypes = new TileType[_recipeIngredients.Length + _parasiteIngredients.Length];
+                    _recipeIngredients.CopyTo(allTypes, 0);
+                    _parasiteIngredients.CopyTo(allTypes, _recipeIngredients.Length);
+                    gravity.RecipeIngredients = allTypes;
+                }
+                else
+                {
+                    gravity.RecipeIngredients = _recipeIngredients;
+                }
             }
             else
             {
@@ -479,14 +689,10 @@ namespace MamieCuisine.Gameplay
         private void OnDestroy()
         {
             if (_basketManager != null)
-            {
                 _basketManager.OnBasketFull -= OnBasketFull;
-            }
 
             if (_budgetManager != null)
-            {
                 _budgetManager.OnBudgetDepleted -= OnBudgetDepleted;
-            }
 
             if (_cascadeController != null)
             {
@@ -495,9 +701,7 @@ namespace MamieCuisine.Gameplay
             }
 
             if (_gridController != null)
-            {
                 _gridController.OnValidSwapComplete -= OnSwapComplete;
-            }
         }
     }
 
@@ -506,14 +710,13 @@ namespace MamieCuisine.Gameplay
     /// </summary>
     public enum MarketEndReason
     {
-        BudgetDepleted,  // Budget reached 0
+        BudgetDepleted,  // Moves exhausted
         BasketFull,      // Collected 24 ingredients
         Manual           // Forced end (testing)
     }
 
     /// <summary>
     /// Data holder for flying icon animation.
-    /// Used to pass data via SendMessage to IngredientFlyAnimator (avoids UI assembly dependency).
     /// </summary>
     public class FlyingIconData
     {
@@ -524,7 +727,6 @@ namespace MamieCuisine.Gameplay
 
     /// <summary>
     /// Data holder for market recap display.
-    /// Used to pass data to UI without assembly dependency.
     /// </summary>
     public class MarketRecapData
     {

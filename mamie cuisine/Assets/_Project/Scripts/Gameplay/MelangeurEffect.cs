@@ -21,6 +21,8 @@ namespace MamieCuisine.Gameplay
         public string DisplayName => PowerUpTypeHelper.GetDisplayName(PowerUpType.Melangeur);
         public bool IsPassive => false;
         public int RemainingUses => _remainingUses;
+        public bool RequiresTargeting => false;
+        public int TargetCount => 0;
 
         /// <summary>
         /// No-op for active power-ups. Melangeur is player-triggered.
@@ -107,6 +109,11 @@ namespace MamieCuisine.Gameplay
 
             Debug.Log($"[MelangeurEffect] Shuffled {tileTypes.Count} tiles. Uses remaining: {_remainingUses}");
             return true;
+        }
+
+        public bool ActivateWithTargets(PowerUpContext context, Vector2Int[] targets)
+        {
+            return false;
         }
 
         public void OnStageEnd()

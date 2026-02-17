@@ -6,6 +6,7 @@
         "MamieCuisine.Utils",
         "MamieCuisine.Data",
         "MamieCuisine.Economy",
+        "MamieCuisine.Network",
         "Unity.InputSystem"
     ],
     "includePlatforms": [],

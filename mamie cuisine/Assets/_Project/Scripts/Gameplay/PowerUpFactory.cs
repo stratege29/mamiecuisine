@@ -23,6 +23,10 @@ namespace MamieCuisine.Gameplay
                 PowerUpType.Melangeur => new MelangeurEffect(),
                 PowerUpType.OeilDeMamie => new OeilDeMamieEffect(),
                 PowerUpType.PanierDAvance => new PanierDAvanceEffect(),
+                PowerUpType.Pilon => new PilonEffect(),
+                PowerUpType.MainDeMamie => new MainDeMamieEffect(),
+                PowerUpType.Sablier => new SablierEffect(),
+                // DerniereChance is not a standard IPowerUp; handled by DerniereChanceManager
                 _ => null
             };
         }

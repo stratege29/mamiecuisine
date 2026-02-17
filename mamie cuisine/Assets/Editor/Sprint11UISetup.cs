@@ -355,11 +355,12 @@ public class Sprint11UISetup : EditorWindow
         so.FindProperty("_activeBonusUI").objectReferenceValue = activeBonusUI;
         so.ApplyModifiedPropertiesWithoutUndo();
 
-        root.SetActive(false); // Start hidden - shown by KitchenHudUI on GameState.Kitchen
+        // Keep active — KitchenHudUI uses CanvasGroup (alpha=0) for hiding.
+        // SetActive(false) would prevent OnEnable from firing, blocking event subscriptions.
 
         Undo.RegisterCreatedObjectUndo(root, "Create Kitchen HUD Canvas");
         Selection.activeGameObject = root;
-        Debug.Log("[Sprint11UISetup] Kitchen HUD Canvas created (inactive by default) with wired sub-components.");
+        Debug.Log("[Sprint11UISetup] Kitchen HUD Canvas created with wired sub-components.");
     }
 
     private void CreatePauseMenuCanvas()

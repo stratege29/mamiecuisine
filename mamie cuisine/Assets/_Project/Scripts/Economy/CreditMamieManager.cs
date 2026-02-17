@@ -78,6 +78,14 @@ namespace MamieCuisine.Economy
                 NewBalance = newBalance
             });
 
+            // Sprint 15: Sync to server via GameEvents bridge
+            string payload = $"{{\"cauris_earned\":{GameConstants.CAURIS_CREDIT_MAMIE},\"new_balance\":{newBalance}}}";
+            GameEvents.Publish(new GameEvents.EconomySyncRequestEvent
+            {
+                ActionType = 3, // SyncActionType.CreditMamie
+                Payload = payload
+            });
+
             Debug.Log($"[CreditMamieManager] Credit Mamie claimed: +{GameConstants.CAURIS_CREDIT_MAMIE} cauris. New balance: {newBalance}");
             return true;
         }

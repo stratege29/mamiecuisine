@@ -22,12 +22,21 @@ export class Transaction {
     type: 'enum',
     enum: [
       'level_reward',
+      'mamie_reward',
       'daily_login',
       'iap_purchase',
       'market_budget',
       'shop_purchase',
       'friend_gift',
       'achievement',
+      'ad_reward',
+      'credit_mamie',
+      'event_reward',
+      'power_up_purchase',
+      'vip_purchase',
+      'vip_daily_bonus',
+      'mobile_money_purchase',
+      'cauris_pack_purchase',
     ],
   })
   type: string;

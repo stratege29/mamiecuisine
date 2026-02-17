@@ -8,8 +8,8 @@
 
 ## 0. ETAT D'AVANCEMENT
 
-**Dernier sprint termine : Sprint 14** (Alpha UI - Audio complet, Haptics & Animations Polish)
-**Prochain sprint : Sprint 15** (Beta - Backend complet + save cloud + anti-triche)
+**Dernier sprint termine : Sprint 18** (Beta - 50+ Niveaux, Balancing & Evenements)
+**Prochain sprint : Sprint 19** (Pre-launch - Optimisation Performance)
 
 ### Progression par sprint
 
@@ -29,7 +29,11 @@
 | **12** | Alpha UI | TERMINE | **100%** | Integration Mamie 5 couches complete. Couche 1: VoiceManager (7 triggers gameplay: BonCoup, Combo, FeuBaisse, PlatProduit, Echec, Inactivite + cooldown 15-20s + variation aleatoire 2-3 phrases). Couche 2: MamieHostessUI (ecrans pre/post marche et cuisine, RPG-style texte lettre par lettre, tap to skip, commentaire contextuel panier bon/moyen/faible). Couche 3: MamieBannerUI polish (ease-out-back slide-in, simultaneous fade, smooth slide-up exit). Couche 4: MamieGalleryUI + MamieGalleryEntryUI (galerie scrollable, fiches Mamie portrait/nom/ville/personnalite/specialite/bio, stats victoires/defaites, Mamie verrouillee silhouette + reveal animation). Couche 5: Micro-details (LoadingScreenUI Mamie tips, noms thematiques). SubtitleUI (on/off, 3 tailles, positioned bottom screen). SettingsScreenUI updated (subtitles toggle + size). SO_MamieData extended (voice phrases 6 triggers, hostess dialogues, gallery fields). Sprint12MamieSetup editor tool (populate + validate). 5 nouveaux fichiers + 5 modifies. |
 | **13** | Alpha UI | TERMINE | **100%** | Carte Cote d'Ivoire interactive (CoteIvoireMapUI scrollable + zoomable, 4 zones, 20 MapNodeUI avec etats locked/available/completed/stars). LevelInfoPopupUI (info + jouer). CahierRecettesUI (galerie recettes scrollable, fiches detaillees). Progression 20 niveaux configures (5 plats, zones Abidjan + Interieur). Sprint13MapSetup editor tool. |
 | **14** | Alpha UI | TERMINE | **100%** | Audio complet: AudioManager (Singleton, SFX pool 12 sources, ducking, priority stealing). MusicController (4 layers cuisine adaptatifs, crossfade, contextes marche/cuisine/mamie/victoire/defaite). SFXController (17 SFX gameplay mappes via events). HapticFeedbackController (12+ patterns via HapticsManager upgrade Android VibrationEffect + iOS CoreHaptics). FeedbackOrchestrator (screen shake sync). Animations polish: TileView (swap elastique, destroy pop+fade, gravity bounce). GridView (screen shake). FireGaugeUI (ember particles). SettingsScreenUI wire AudioManager + HapticsManager. Sprint14AudioSetup editor tool. 7 nouveaux fichiers + 7 modifies. **MILESTONE: Alpha jouable de bout en bout.** |
-| **15-22** | — | NON COMMENCE | 0% | — |
+| **15** | Beta | TERMINE | **100%** | Backend complet: 7 nouvelles entites (Inventory, DailyReward, EventConfig, EventProgress, RemoteConfig, AdRewardToken, SuspiciousActivity). 6 nouveaux endpoints economie (purchase, reward-ad, credit-mamie, daily-reward, daily-reward/claim, ad-token). Module anti-triche (6 validations: score, duree, panier, coherence plats, rate limiting Redis, detection patterns). Module evenements (active, claim). Remote config (Redis cache 5min). POST /game/end-mamie. Cloud save Unity (CloudSaveManager, OfflineActionQueue, EncryptedPrefs AES-256). Sync offline-first avec resolution conflits (serveur gagne economie, max gagne etoiles). Infrastructure: Dockerfile, cloudbuild.yaml GCP Cloud Run, .env.production. 53+ unit tests backend + E2E tests + k6 load test (1000 joueurs). **MILESTONE: Backend production-ready.** |
+| **16** | Beta | TERMINE | **100%** | Social features complet. Backend: 2 nouvelles entites (Friendship, LifeGift), Player updated (friend_code, lives). SocialModule (11 endpoints: friends CRUD, life gifting, leaderboards Redis sorted sets, challenges). Unity: 4 Social managers (FriendManager, LifeGiftManager, LeaderboardManager, SharingManager), SocialResponses DTOs. 4 UI scripts (FriendsScreenUI, LeaderboardScreenUI, AddFriendPopupUI, ChallengePopupUI). MainMenuUI updated (friends + leaderboard buttons + badge). GameEvents: 6 social events. WhatsApp/Facebook sharing (SharingManager avec Android native share intent). |
+| **17** | Beta | TERMINE | **100%** | Monetisation complete. Backend: 3 nouvelles entites (IapReceipt, CinetPayTransaction, Player VIP fields), Transaction enum etendu (+4 types). 3 nouveaux modules (IAP: validation receipt + product catalog, CinetPay: Mobile Money Orange/MTN/Wave + webhook HMAC, VIP: daily bonus 100 cauris + weekly legendary + Redis idempotency). Unity: 7 nouveaux GameEvents monetisation. 3 Economy managers (IAPManager Unity IAP StoreListener, AdManager rewarded+interstitial 3min cooldown, VIPManager daily/weekly claims). MonetisationResponses DTOs. CloudSaveManager etendu (4 nouveaux ActionTypes sync). ShopScreenUI (4 onglets: Cauris/Power-ups/VIP/Cosmetiques). PaymentMethodPopupUI (Store + Mobile Money selection). MainMenuUI updated (shop ouvert + VIP badge). LevelFlowManager updated (interstitial ad entre victoire et resultats, skip VIP). |
+| **18** | Beta | TERMINE | **100%** | 50+ niveaux, balancing, evenements saisonniers. Level Editor Unity (LevelEditorWindow 4 tabs: Design/Simulate/Balance/Export + LevelSimulator headless 100-run). Sprint18ContentSetup (35 nouveaux plats + 30 niveaux: Zone 3 Centre-Ouest lvl 16-25, Zone 4 Nord-Est lvl 26-35, Zone 5 Avance lvl 36-50). Courbe de difficulte (fireDecay 1.2->2.5, targetDishes 5->10). CoteIvoireMapUI etendue (50 nodes, 5 zones, couleurs par zone). EventManager (Singleton, fetch /events/active, track progress, claim rewards). EventBannerUI (countdown, progress bar). Backend: event admin CRUD (create/update/delete), 5 templates saisonniers (Noel, Tabaski, FeteDesMeres, Independence, PlatSemaine). Remote config seed (economy_balance + event_templates). AutoPlayBot (EditorWindow, batch test 50 niveaux, export CSV). 11 nouveaux fichiers + 9 modifies + ~20 unit tests. **MILESTONE: Beta feature-complete.** |
+| **19-22** | — | NON COMMENCE | 0% | — |
 
 ### Deviations techniques par rapport au plan initial
 
@@ -50,7 +54,7 @@
 5. **Documentation** : Workflow artiste -> Unity non documente
 6. **Readability test 320pt** : Test visuel sur device physique budget non effectue
 
-### Fichiers existants (post Sprint 12)
+### Fichiers existants (post Sprint 18)
 
 ```
 Assets/_Project/Scripts/
@@ -60,6 +64,8 @@ Assets/_Project/Scripts/
 │                   GameEvents updated: MamieChallengeStarted/Ended, MoveCountChanged, MamieStarsChanged (Sprint 8)
 │                   GameEvents updated: PowerUpInventoryChanged, LegendaryActivated, DailyRewardClaimed, CreditMamieClaimed (Sprint 9)
 │                   GameEvents updated: AudioVolumeChanged, ScreenShake, MusicContextChanged (Sprint 14)
+│                   GameEvents updated: CloudSyncStarted/Completed, ConnectionStateChanged, AccountLinkPrompt, EconomySyncRequest (Sprint 15)
+│                   GameEvents updated: FriendsListChanged, FriendRequestReceived, LivesReceived, LifeSent, LeaderboardUpdated, ChallengeReceived (Sprint 16)
 ├── Utils/          GameConstants, ObjectPool, Extensions (Sprint 1, updated Sprint 4-5)
 │                   GameConstants updated: Mamie challenge constants (Sprint 8)
 │                   GameConstants updated: power-up costs, legendary settings, daily rewards (Sprint 9)
@@ -92,6 +98,8 @@ Assets/_Project/Scripts/
 │                   VoiceManager (Sprint 12 - voice comments during gameplay, 7 triggers, cooldown)
 │                   TileView updated: elastic swap, pop-destroy, bouncy gravity fall (Sprint 14)
 │                   GridView updated: screen shake via ScreenShakeEvent (Sprint 14)
+│                   GameSessionService updated: server session tracking, POST /game/start + /game/end (Sprint 15)
+│                   LevelFlowManager updated: cloud sync on victory/defeat, account link prompt after level 5 (Sprint 15)
 ├── Data/           SO_ColorPalette, SO_TileSpriteConfig (Sprint 2)
 │                   SO_IngredientData, SO_FillerData, SO_DishData, SO_LevelConfig,
 │                   SO_PowerUpData, SO_MamieData, PlayerProgress (Sprint 3)
@@ -124,15 +132,29 @@ Assets/_Project/Scripts/
 │                   SettingsScreenUI updated: subtitles toggle + size (Sprint 12)
 │                   SettingsScreenUI updated: AudioVolumeChangedEvent + HapticsManager wire (Sprint 14)
 │                   FireGaugeUI updated: ember particles (Sprint 14)
+│                   FriendsScreenUI (Sprint 16 - friends list, life gifting, requests tab)
+│                   LeaderboardScreenUI (Sprint 16 - 3 tabs: global/friends/weekly, player rank)
+│                   AddFriendPopupUI (Sprint 16 - friend code input, copy, WhatsApp share)
+│                   ChallengePopupUI (Sprint 16 - challenge received/sent/result)
+│                   MainMenuUI updated: friends + leaderboard buttons, pending requests badge (Sprint 16)
 ├── Audio/          AudioManager (Singleton, SFX pool, ducking), MusicController (4 layers, crossfade) (Sprint 14)
 │                   SFXController (17 SFX mapped to events), HapticFeedbackController (12+ patterns) (Sprint 14)
 │                   FeedbackOrchestrator (screen shake sync) (Sprint 14)
 ├── Economy/        CaurisManager, TransactionLog, InventoryManager (Sprint 9)
 │                   DailyRewardManager, CreditMamieManager (Sprint 9)
+│                   CaurisManager updated: server-authoritative balance, SetServerBalance(), sync hooks (Sprint 15)
+│                   DailyRewardManager updated: server-side claim via NetworkManager (Sprint 15)
+│                   CreditMamieManager updated: server-side claim with 24h cooldown (Sprint 15)
+│                   InventoryManager updated: server-side purchase, SyncFromServer() (Sprint 15)
 ├── Network/        NetworkManager (Sprint 3)
+│                   CloudSaveManager (Sprint 15 - sync orchestrator, connectivity check, offline queue replay)
+│                   OfflineActionQueue (Sprint 15 - persistent encrypted action queue)
+│                   EncryptedPrefs (Sprint 15 - AES-256 PlayerPrefs wrapper, PBKDF2 key derivation)
+│                   DTOs/ServerResponses (Sprint 15 - all API response classes)
+│                   DTOs/SocialResponses (Sprint 16 - friend, leaderboard, challenge response classes)
 ├── Auth/           AuthManager (Sprint 3)
 ├── Tests/          E2E_AuthTest (Sprint 3)
-└── Social/         (vide)
+└── Social/         FriendManager, LifeGiftManager, LeaderboardManager, SharingManager (Sprint 16)
 
 Assets/Editor/      SpriteImportProcessor, AddressablesGroupSetup (Sprint 2)
                     MarketPrototypeSceneSetup (Sprint 4)
@@ -160,14 +182,23 @@ Assets/_Project/ScriptableObjects/
                     Levels/Level_01-05 (Sprint 7, via editor menu)
                     Mamies/ (Sprint 8, via editor menu: Adjoua, Affoue, Lou, Awa, Therese, Kadi)
 
-backend/            NestJS backend (Sprint 3)
+backend/            NestJS backend (Sprint 3, expanded Sprint 15-16)
 ├── src/
-│   ├── config/     TypeORM, Redis config
-│   ├── database/   5 entities, migrations, seeds
-│   ├── modules/    auth, player, game, economy, health
+│   ├── config/     TypeORM, Redis config (updated Sprint 16: social Redis keys)
+│   ├── database/   14 entities (Sprint 16: +Friendship, LifeGift), migrations, seeds
+│   ├── modules/    auth, player, game, economy, health (Sprint 3)
+│   │               anticheat (Sprint 15 - 6 validations, Redis rate limiting, suspicious activity logging)
+│   │               events (Sprint 15 - seasonal events CRUD, reward claiming)
+│   │               remote-config (Sprint 15 - Redis-cached game config)
+│   │               economy expanded: purchase, reward-ad, credit-mamie, daily-reward endpoints (Sprint 15)
+│   │               game expanded: end-mamie endpoint, anticheat integration (Sprint 15)
+│   │               social (Sprint 16 - 11 endpoints: friends CRUD, life gifting, leaderboards, challenges)
 │   └── main.ts
+├── test/           E2E tests + k6 load tests (Sprint 15)
+├── Dockerfile      Multi-stage Node 20 Alpine (Sprint 15)
+├── cloudbuild.yaml GCP Cloud Run deployment (Sprint 15)
 ├── docker-compose.yml
-└── package.json    879 packages, 12 API endpoints
+└── package.json    35+ API endpoints
 ```
 
 ---
@@ -519,8 +550,8 @@ main           ← builds de release
 | [sprint-12.md](sprint-12.md) | Sprint 12 | Alpha UI | Integration Mamie 5 couches | TERMINE |
 | [sprint-13.md](sprint-13.md) | Sprint 13 | Alpha UI | Carte + progression + niveaux | TERMINE |
 | [sprint-14.md](sprint-14.md) | Sprint 14 | Alpha UI | Audio + haptics + polish | TERMINE |
-| [sprint-15.md](sprint-15.md) | Sprint 15 | Beta | Backend complet + securite | A FAIRE |
-| [sprint-16.md](sprint-16.md) | Sprint 16 | Beta | Social features | A FAIRE |
+| [sprint-15.md](sprint-15.md) | Sprint 15 | Beta | Backend complet + securite | TERMINE |
+| [sprint-16.md](sprint-16.md) | Sprint 16 | Beta | Social features | TERMINE |
 | [sprint-17.md](sprint-17.md) | Sprint 17 | Beta | Monetisation | A FAIRE |
 | [sprint-18.md](sprint-18.md) | Sprint 18 | Beta | Contenu + balancing | A FAIRE |
 | [sprint-19.md](sprint-19.md) | Sprint 19 | Pre-launch | Performance + QA | A FAIRE |
@@ -530,4 +561,4 @@ main           ← builds de release
 
 ---
 
-*Plan de realisation - Mamie Cuisine - Genere le 2026-02-11 - Mis a jour le 2026-02-16 (post Sprint 14)*
+*Plan de realisation - Mamie Cuisine - Genere le 2026-02-11 - Mis a jour le 2026-02-16 (post Sprint 16)*

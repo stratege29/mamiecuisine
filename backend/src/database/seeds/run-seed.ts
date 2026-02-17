@@ -1,6 +1,7 @@
 import { DataSource } from 'typeorm';
 import { typeOrmConfig } from '../../config/typeorm.config';
 import { seedLevelConfigs } from './level-configs.seed';
+import { seedRemoteConfig } from './remote-config.seed';
 
 async function runSeed() {
   console.log('🌱 Starting database seeding...\n');
@@ -12,6 +13,7 @@ async function runSeed() {
     console.log('✅ Database connection established\n');
 
     await seedLevelConfigs(dataSource);
+    await seedRemoteConfig(dataSource);
 
     console.log('\n🎉 All seeds completed successfully!');
   } catch (error) {

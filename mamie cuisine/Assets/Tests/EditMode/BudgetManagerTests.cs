@@ -4,8 +4,8 @@ using MamieCuisine.Gameplay;
 namespace MamieCuisine.Tests.EditMode
 {
     /// <summary>
-    /// EditMode unit tests for BudgetManager.
-    /// Tests countdown, cascade bonuses, and budget depletion.
+    /// EditMode unit tests for BudgetManager (move-based, Sprint 19).
+    /// Tests move consumption, depletion, and bonus moves.
     /// </summary>
     [TestFixture]
     public class BudgetManagerTests
@@ -23,29 +23,37 @@ namespace MamieCuisine.Tests.EditMode
         [Test]
         public void Initialize_SetsBudget()
         {
-            _budget.Initialize(100f);
+            _budget.Initialize(25f);
 
-            Assert.AreEqual(100f, _budget.CurrentBudget);
-            Assert.AreEqual(100f, _budget.MaxBudget);
+            Assert.AreEqual(25f, _budget.CurrentBudget);
+            Assert.AreEqual(25f, _budget.MaxBudget);
             Assert.IsFalse(_budget.IsRunning, "Should not be running initially");
+        }
+
+        [Test]
+        public void Initialize_RoundsFloat()
+        {
+            _budget.Initialize(22.7f);
+
+            Assert.AreEqual(23f, _budget.CurrentBudget, "Should round to nearest int");
         }
 
         [Test]
         public void Initialize_IsDepleted_False()
         {
-            _budget.Initialize(100f);
+            _budget.Initialize(25f);
 
             Assert.IsFalse(_budget.IsDepleted, "Should not be depleted with positive budget");
         }
 
         #endregion
 
-        #region Countdown Tests
+        #region Countdown Compat Tests
 
         [Test]
         public void StartCountdown_StartsRunning()
         {
-            _budget.Initialize(100f);
+            _budget.Initialize(25f);
             _budget.StartCountdown();
 
             Assert.IsTrue(_budget.IsRunning);
@@ -54,7 +62,7 @@ namespace MamieCuisine.Tests.EditMode
         [Test]
         public void PauseCountdown_StopsRunning()
         {
-            _budget.Initialize(100f);
+            _budget.Initialize(25f);
             _budget.StartCountdown();
             _budget.PauseCountdown();
 
@@ -64,7 +72,7 @@ namespace MamieCuisine.Tests.EditMode
         [Test]
         public void ResumeCountdown_StartsAgain()
         {
-            _budget.Initialize(100f);
+            _budget.Initialize(25f);
             _budget.StartCountdown();
             _budget.PauseCountdown();
             _budget.ResumeCountdown();
@@ -75,71 +83,73 @@ namespace MamieCuisine.Tests.EditMode
         [Test]
         public void StopCountdown_StopsRunning()
         {
-            _budget.Initialize(100f);
+            _budget.Initialize(25f);
             _budget.StartCountdown();
             _budget.StopCountdown();
 
             Assert.IsFalse(_budget.IsRunning);
         }
 
-        #endregion
-
-        #region Deduction Tests
-
         [Test]
-        public void UpdateCountdown_Deducts1PerSecond()
+        public void UpdateCountdown_IsNoOp()
         {
-            _budget.Initialize(100f);
+            _budget.Initialize(25f);
             _budget.StartCountdown();
-
-            // Simulate 1 second
-            _budget.UpdateCountdown(1.0f);
-
-            Assert.AreEqual(99f, _budget.CurrentBudget, "Should deduct 1 Cauri after 1 second");
-        }
-
-        [Test]
-        public void UpdateCountdown_MultipleSeconds_DeductsCorrectly()
-        {
-            _budget.Initialize(100f);
-            _budget.StartCountdown();
-
-            // Simulate 5 seconds (in separate updates)
-            _budget.UpdateCountdown(1.0f);
-            _budget.UpdateCountdown(1.0f);
-            _budget.UpdateCountdown(1.0f);
-            _budget.UpdateCountdown(1.0f);
-            _budget.UpdateCountdown(1.0f);
-
-            Assert.AreEqual(95f, _budget.CurrentBudget, "Should deduct 5 Cauris after 5 seconds");
-        }
-
-        [Test]
-        public void UpdateCountdown_FractionalSeconds_AccumulatesCorrectly()
-        {
-            _budget.Initialize(100f);
-            _budget.StartCountdown();
-
-            // Simulate frame-by-frame updates (60fps ~= 0.0167s per frame)
-            for (int i = 0; i < 60; i++)
-            {
-                _budget.UpdateCountdown(0.0167f);
-            }
-
-            // After ~1 second worth of frames, should deduct 1 Cauri
-            Assert.That(_budget.CurrentBudget, Is.EqualTo(99f).Within(0.1f));
-        }
-
-        [Test]
-        public void UpdateCountdown_WhenPaused_DoesNotDeduct()
-        {
-            _budget.Initialize(100f);
-            _budget.StartCountdown();
-            _budget.PauseCountdown();
 
             _budget.UpdateCountdown(5.0f);
 
-            Assert.AreEqual(100f, _budget.CurrentBudget, "Should not deduct when paused");
+            Assert.AreEqual(25f, _budget.CurrentBudget, "UpdateCountdown should be a no-op for move-based");
+        }
+
+        #endregion
+
+        #region Move Consumption Tests
+
+        [Test]
+        public void ConsumeMove_DecrementsBy1()
+        {
+            _budget.Initialize(10f);
+            _budget.StartCountdown();
+
+            _budget.ConsumeMove();
+
+            Assert.AreEqual(9f, _budget.CurrentBudget);
+        }
+
+        [Test]
+        public void ConsumeMove_MultipleConsumes()
+        {
+            _budget.Initialize(10f);
+            _budget.StartCountdown();
+
+            _budget.ConsumeMove();
+            _budget.ConsumeMove();
+            _budget.ConsumeMove();
+
+            Assert.AreEqual(7f, _budget.CurrentBudget);
+        }
+
+        [Test]
+        public void ConsumeMove_WhenNotRunning_DoesNothing()
+        {
+            _budget.Initialize(10f);
+            // Not started
+
+            _budget.ConsumeMove();
+
+            Assert.AreEqual(10f, _budget.CurrentBudget, "Should not consume when not running");
+        }
+
+        [Test]
+        public void ConsumeMove_WhenDepleted_DoesNothing()
+        {
+            _budget.Initialize(1f);
+            _budget.StartCountdown();
+
+            _budget.ConsumeMove(); // Depletes to 0
+            _budget.ConsumeMove(); // Should do nothing
+
+            Assert.AreEqual(0f, _budget.CurrentBudget, "Should not go below 0");
         }
 
         #endregion
@@ -147,185 +157,94 @@ namespace MamieCuisine.Tests.EditMode
         #region Depletion Tests
 
         [Test]
-        public void UpdateCountdown_ReachingZero_SetsIsDepleted()
+        public void ConsumeMove_ReachingZero_SetsIsDepleted()
         {
             _budget.Initialize(2f);
             _budget.StartCountdown();
 
-            _budget.UpdateCountdown(1.0f); // 1 Cauri left
-            _budget.UpdateCountdown(1.0f); // 0 Cauris
+            _budget.ConsumeMove();
+            _budget.ConsumeMove();
 
             Assert.IsTrue(_budget.IsDepleted);
             Assert.AreEqual(0f, _budget.CurrentBudget);
         }
 
         [Test]
-        public void UpdateCountdown_ReachingZero_StopsRunning()
+        public void ConsumeMove_ReachingZero_StopsRunning()
         {
             _budget.Initialize(1f);
             _budget.StartCountdown();
 
-            _budget.UpdateCountdown(1.0f); // Depletes
+            _budget.ConsumeMove();
 
             Assert.IsFalse(_budget.IsRunning, "Should stop running when depleted");
         }
 
         [Test]
-        public void UpdateCountdown_ReachingZero_FiresEvent()
+        public void ConsumeMove_ReachingZero_FiresEvent()
         {
             bool fired = false;
             _budget.OnBudgetDepleted += () => fired = true;
 
             _budget.Initialize(1f);
             _budget.StartCountdown();
-            _budget.UpdateCountdown(1.0f);
+            _budget.ConsumeMove();
 
             Assert.IsTrue(fired, "OnBudgetDepleted should fire");
         }
 
+        #endregion
+
+        #region Cascade Bonus Tests (No-Op)
+
         [Test]
-        public void UpdateCountdown_BelowZero_ClampsAtZero()
+        public void AddCascadeBonus_IsNoOp()
         {
-            _budget.Initialize(0.5f);
-            _budget.StartCountdown();
+            _budget.Initialize(25f);
 
-            _budget.UpdateCountdown(2.0f); // Would go negative
+            _budget.AddCascadeBonus(3);
 
-            Assert.AreEqual(0f, _budget.CurrentBudget, "Should clamp at 0");
+            Assert.AreEqual(25f, _budget.CurrentBudget, "Cascade bonus should be a no-op for move-based");
         }
 
         #endregion
 
-        #region Cascade Bonus Tests
+        #region AddTime (Bonus Moves) Tests
 
         [Test]
-        public void AddCascadeBonus_x2_Adds2Seconds()
+        public void AddTime_AddsMoves()
         {
-            _budget.Initialize(50f);
-
-            _budget.AddCascadeBonus(2);
-
-            Assert.AreEqual(52f, _budget.CurrentBudget, "x2 cascade should add 2 seconds");
-        }
-
-        [Test]
-        public void AddCascadeBonus_x3_Adds4Seconds()
-        {
-            _budget.Initialize(50f);
-
-            _budget.AddCascadeBonus(3);
-
-            Assert.AreEqual(54f, _budget.CurrentBudget, "x3 cascade should add 4 seconds");
-        }
-
-        [Test]
-        public void AddCascadeBonus_x4_Adds6Seconds()
-        {
-            _budget.Initialize(50f);
-
-            _budget.AddCascadeBonus(4);
-
-            Assert.AreEqual(56f, _budget.CurrentBudget, "x4 cascade should add 6 seconds");
-        }
-
-        [Test]
-        public void AddCascadeBonus_x5Plus_Adds8Seconds()
-        {
-            _budget.Initialize(50f);
-
-            _budget.AddCascadeBonus(5);
-
-            Assert.AreEqual(58f, _budget.CurrentBudget, "x5 cascade should add 8 seconds");
-
-            _budget.Initialize(50f);
-            _budget.AddCascadeBonus(10); // x10 should also be 8 seconds
-
-            Assert.AreEqual(58f, _budget.CurrentBudget, "x10 cascade should also add 8 seconds");
-        }
-
-        [Test]
-        public void AddCascadeBonus_x1_AddsNothing()
-        {
-            _budget.Initialize(50f);
-
-            _budget.AddCascadeBonus(1);
-
-            Assert.AreEqual(50f, _budget.CurrentBudget, "x1 should not add bonus");
-        }
-
-        [Test]
-        public void AddCascadeBonus_FiresEvent()
-        {
-            bool fired = false;
-            int bonusSeconds = 0;
-            int cascadeMultiplier = 0;
-
-            _budget.OnTimeBonus += (bonus, multiplier) =>
-            {
-                fired = true;
-                bonusSeconds = bonus;
-                cascadeMultiplier = multiplier;
-            };
-
-            _budget.Initialize(50f);
-            _budget.AddCascadeBonus(3);
-
-            Assert.IsTrue(fired);
-            Assert.AreEqual(4, bonusSeconds);
-            Assert.AreEqual(3, cascadeMultiplier);
-        }
-
-        [Test]
-        public void AddCascadeBonus_CapsAtMaxBudget()
-        {
-            _budget.Initialize(100f);
+            _budget.Initialize(20f);
             _budget.StartCountdown();
-            _budget.UpdateCountdown(10f); // Down to 90
 
-            _budget.AddCascadeBonus(20); // Try to add 8s (would be 98)
+            // Consume some moves first
+            _budget.ConsumeMove();
+            _budget.ConsumeMove();
+            Assert.AreEqual(18f, _budget.CurrentBudget);
 
-            Assert.AreEqual(98f, _budget.CurrentBudget);
+            _budget.AddTime(3f);
 
-            // Add more bonus (should cap at 100)
-            _budget.AddCascadeBonus(20);
-
-            Assert.AreEqual(100f, _budget.CurrentBudget, "Should cap at max budget");
-        }
-
-        #endregion
-
-        #region Custom Time Bonus Tests
-
-        [Test]
-        public void AddTime_AddsSpecifiedAmount()
-        {
-            _budget.Initialize(50f);
-
-            _budget.AddTime(10f);
-
-            Assert.AreEqual(60f, _budget.CurrentBudget);
+            Assert.AreEqual(20f, _budget.CurrentBudget, "Should cap at max (20)");
         }
 
         [Test]
         public void AddTime_CapsAtMaxBudget()
         {
-            _budget.Initialize(100f);
-            _budget.StartCountdown();
-            _budget.UpdateCountdown(5f); // Down to 95
+            _budget.Initialize(10f);
 
-            _budget.AddTime(20f); // Would be 115
+            _budget.AddTime(5f);
 
-            Assert.AreEqual(100f, _budget.CurrentBudget, "Should cap at max");
+            Assert.AreEqual(10f, _budget.CurrentBudget, "Should cap at max");
         }
 
         [Test]
         public void AddTime_NegativeAmount_Ignored()
         {
-            _budget.Initialize(50f);
+            _budget.Initialize(10f);
 
-            _budget.AddTime(-10f);
+            _budget.AddTime(-5f);
 
-            Assert.AreEqual(50f, _budget.CurrentBudget, "Negative time should be ignored");
+            Assert.AreEqual(10f, _budget.CurrentBudget, "Negative moves should be ignored");
         }
 
         #endregion
@@ -333,11 +252,14 @@ namespace MamieCuisine.Tests.EditMode
         #region Budget Change Event Tests
 
         [Test]
-        public void OnBudgetChanged_FiresOnDeduction()
+        public void OnBudgetChanged_FiresOnConsumeMove()
         {
             bool fired = false;
             float current = 0f;
             float max = 0f;
+
+            _budget.Initialize(10f);
+            _budget.StartCountdown();
 
             _budget.OnBudgetChanged += (cur, mx) =>
             {
@@ -346,24 +268,25 @@ namespace MamieCuisine.Tests.EditMode
                 max = mx;
             };
 
-            _budget.Initialize(100f);
-            _budget.StartCountdown();
-            _budget.UpdateCountdown(1.0f);
+            _budget.ConsumeMove();
 
             Assert.IsTrue(fired);
-            Assert.AreEqual(99f, current);
-            Assert.AreEqual(100f, max);
+            Assert.AreEqual(9f, current);
+            Assert.AreEqual(10f, max);
         }
 
         [Test]
-        public void OnBudgetChanged_FiresOnBonus()
+        public void OnBudgetChanged_FiresOnAddTime()
         {
             bool fired = false;
 
+            _budget.Initialize(10f);
+            _budget.StartCountdown();
+            _budget.ConsumeMove(); // 9
+
             _budget.OnBudgetChanged += (cur, max) => fired = true;
 
-            _budget.Initialize(50f);
-            _budget.AddTime(10f);
+            _budget.AddTime(1f);
 
             Assert.IsTrue(fired);
         }
@@ -373,32 +296,38 @@ namespace MamieCuisine.Tests.EditMode
         #region Utility Methods Tests
 
         [Test]
-        public void GetBudgetInt_RoundsUp()
+        public void GetBudgetInt_ReturnsRemainingMoves()
         {
-            _budget.Initialize(50.3f);
+            _budget.Initialize(25f);
 
-            Assert.AreEqual(51, _budget.GetBudgetInt(), "Should ceil to 51");
+            Assert.AreEqual(25, _budget.GetBudgetInt());
 
-            _budget.Initialize(50.9f);
+            _budget.StartCountdown();
+            _budget.ConsumeMove();
 
-            Assert.AreEqual(51, _budget.GetBudgetInt(), "Should ceil to 51");
+            Assert.AreEqual(24, _budget.GetBudgetInt());
         }
 
         [Test]
         public void GetBudgetPercent_CalculatesCorrectly()
         {
-            _budget.Initialize(100f);
+            _budget.Initialize(20f);
 
             Assert.AreEqual(1.0f, _budget.GetBudgetPercent(), 0.01f);
 
             _budget.StartCountdown();
-            _budget.UpdateCountdown(50f); // Down to 50
+            _budget.ConsumeMove();
+            _budget.ConsumeMove();
+            _budget.ConsumeMove();
+            _budget.ConsumeMove();
+            _budget.ConsumeMove();
+            _budget.ConsumeMove();
+            _budget.ConsumeMove();
+            _budget.ConsumeMove();
+            _budget.ConsumeMove();
+            _budget.ConsumeMove(); // 10 consumed, 10 remaining
 
             Assert.AreEqual(0.5f, _budget.GetBudgetPercent(), 0.01f);
-
-            _budget.UpdateCountdown(50f); // Down to 0
-
-            Assert.AreEqual(0.0f, _budget.GetBudgetPercent(), 0.01f);
         }
 
         #endregion

@@ -2,10 +2,13 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { GameSession, Player, LevelProgress, Transaction } from '@database/entities';
-import { StartGameDto, EndGameDto, GameStatus } from './dto';
+import { StartGameDto, EndGameDto, EndMamieDto, GameStatus } from './dto';
+import { AnticheatService } from '../anticheat/anticheat.service';
 
 @Injectable()
 export class GameService {
+  private readonly MAMIE_VICTORY_REWARD = 100;
+
   constructor(
     @InjectRepository(GameSession)
     private readonly gameSessionRepository: Repository<GameSession>,
@@ -15,6 +18,7 @@ export class GameService {
     private readonly levelProgressRepository: Repository<LevelProgress>,
     @InjectRepository(Transaction)
     private readonly transactionRepository: Repository<Transaction>,
+    private readonly anticheatService: AnticheatService,
   ) {}
 
   async startGame(playerId: string, dto: StartGameDto) {
@@ -50,6 +54,15 @@ export class GameService {
   }
 
   async endGame(playerId: string, dto: EndGameDto) {
+    // Anti-cheat validation
+    const anticheatResult = await this.anticheatService.validateEndGame(playerId, dto);
+    if (!anticheatResult.valid) {
+      throw new BadRequestException({
+        message: 'Anti-cheat validation failed',
+        reasons: anticheatResult.reasons,
+      });
+    }
+
     const session = await this.gameSessionRepository.findOne({
       where: { id: dto.session_id, player_id: playerId },
     });
@@ -164,6 +177,71 @@ export class GameService {
       cauris_earned: caurisEarned,
       new_balance: player.cauris_balance,
       next_level_unlocked: session.level_number < player.current_level,
+    };
+  }
+
+  async endMamie(playerId: string, dto: EndMamieDto) {
+    const session = await this.gameSessionRepository.findOne({
+      where: { id: dto.session_id, player_id: playerId },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Game session not found');
+    }
+
+    if (session.status !== 'in_progress') {
+      throw new BadRequestException('Game session already ended');
+    }
+
+    const player = await this.playerRepository.findOne({
+      where: { id: playerId },
+    });
+
+    if (!player) {
+      throw new NotFoundException('Player not found');
+    }
+
+    // Update session with mamie data
+    session.stage = 'mamie';
+    session.status = dto.status;
+    session.completed_at = new Date();
+    session.duration_seconds = dto.duration_seconds;
+
+    await this.gameSessionRepository.save(session);
+
+    let caurisEarned = 0;
+
+    if (dto.status === GameStatus.COMPLETED) {
+      // Grant mamie victory reward
+      caurisEarned = this.MAMIE_VICTORY_REWARD;
+      player.cauris_balance += caurisEarned;
+      await this.playerRepository.save(player);
+
+      // Create transaction for mamie reward
+      const transaction = this.transactionRepository.create({
+        player_id: playerId,
+        type: 'mamie_reward',
+        amount: caurisEarned,
+        balance_after: player.cauris_balance,
+        description: `Mamie challenge completed - Level ${session.level_number}`,
+        metadata: {
+          level_number: session.level_number,
+          mamie_score: dto.mamie_score,
+          mamie_stars: dto.mamie_stars,
+          constraint_type: dto.constraint_type,
+        },
+      });
+
+      await this.transactionRepository.save(transaction);
+    }
+
+    return {
+      session_id: session.id,
+      status: session.status,
+      mamie_score: dto.mamie_score,
+      mamie_stars: dto.mamie_stars,
+      cauris_earned: caurisEarned,
+      new_balance: player.cauris_balance,
     };
   }
 

@@ -1,0 +1,49 @@
+steps:
+  # Build Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/mamie-cuisine-api:$COMMIT_SHA'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/mamie-cuisine-api:latest'
+      - '.'
+
+  # Push to Container Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'gcr.io/$PROJECT_ID/mamie-cuisine-api:$COMMIT_SHA']
+
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'gcr.io/$PROJECT_ID/mamie-cuisine-api:latest']
+
+  # Deploy to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'mamie-cuisine-api'
+      - '--image=gcr.io/$PROJECT_ID/mamie-cuisine-api:$COMMIT_SHA'
+      - '--region=europe-west1'
+      - '--platform=managed'
+      - '--memory=512Mi'
+      - '--cpu=1'
+      - '--min-instances=1'
+      - '--max-instances=10'
+      - '--concurrency=80'
+      - '--timeout=60s'
+      - '--set-secrets=JWT_SECRET=jwt-secret:latest,DATABASE_PASSWORD=db-password:latest,REDIS_PASSWORD=redis-password:latest'
+      - '--set-env-vars=NODE_ENV=production,API_PREFIX=api/v1,DATABASE_HOST=/cloudsql/${_CLOUD_SQL_INSTANCE},DATABASE_PORT=5432,DATABASE_USER=mamie_prod,DATABASE_NAME=mamie_cuisine_prod,REDIS_HOST=${_REDIS_HOST},REDIS_PORT=6379,THROTTLE_TTL=60,THROTTLE_LIMIT=100,INITIAL_CAURIS_BALANCE=500,CORS_ORIGIN=*'
+      - '--add-cloudsql-instances=${_CLOUD_SQL_INSTANCE}'
+      - '--allow-unauthenticated'
+
+substitutions:
+  _CLOUD_SQL_INSTANCE: 'PROJECT:europe-west1:mamie-db'
+  _REDIS_HOST: '10.0.0.3'
+
+images:
+  - 'gcr.io/$PROJECT_ID/mamie-cuisine-api:$COMMIT_SHA'
+  - 'gcr.io/$PROJECT_ID/mamie-cuisine-api:latest'
+
+options:
+  logging: CLOUD_LOGGING_ONLY

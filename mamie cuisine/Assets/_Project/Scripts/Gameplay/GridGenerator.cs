@@ -47,6 +47,88 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
+        /// Fills the grid with a weighted mix of recipe and parasite ingredients.
+        /// Recipe types get (1 - parasiteRatio) of the grid, parasites get parasiteRatio.
+        /// Skips cells that already contain a blocker (Caisse).
+        /// </summary>
+        public static void FillGridWithParasites(GridData grid, TileType[] recipeTypes, TileType[] parasiteTypes, float parasiteRatio)
+        {
+            // Build combined pool: recipe types repeated more often than parasites
+            // We use weighted random selection per tile
+            for (int c = 0; c < grid.Cols; c++)
+            {
+                for (int r = 0; r < grid.Rows; r++)
+                {
+                    // Skip cells occupied by caisses
+                    var existing = grid.GetTile(c, r) as Tile;
+                    if (existing != null && existing.IsBlocker) continue;
+
+                    TileType[] pool;
+                    if (parasiteTypes != null && parasiteTypes.Length > 0 && Random.value < parasiteRatio)
+                        pool = parasiteTypes;
+                    else
+                        pool = recipeTypes;
+
+                    var type = GetSafeType(grid, c, r, pool);
+                    var tile = new Tile(type, new Vector2Int(c, r));
+                    grid.SetTile(c, r, tile);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Places caisse obstacles on the grid at random interior positions.
+        /// Caisses are not placed on edges (row 0, col 0, last row, last col)
+        /// and not adjacent to each other (orthogonally).
+        /// Should be called BEFORE FillGridWithParasites.
+        /// </summary>
+        public static void PlaceCaisses(GridData grid, int count, int health)
+        {
+            if (count <= 0 || health <= 0) return;
+
+            int placed = 0;
+            int maxAttempts = count * 20;
+            int attempts = 0;
+
+            while (placed < count && attempts < maxAttempts)
+            {
+                attempts++;
+
+                // Interior positions only (1 cell margin from edges)
+                int c = Random.Range(1, grid.Cols - 1);
+                int r = Random.Range(1, grid.Rows - 1);
+
+                // Skip if already occupied
+                var existing = grid.GetTile(c, r) as Tile;
+                if (existing != null && existing.Type != TileType.None) continue;
+
+                // Check no adjacent caisse (orthogonal)
+                if (HasAdjacentCaisse(grid, c, r)) continue;
+
+                var caisse = Tile.CreateCaisse(new Vector2Int(c, r), health);
+                grid.SetTile(c, r, caisse);
+                placed++;
+            }
+
+            if (placed < count)
+                Debug.LogWarning($"[GridGenerator] Only placed {placed}/{count} caisses (grid too small or too many)");
+        }
+
+        private static bool HasAdjacentCaisse(GridData grid, int col, int row)
+        {
+            int[][] offsets = { new[] { 0, 1 }, new[] { 0, -1 }, new[] { 1, 0 }, new[] { -1, 0 } };
+            foreach (var o in offsets)
+            {
+                int nc = col + o[0];
+                int nr = row + o[1];
+                if (nc < 0 || nc >= grid.Cols || nr < 0 || nr >= grid.Rows) continue;
+                var neighbor = grid.GetTile(nc, nr) as Tile;
+                if (neighbor != null && neighbor.IsCaisse) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Creates a single random tile at the given position.
         /// </summary>
         public static Tile CreateRandomTile(int col, int row, int numTileTypes)

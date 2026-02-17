@@ -90,8 +90,11 @@ namespace MamieCuisine.Utils
         /// <summary>Market budget for levels 21-30 (Man, Korhogo).</summary>
         public const int MARKET_BUDGET_ZONE_3 = 250;
 
-        /// <summary>Market budget for levels 31+ (advanced).</summary>
+        /// <summary>Market budget for levels 26-35 (Nord-Est zone).</summary>
         public const int MARKET_BUDGET_ZONE_4 = 300;
+
+        /// <summary>Market budget for levels 36-50 (Advanced zone).</summary>
+        public const int MARKET_BUDGET_ZONE_5 = 300;
 
         #endregion
 
@@ -326,6 +329,28 @@ namespace MamieCuisine.Utils
         /// <summary>Cost of Panier d'Avance power-up (market: start with 3 ingredients).</summary>
         public const int COST_PANIER_DAVANCE = 50;
 
+        /// <summary>Cost of Pilon power-up (both: destroy 1 tile of choice).</summary>
+        public const int COST_PILON = 60;
+
+        /// <summary>Cost of Main de Mamie power-up (both: swap any 2 tiles freely).</summary>
+        public const int COST_MAIN_DE_MAMIE = 50;
+
+        /// <summary>Cost of Sablier power-up (kitchen: +15 fire at start).</summary>
+        public const int COST_SABLIER = 35;
+
+        /// <summary>Cost of Derniere Chance power-up (kitchen: rescue on defeat).</summary>
+        public const int COST_DERNIERE_CHANCE = 40;
+
+        #endregion
+
+        #region Power-Up Progression
+
+        /// <summary>Cooldown in hours for the free chest.</summary>
+        public const float FREE_CHEST_COOLDOWN_HOURS = 4f;
+
+        /// <summary>Max rewarded ads per day for power-up rewards.</summary>
+        public const int MAX_REWARDED_ADS_PER_DAY = 5;
+
         #endregion
 
         #region Lives System
@@ -466,6 +491,18 @@ namespace MamieCuisine.Utils
         /// <summary>Panier d'Avance: count of each recipe ingredient pre-collected.</summary>
         public const int PANIER_DAVANCE_COUNT_PER_INGREDIENT = 1;
 
+        /// <summary>Pilon: number of uses per stage.</summary>
+        public const int PILON_USES = 1;
+
+        /// <summary>Main de Mamie: number of uses per stage.</summary>
+        public const int MAIN_DE_MAMIE_USES = 1;
+
+        /// <summary>Sablier: fire gauge boost at kitchen start.</summary>
+        public const float SABLIER_FIRE_BOOST = 15f;
+
+        /// <summary>Derniere Chance: fire gauge boost on rescue.</summary>
+        public const float DERNIERE_CHANCE_FIRE_BOOST = 20f;
+
         #endregion
 
         #region Legendary Ingredient Settings
@@ -532,23 +569,32 @@ namespace MamieCuisine.Utils
         public const float DEFAULT_VOICE_VOLUME = 1.0f;
 
         /// <summary>App version string.</summary>
-        public const string APP_VERSION = "0.14.0";
+        public const string APP_VERSION = "0.18.0";
 
         #endregion
 
         #region Sprint 13 - Map & Progression
 
         /// <summary>Total number of configured levels.</summary>
-        public const int TOTAL_LEVELS = 20;
+        public const int TOTAL_LEVELS = 50;
 
         /// <summary>Number of zones on the CI map.</summary>
-        public const int TOTAL_ZONES = 4;
+        public const int TOTAL_ZONES = 5;
 
         /// <summary>Zone 1 name.</summary>
         public const string ZONE_1_NAME = "Abidjan";
 
         /// <summary>Zone 2 name.</summary>
         public const string ZONE_2_NAME = "Interieur";
+
+        /// <summary>Zone 3 name (Centre-Ouest: San-Pedro, Gagnoa, Divo, Soubre).</summary>
+        public const string ZONE_3_NAME = "Centre-Ouest";
+
+        /// <summary>Zone 4 name (Nord-Est: Odienne, Boundiali, Ferkessedougou).</summary>
+        public const string ZONE_4_NAME = "Nord-Est";
+
+        /// <summary>Zone 5 name (Avance: mix of all cities).</summary>
+        public const string ZONE_5_NAME = "Avance";
 
         /// <summary>First level in Zone 1 (Abidjan).</summary>
         public const int ZONE_1_START = 1;
@@ -562,8 +608,23 @@ namespace MamieCuisine.Utils
         /// <summary>Last level in Zone 2 (Interieur).</summary>
         public const int ZONE_2_END = 15;
 
-        /// <summary>Zones 3-4 are placeholder (locked). First level for Zone 3.</summary>
+        /// <summary>First level in Zone 3 (Centre-Ouest).</summary>
         public const int ZONE_3_START = 16;
+
+        /// <summary>Last level in Zone 3 (Centre-Ouest).</summary>
+        public const int ZONE_3_END = 25;
+
+        /// <summary>First level in Zone 4 (Nord-Est).</summary>
+        public const int ZONE_4_START = 26;
+
+        /// <summary>Last level in Zone 4 (Nord-Est).</summary>
+        public const int ZONE_4_END = 35;
+
+        /// <summary>First level in Zone 5 (Avance).</summary>
+        public const int ZONE_5_START = 36;
+
+        /// <summary>Last level in Zone 5 (Avance).</summary>
+        public const int ZONE_5_END = 50;
 
         /// <summary>Map scroll speed (units per second) for pinch/pan.</summary>
         public const float MAP_SCROLL_SPEED = 500f;
@@ -674,6 +735,64 @@ namespace MamieCuisine.Utils
 
         /// <summary>Gravity fall bounce duration in seconds.</summary>
         public const float GRAVITY_BOUNCE_DURATION = 0.1f;
+
+        #endregion
+
+        #region Market Balance (Sprint 19 - Move-Based + Caisses + Parasites)
+
+        /// <summary>Market moves for levels 1-10 (Abidjan zone - tutorial, generous).</summary>
+        public const int MARKET_MOVES_ZONE_1 = 30;
+
+        /// <summary>Market moves for levels 11-15 (Bouake, Yamoussoukro).</summary>
+        public const int MARKET_MOVES_ZONE_2 = 25;
+
+        /// <summary>Market moves for levels 16-25 (Centre-Ouest).</summary>
+        public const int MARKET_MOVES_ZONE_3 = 22;
+
+        /// <summary>Market moves for levels 26-35 (Nord-Est).</summary>
+        public const int MARKET_MOVES_ZONE_4 = 20;
+
+        /// <summary>Market moves for levels 36-50 (Avance).</summary>
+        public const int MARKET_MOVES_ZONE_5 = 18;
+
+        /// <summary>Number of caisse obstacles for Zone 1 (none - tutorial).</summary>
+        public const int MARKET_CAISSES_ZONE_1 = 0;
+
+        /// <summary>Number of caisse obstacles for Zone 2.</summary>
+        public const int MARKET_CAISSES_ZONE_2 = 2;
+
+        /// <summary>Number of caisse obstacles for Zone 3.</summary>
+        public const int MARKET_CAISSES_ZONE_3 = 4;
+
+        /// <summary>Number of caisse obstacles for Zone 4.</summary>
+        public const int MARKET_CAISSES_ZONE_4 = 5;
+
+        /// <summary>Number of caisse obstacles for Zone 5.</summary>
+        public const int MARKET_CAISSES_ZONE_5 = 6;
+
+        /// <summary>Default caisse health (1 adjacent match to break).</summary>
+        public const int MARKET_CAISSE_HEALTH_DEFAULT = 1;
+
+        /// <summary>Hard caisse health (2 adjacent matches to break).</summary>
+        public const int MARKET_CAISSE_HEALTH_HARD = 2;
+
+        /// <summary>Number of parasite ingredient types for Zone 1 (none).</summary>
+        public const int MARKET_PARASITES_ZONE_1 = 0;
+
+        /// <summary>Number of parasite ingredient types for Zone 2.</summary>
+        public const int MARKET_PARASITES_ZONE_2 = 1;
+
+        /// <summary>Number of parasite ingredient types for Zone 3.</summary>
+        public const int MARKET_PARASITES_ZONE_3 = 1;
+
+        /// <summary>Number of parasite ingredient types for Zone 4.</summary>
+        public const int MARKET_PARASITES_ZONE_4 = 2;
+
+        /// <summary>Number of parasite ingredient types for Zone 5.</summary>
+        public const int MARKET_PARASITES_ZONE_5 = 2;
+
+        /// <summary>Ratio of parasite tiles in the grid (0.3 = 30% parasites, 70% recipe).</summary>
+        public const float MARKET_PARASITE_RATIO = 0.3f;
 
         #endregion
 

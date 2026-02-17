@@ -269,19 +269,30 @@ namespace MamieCuisine.UI
             _mapContent.pivot = new Vector2(0.5f, 1);
 
             int totalLevels = LevelManager.HasInstance
-                ? Mathf.Max(20, LevelManager.Instance.TotalLevels)
-                : 20;
+                ? Mathf.Max(GameConstants.TOTAL_LEVELS, LevelManager.Instance.TotalLevels)
+                : GameConstants.TOTAL_LEVELS;
 
             float contentHeight = 150f + totalLevels * 140f;
             _mapContent.sizeDelta = new Vector2(0, contentHeight);
             _scrollRect.content = _mapContent;
 
-            // City names per level
+            // City names per level (50 cities across 5 zones)
             string[] cityNames = {
+                // Zone 1 - Abidjan (1-10)
                 "Cocody", "Treichville", "Adjame", "Yopougon", "Marcory",
                 "Abobo", "Port-Bouet", "Plateau", "Koumassi", "Vridi",
+                // Zone 2 - Interieur (11-15)
                 "Bouake", "Korhogo", "Man", "Daloa", "Bondoukou",
-                "San-Pedro", "Yamoussoukro", "Gagnoa", "Divo", "Abengourou"
+                // Zone 3 - Centre-Ouest (16-25)
+                "San-Pedro", "Gagnoa", "Divo", "Soubre", "San-Pedro",
+                "Gagnoa", "Divo", "Soubre", "San-Pedro", "Gagnoa",
+                // Zone 4 - Nord-Est (26-35)
+                "Odienne", "Boundiali", "Ferkessedougou", "Korhogo", "Odienne",
+                "Bondoukou", "Ferkessedougou", "Korhogo", "Boundiali", "Bondoukou",
+                // Zone 5 - Avance (36-50)
+                "Yamoussoukro", "Bouake", "Abidjan", "Adjame", "Treichville",
+                "Yamoussoukro", "Bouake", "Sassandra", "Cocody", "Bouake",
+                "Plateau", "Grand-Bassam", "Marcory", "Yamoussoukro", "Abidjan"
             };
 
             // Create level nodes
@@ -300,10 +311,16 @@ namespace MamieCuisine.UI
                 nodeRect.anchoredPosition = new Vector2(xPos, yPos);
                 nodeRect.sizeDelta = new Vector2(140, 140);
 
-                // Node background (rounded feel with color)
-                Color nodeColor = (levelNum <= 10)
-                    ? new Color(0.95f, 0.85f, 0.55f)
-                    : new Color(0.55f, 0.85f, 0.65f);
+                // Node background - color per zone
+                Color nodeColor = levelNum <= GameConstants.ZONE_1_END
+                    ? new Color(0.95f, 0.85f, 0.55f)   // Zone 1: Gold
+                    : levelNum <= GameConstants.ZONE_2_END
+                    ? new Color(0.55f, 0.85f, 0.65f)   // Zone 2: Green
+                    : levelNum <= GameConstants.ZONE_3_END
+                    ? new Color(0.65f, 0.75f, 0.95f)   // Zone 3: Blue
+                    : levelNum <= GameConstants.ZONE_4_END
+                    ? new Color(0.95f, 0.70f, 0.55f)   // Zone 4: Orange
+                    : new Color(0.85f, 0.60f, 0.95f);  // Zone 5: Purple
 
                 var nodeImg = nodeGO.AddComponent<Image>();
                 nodeImg.color = nodeColor;
@@ -587,8 +604,12 @@ namespace MamieCuisine.UI
                 _currentZone = 1;
             else if (currentLevel <= GameConstants.ZONE_2_END)
                 _currentZone = 2;
-            else
+            else if (currentLevel <= GameConstants.ZONE_3_END)
                 _currentZone = 3;
+            else if (currentLevel <= GameConstants.ZONE_4_END)
+                _currentZone = 4;
+            else
+                _currentZone = 5;
 
             if (_zoneNameText != null)
             {
@@ -596,7 +617,10 @@ namespace MamieCuisine.UI
                 {
                     1 => GameConstants.ZONE_1_NAME,
                     2 => GameConstants.ZONE_2_NAME,
-                    _ => "Bientot disponible"
+                    3 => GameConstants.ZONE_3_NAME,
+                    4 => GameConstants.ZONE_4_NAME,
+                    5 => GameConstants.ZONE_5_NAME,
+                    _ => "Zone Bonus"
                 };
             }
         }

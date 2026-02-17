@@ -24,7 +24,7 @@ namespace MamieCuisine.UI
     {
         #region Serialized Fields
 
-        [Header("Power-Up Slots (5 total)")]
+        [Header("Power-Up Slots (9 total)")]
         [SerializeField] [Tooltip("Pousse-Pousse slot button")]
         private Button _poussePousseButton;
         [SerializeField] [Tooltip("Allume-Feu slot button")]
@@ -35,6 +35,14 @@ namespace MamieCuisine.UI
         private Button _oeilDeMamieButton;
         [SerializeField] [Tooltip("Panier d'Avance slot button")]
         private Button _panierDAvanceButton;
+        [SerializeField] [Tooltip("Pilon slot button")]
+        private Button _pilonButton;
+        [SerializeField] [Tooltip("Main de Mamie slot button")]
+        private Button _mainDeMamieButton;
+        [SerializeField] [Tooltip("Sablier slot button")]
+        private Button _sablierButton;
+        [SerializeField] [Tooltip("Derniere Chance slot button")]
+        private Button _derniereChanceButton;
 
         [Header("Power-Up Slot Labels")]
         [SerializeField] private Text _poussePousseLabel;
@@ -42,6 +50,10 @@ namespace MamieCuisine.UI
         [SerializeField] private Text _melangeurLabel;
         [SerializeField] private Text _oeilDeMamieLabel;
         [SerializeField] private Text _panierDAvanceLabel;
+        [SerializeField] private Text _pilonLabel;
+        [SerializeField] private Text _mainDeMamieLabel;
+        [SerializeField] private Text _sablierLabel;
+        [SerializeField] private Text _derniereChanceLabel;
 
         [Header("Legendary Slots (3 total)")]
         [SerializeField] [Tooltip("Adjovan slot button")]
@@ -96,6 +108,14 @@ namespace MamieCuisine.UI
                 _oeilDeMamieButton.onClick.AddListener(() => OnPowerUpSlotClicked(PowerUpType.OeilDeMamie));
             if (_panierDAvanceButton != null)
                 _panierDAvanceButton.onClick.AddListener(() => OnPowerUpSlotClicked(PowerUpType.PanierDAvance));
+            if (_pilonButton != null)
+                _pilonButton.onClick.AddListener(() => OnPowerUpSlotClicked(PowerUpType.Pilon));
+            if (_mainDeMamieButton != null)
+                _mainDeMamieButton.onClick.AddListener(() => OnPowerUpSlotClicked(PowerUpType.MainDeMamie));
+            if (_sablierButton != null)
+                _sablierButton.onClick.AddListener(() => OnPowerUpSlotClicked(PowerUpType.Sablier));
+            if (_derniereChanceButton != null)
+                _derniereChanceButton.onClick.AddListener(() => OnPowerUpSlotClicked(PowerUpType.DerniereChance));
 
             if (_adjovanButton != null)
                 _adjovanButton.onClick.AddListener(() => OnLegendarySlotClicked(LegendaryIngredientType.Adjovan));
@@ -123,6 +143,14 @@ namespace MamieCuisine.UI
                 _oeilDeMamieButton.onClick.RemoveAllListeners();
             if (_panierDAvanceButton != null)
                 _panierDAvanceButton.onClick.RemoveAllListeners();
+            if (_pilonButton != null)
+                _pilonButton.onClick.RemoveAllListeners();
+            if (_mainDeMamieButton != null)
+                _mainDeMamieButton.onClick.RemoveAllListeners();
+            if (_sablierButton != null)
+                _sablierButton.onClick.RemoveAllListeners();
+            if (_derniereChanceButton != null)
+                _derniereChanceButton.onClick.RemoveAllListeners();
 
             if (_adjovanButton != null)
                 _adjovanButton.onClick.RemoveAllListeners();
@@ -178,6 +206,20 @@ namespace MamieCuisine.UI
         /// </summary>
         private void OnPowerUpSlotClicked(PowerUpType type)
         {
+            // Block interaction with locked power-ups
+            var progression = PowerUpRewardManager.Instance != null
+                ? PowerUpRewardManager.Instance.Progression : null;
+            if (!PlayerProgressionTracker.IsPowerUpUnlocked(type, progression))
+                return;
+
+            // Derniere Chance is not equipped pre-stage. It's an inventory item
+            // that triggers automatically on defeat. Clicking its slot only purchases it.
+            if (type == PowerUpType.DerniereChance)
+            {
+                OnDerniereChanceSlotClicked();
+                return;
+            }
+
             int ownedCount = InventoryManager.GetPowerUpCount(type);
 
             // If already selected, deselect
@@ -226,6 +268,38 @@ namespace MamieCuisine.UI
                         Debug.LogWarning($"[PowerUpSelectionUI] Failed to purchase {type}. Cost: {cost}, Balance: {CaurisManager.Balance}");
                     }
                 }
+            }
+
+            RefreshAllSlots();
+        }
+
+        /// <summary>
+        /// Derniere Chance is special: it's not equipped pre-stage.
+        /// It stays in inventory and triggers automatically on kitchen defeat.
+        /// The slot only allows purchasing more.
+        /// </summary>
+        private void OnDerniereChanceSlotClicked()
+        {
+            int ownedCount = InventoryManager.GetPowerUpCount(PowerUpType.DerniereChance);
+
+            if (ownedCount > 0)
+            {
+                if (_enableDebugLogs)
+                    Debug.Log($"[PowerUpSelectionUI] Derniere Chance already owned ({ownedCount}). Auto-triggered on defeat.");
+                return;
+            }
+
+            // Attempt purchase
+            int cost = PowerUpTypeHelper.GetCost(PowerUpType.DerniereChance);
+            if (InventoryManager.PurchasePowerUp(PowerUpType.DerniereChance))
+            {
+                if (_enableDebugLogs)
+                    Debug.Log($"[PowerUpSelectionUI] Purchased Derniere Chance for {cost} cauris. Will auto-trigger on defeat.");
+            }
+            else
+            {
+                if (_enableDebugLogs)
+                    Debug.LogWarning($"[PowerUpSelectionUI] Failed to purchase Derniere Chance. Cost: {cost}, Balance: {CaurisManager.Balance}");
             }
 
             RefreshAllSlots();
@@ -333,6 +407,10 @@ namespace MamieCuisine.UI
             RefreshPowerUpSlot(PowerUpType.Melangeur, _melangeurLabel, _melangeurButton);
             RefreshPowerUpSlot(PowerUpType.OeilDeMamie, _oeilDeMamieLabel, _oeilDeMamieButton);
             RefreshPowerUpSlot(PowerUpType.PanierDAvance, _panierDAvanceLabel, _panierDAvanceButton);
+            RefreshPowerUpSlot(PowerUpType.Pilon, _pilonLabel, _pilonButton);
+            RefreshPowerUpSlot(PowerUpType.MainDeMamie, _mainDeMamieLabel, _mainDeMamieButton);
+            RefreshPowerUpSlot(PowerUpType.Sablier, _sablierLabel, _sablierButton);
+            RefreshPowerUpSlot(PowerUpType.DerniereChance, _derniereChanceLabel, _derniereChanceButton);
 
             RefreshLegendarySlot(LegendaryIngredientType.Adjovan, _adjovanLabel, _adjovanButton);
             RefreshLegendarySlot(LegendaryIngredientType.Kankankan, _kankankanLabel, _kankankanButton);
@@ -341,15 +419,34 @@ namespace MamieCuisine.UI
 
         /// <summary>
         /// Refreshes a single power-up slot display.
+        /// Locked power-ups (not yet unlocked via progression) are greyed out.
         /// </summary>
         private void RefreshPowerUpSlot(PowerUpType type, Text label, Button button)
         {
             if (label == null || button == null)
                 return;
 
+            string displayName = PowerUpTypeHelper.GetDisplayName(type);
+
+            // Check if power-up is unlocked via milestone progression
+            var progression = PowerUpRewardManager.Instance != null
+                ? PowerUpRewardManager.Instance.Progression : null;
+            bool isUnlocked = PlayerProgressionTracker.IsPowerUpUnlocked(type, progression);
+
+            if (!isUnlocked)
+            {
+                int unlockLevel = progression != null ? progression.GetUnlockLevel(type) : -1;
+                label.text = unlockLevel > 0
+                    ? $"{displayName}\nNiveau {unlockLevel}\npour debloquer"
+                    : $"{displayName}\nVerrouille";
+                button.interactable = false;
+                label.color = new Color(0.5f, 0.5f, 0.5f);
+                return;
+            }
+
+            label.color = Color.white;
             int ownedCount = InventoryManager.GetPowerUpCount(type);
             int cost = PowerUpTypeHelper.GetCost(type);
-            string displayName = PowerUpTypeHelper.GetDisplayName(type);
             bool isSelected = (_selectedPowerUp == type);
 
             // Update label

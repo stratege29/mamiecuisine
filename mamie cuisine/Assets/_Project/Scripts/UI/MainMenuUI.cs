@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 using MamieCuisine.Core;
+using MamieCuisine.Gameplay;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.UI
@@ -30,6 +31,12 @@ namespace MamieCuisine.UI
         [SerializeField] private Button _settingsButton;
         [SerializeField] private Button _recipeBookButton;
         [SerializeField] private Button _shopButton;
+        [SerializeField] private Button _friendsButton;
+        [SerializeField] private Button _leaderboardButton;
+
+        [Header("Social Badges")]
+        [SerializeField] private GameObject _friendsBadge;
+        [SerializeField] private Text _friendsBadgeText;
 
         [Header("Header Display")]
         [SerializeField] private GameObject _caurisDisplay;
@@ -45,6 +52,18 @@ namespace MamieCuisine.UI
         [SerializeField] private CoteIvoireMapUI _mapScreen;
         [Tooltip("Recipe book collection screen.")]
         [SerializeField] private CahierRecettesUI _recipeBookScreen;
+        [Tooltip("Friends list and social screen.")]
+        [SerializeField] private FriendsScreenUI _friendsScreen;
+        [Tooltip("Leaderboard screen.")]
+        [SerializeField] private LeaderboardScreenUI _leaderboardScreen;
+        [Tooltip("Shop screen.")]
+        [SerializeField] private ShopScreenUI _shopScreen;
+
+        [Header("Event Banner")]
+        [SerializeField] private EventBannerUI _eventBanner;
+
+        [Header("VIP Badge")]
+        [SerializeField] private GameObject _vipBadge;
 
         [Header("Placeholders")]
         [Tooltip("Generic popup for 'Coming soon' messages")]
@@ -93,6 +112,16 @@ namespace MamieCuisine.UI
                 _shopButton.onClick.AddListener(OnShopClicked);
             }
 
+            if (_friendsButton != null)
+            {
+                _friendsButton.onClick.AddListener(OnFriendsClicked);
+            }
+
+            if (_leaderboardButton != null)
+            {
+                _leaderboardButton.onClick.AddListener(OnLeaderboardClicked);
+            }
+
             // Find or cache settings screen reference
             _settingsScreen = FindObjectOfType<SettingsScreenUI>(true);
 
@@ -105,6 +134,9 @@ namespace MamieCuisine.UI
         private void OnEnable()
         {
             GameEvents.Subscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
+            GameEvents.Subscribe<GameEvents.FriendsListChangedEvent>(OnFriendsListChanged);
+            GameEvents.Subscribe<GameEvents.VIPStatusChangedEvent>(OnVIPStatusChanged);
+            GameEvents.Subscribe<GameEvents.EventsListUpdatedEvent>(OnEventsListUpdated);
 
             if (_enableDebugLogs)
             {
@@ -115,6 +147,9 @@ namespace MamieCuisine.UI
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
+            GameEvents.Unsubscribe<GameEvents.FriendsListChangedEvent>(OnFriendsListChanged);
+            GameEvents.Unsubscribe<GameEvents.VIPStatusChangedEvent>(OnVIPStatusChanged);
+            GameEvents.Unsubscribe<GameEvents.EventsListUpdatedEvent>(OnEventsListUpdated);
 
             if (_enableDebugLogs)
             {
@@ -145,6 +180,16 @@ namespace MamieCuisine.UI
                 _shopButton.onClick.RemoveListener(OnShopClicked);
             }
 
+            if (_friendsButton != null)
+            {
+                _friendsButton.onClick.RemoveListener(OnFriendsClicked);
+            }
+
+            if (_leaderboardButton != null)
+            {
+                _leaderboardButton.onClick.RemoveListener(OnLeaderboardClicked);
+            }
+
             if (_enableDebugLogs)
             {
                 Debug.Log("[MainMenuUI] OnDestroy complete");
@@ -167,6 +212,15 @@ namespace MamieCuisine.UI
         {
             gameObject.SetActive(true);
             RefreshPlayerProfile();
+
+            // Refresh VIP badge
+            if (_vipBadge != null)
+            {
+                _vipBadge.SetActive(MamieCuisine.Economy.VIPManager.IsVip);
+            }
+
+            // Refresh event banner
+            RefreshEventBanner();
 
             if (_enableDebugLogs)
             {
@@ -284,20 +338,112 @@ namespace MamieCuisine.UI
                 Debug.Log("[MainMenuUI] Shop button clicked");
             }
 
-            if (_genericPopup != null)
+            if (_shopScreen != null)
             {
-                _genericPopup.Show(
-                    "Boutique",
-                    "Bientot disponible !",
-                    "OK",
-                    null
-                );
+                _shopScreen.Show("Cauris");
             }
+            else
+            {
+                // Fallback: use event for decoupled opening
+                GameEvents.Publish(new GameEvents.OpenShopEvent { TabName = "Cauris" });
+            }
+        }
+
+        private void OnFriendsClicked()
+        {
+            if (_enableDebugLogs)
+            {
+                Debug.Log("[MainMenuUI] Friends button clicked");
+            }
+
+            if (_friendsScreen != null)
+            {
+                _friendsScreen.Show();
+            }
+            else if (_genericPopup != null)
+            {
+                _genericPopup.Show("Amis", "Bientot disponible !", "OK", null);
+            }
+        }
+
+        private void OnLeaderboardClicked()
+        {
+            if (_enableDebugLogs)
+            {
+                Debug.Log("[MainMenuUI] Leaderboard button clicked");
+            }
+
+            if (_leaderboardScreen != null)
+            {
+                _leaderboardScreen.Show();
+            }
+            else if (_genericPopup != null)
+            {
+                _genericPopup.Show("Classement", "Bientot disponible !", "OK", null);
+            }
+        }
+
+        private void OnFriendsListChanged(GameEvents.FriendsListChangedEvent evt)
+        {
+            if (_friendsBadge != null)
+            {
+                _friendsBadge.SetActive(evt.PendingRequestCount > 0);
+            }
+            if (_friendsBadgeText != null)
+            {
+                _friendsBadgeText.text = evt.PendingRequestCount.ToString();
+            }
+        }
+
+        private void OnVIPStatusChanged(GameEvents.VIPStatusChangedEvent evt)
+        {
+            if (_vipBadge != null)
+            {
+                _vipBadge.SetActive(evt.IsVip);
+            }
+        }
+
+        private void OnEventsListUpdated(GameEvents.EventsListUpdatedEvent evt)
+        {
+            RefreshEventBanner();
         }
 
         #endregion
 
         #region Helper Methods
+
+        /// <summary>
+        /// Refreshes the event banner from EventManager if available.
+        /// Uses SendMessage to avoid assembly dependency on Gameplay.
+        /// </summary>
+        private void RefreshEventBanner()
+        {
+            if (_eventBanner == null) return;
+
+            // Try to find EventManager via FindObjectOfType (avoids hard dependency)
+            var eventManager = FindObjectOfType<EventManager>();
+            if (eventManager == null)
+            {
+                _eventBanner.Hide();
+                return;
+            }
+
+            var activeEvents = eventManager.GetActiveEvents();
+            if (activeEvents != null && activeEvents.Count > 0)
+            {
+                var evt = activeEvents[0];
+                int progress = eventManager.GetProgress(evt.event_key);
+                int target = (evt.rewards != null && evt.rewards.Length > 0) ? evt.rewards[0].day : 10;
+                string rewardDesc = (evt.rewards != null && evt.rewards.Length > 0)
+                    ? $"{evt.rewards[0].cauris} cauris"
+                    : "";
+                _eventBanner.Show(evt.event_key, evt.title, evt.end_date, progress, target, rewardDesc);
+            }
+            else
+            {
+                _eventBanner.Hide();
+            }
+        }
 
         /// <summary>
         /// Animates the steam image with a vertical sine wave motion.

@@ -5,10 +5,13 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   OneToMany,
+  OneToOne,
 } from 'typeorm';
 import { LevelProgress } from './level-progress.entity';
 import { Transaction } from './transaction.entity';
 import { GameSession } from './game-session.entity';
+import { Inventory } from './inventory.entity';
+import { DailyReward } from './daily-reward.entity';
 
 @Entity('players')
 export class Player {
@@ -54,6 +57,40 @@ export class Player {
   @Column({ type: 'timestamp', nullable: true })
   last_login_at: Date;
 
+  // Anti-cheat fields (Sprint 15)
+  @Column({ type: 'int', default: 0 })
+  cheat_score: number;
+
+  @Column({ type: 'boolean', default: false })
+  is_banned: boolean;
+
+  // Credit Mamie cooldown (Sprint 15)
+  @Column({ type: 'timestamp', nullable: true })
+  last_credit_mamie_at: Date;
+
+  // VIP (Sprint 17)
+  @Column({ type: 'boolean', default: false })
+  is_vip: boolean;
+
+  @Column({ type: 'timestamp', nullable: true })
+  vip_expires_at: Date;
+
+  @Column({ type: 'timestamp', nullable: true })
+  vip_started_at: Date;
+
+  @Column({ type: 'text', nullable: true })
+  vip_platform: string; // 'google_play' | 'app_store' | 'cinetpay'
+
+  // Social (Sprint 16)
+  @Column({ type: 'text', unique: true, nullable: true })
+  friend_code: string;
+
+  @Column({ type: 'int', default: 5 })
+  lives: number;
+
+  @Column({ type: 'timestamp', nullable: true })
+  last_life_regen_at: Date;
+
   @CreateDateColumn()
   created_at: Date;
 
@@ -69,4 +106,10 @@ export class Player {
 
   @OneToMany(() => GameSession, (session) => session.player)
   game_sessions: GameSession[];
+
+  @OneToOne(() => Inventory, (inventory) => inventory.player)
+  inventory: Inventory;
+
+  @OneToOne(() => DailyReward, (dailyReward) => dailyReward.player)
+  daily_reward: DailyReward;
 }

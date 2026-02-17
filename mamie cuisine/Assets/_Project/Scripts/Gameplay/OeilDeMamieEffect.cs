@@ -22,6 +22,8 @@ namespace MamieCuisine.Gameplay
         public string DisplayName => PowerUpTypeHelper.GetDisplayName(PowerUpType.OeilDeMamie);
         public bool IsPassive => false;
         public int RemainingUses => _remainingUses;
+        public bool RequiresTargeting => false;
+        public int TargetCount => 0;
 
         /// <summary>
         /// No-op for active power-ups. Oeil de Mamie is player-triggered.
@@ -121,6 +123,11 @@ namespace MamieCuisine.Gameplay
             }
 
             return bestMove;
+        }
+
+        public bool ActivateWithTargets(PowerUpContext context, Vector2Int[] targets)
+        {
+            return false;
         }
 
         /// <summary>

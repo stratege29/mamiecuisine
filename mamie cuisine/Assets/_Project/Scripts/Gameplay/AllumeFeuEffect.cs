@@ -15,6 +15,8 @@ namespace MamieCuisine.Gameplay
         public string DisplayName => PowerUpTypeHelper.GetDisplayName(PowerUpType.AllumeFeu);
         public bool IsPassive => true;
         public int RemainingUses => 0;
+        public bool RequiresTargeting => false;
+        public int TargetCount => 0;
 
         /// <summary>
         /// Initializes the fire gauge to ALLUME_FEU_START_VALUE (66),
@@ -36,6 +38,11 @@ namespace MamieCuisine.Gameplay
         /// Passive power-up: cannot be activated manually.
         /// </summary>
         public bool Activate(PowerUpContext context)
+        {
+            return false;
+        }
+
+        public bool ActivateWithTargets(PowerUpContext context, Vector2Int[] targets)
         {
             return false;
         }

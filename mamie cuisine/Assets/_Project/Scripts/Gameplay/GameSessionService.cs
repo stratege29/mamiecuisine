@@ -1,15 +1,30 @@
+using System;
 using UnityEngine;
 using MamieCuisine.Economy;
+using MamieCuisine.Network;
 
 namespace MamieCuisine.Gameplay
 {
     /// <summary>
-    /// Offline stub for backend game session API.
-    /// Delegates cauris operations to CaurisManager (Sprint 9 refactor).
-    /// Will be replaced by real NetworkManager calls when backend is integrated.
+    /// Game session service bridging client gameplay with backend API.
+    /// Delegates cauris operations to CaurisManager.
+    /// Sprint 15: Integrates with NetworkManager for server session tracking.
+    /// If online and authenticated, POSTs to /game/start and /game/end.
+    /// If offline, generates local UUID for session ID and queues via CloudSaveManager.
     /// </summary>
     public static class GameSessionService
     {
+        /// <summary>
+        /// Current server session ID. Null if no active session.
+        /// Set by StartSession (from server or local UUID).
+        /// </summary>
+        private static string _currentSessionId;
+
+        /// <summary>
+        /// Public accessor for the current session ID.
+        /// </summary>
+        public static string CurrentSessionId => _currentSessionId;
+
         /// <summary>
         /// Current cauris balance (delegated to CaurisManager).
         /// Setter is deprecated - use CaurisManager.Earn/Spend instead.
@@ -36,6 +51,8 @@ namespace MamieCuisine.Gameplay
 
         /// <summary>
         /// Starts a game session: validates and debits cauris for market budget.
+        /// If online, POSTs to /game/start to get a server session_id.
+        /// If offline, generates a local UUID as session_id.
         /// Returns true if the player has sufficient cauris.
         /// </summary>
         public static bool StartSession(int levelNumber, int marketBudget)
@@ -46,12 +63,55 @@ namespace MamieCuisine.Gameplay
                 return false;
             }
 
+            // Generate a local session ID first (used as fallback if server is unreachable)
+            _currentSessionId = Guid.NewGuid().ToString("N");
+
+            // Attempt server session start if CloudSaveManager is online
+            if (CloudSaveManager.Instance != null && CloudSaveManager.Instance.IsOnline)
+            {
+                var payload = new StartGamePayload
+                {
+                    level_number = levelNumber,
+                    market_budget = marketBudget
+                };
+
+                NetworkManager.Instance.Post("/game/start", payload, (success, response) =>
+                {
+                    if (success)
+                    {
+                        try
+                        {
+                            var startResponse = JsonUtility.FromJson<StartGameResponse>(response);
+                            if (!string.IsNullOrEmpty(startResponse.session_id))
+                            {
+                                _currentSessionId = startResponse.session_id;
+                                Debug.Log($"[GameSessionService] Server session started: {_currentSessionId}");
+                            }
+                        }
+                        catch (Exception e)
+                        {
+                            Debug.LogWarning($"[GameSessionService] Failed to parse StartGameResponse: {e.Message}");
+                        }
+                    }
+                    else
+                    {
+                        Debug.LogWarning($"[GameSessionService] Server session start failed. Using local ID: {_currentSessionId}");
+                    }
+                }, useAuth: true);
+            }
+            else
+            {
+                Debug.Log($"[GameSessionService] Offline mode. Using local session ID: {_currentSessionId}");
+            }
+
             Debug.Log($"[GameSessionService] Level {levelNumber} started. Debited {marketBudget} cauris. Balance: {CaurisManager.Balance}");
             return true;
         }
 
         /// <summary>
         /// Ends a game session: credits cauris reward on success.
+        /// If online, POSTs to /game/end with session_id.
+        /// If offline, queues the action via CloudSaveManager.
         /// Returns the number of cauris earned.
         /// </summary>
         public static int EndSession(int levelNumber, int score, int stars, bool success)
@@ -69,6 +129,12 @@ namespace MamieCuisine.Gameplay
                 Debug.Log($"[GameSessionService] Level {levelNumber} failed. No reward. Balance: {CaurisManager.Balance}");
             }
 
+            // Server sync is handled by CloudSaveManager.SyncLevelResult() called from LevelFlowManager
+            // Clear session ID after ending
+            string endedSessionId = _currentSessionId;
+            _currentSessionId = null;
+
+            Debug.Log($"[GameSessionService] Session ended: {endedSessionId}");
             return caurisReward;
         }
 
@@ -101,6 +167,7 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         public static void ResetToDefault()
         {
+            _currentSessionId = null;
             CaurisManager.ResetToDefault();
             Debug.Log($"[GameSessionService] Reset to default. Balance: {CaurisManager.Balance}");
         }

@@ -75,6 +75,10 @@ namespace MamieCuisine.Gameplay
         [SerializeField] private GameObject _activeBonusUIObject;
         [SerializeField] private GameObject _fireGaugeUIObject;
 
+        [Header("Derniere Chance")]
+        [SerializeField] [Tooltip("Popup shown when fire extinguishes and player has Derniere Chance")]
+        private GameObject _derniereChancePopup;
+
         #endregion
 
         #region Private State
@@ -246,6 +250,19 @@ namespace MamieCuisine.Gameplay
         {
             Debug.Log("[KitchenGameManager] Initializing kitchen...");
 
+            // Reset cascade state from previous level.
+            // When the kitchen section is deactivated mid-cascade (e.g. dish target reached
+            // during ProcessKitchenCascades), the coroutine is killed before cleanup runs.
+            // Without this reset, OnSwapComplete would always return early on the next level.
+            _isProcessingCascade = false;
+
+            // Clean up any leftover subscriptions from previous level to prevent
+            // duplicate handler accumulation (OnValidSwapComplete += is additive).
+            if (_gridController != null)
+            {
+                _gridController.OnValidSwapComplete -= OnSwapComplete;
+            }
+
             // Regenerate grid with current GridPopulator (set by ConfigureFromLevel).
             // Required because GridController.Start() only runs once in Unity's lifecycle,
             // so on level transitions the grid must be explicitly refreshed.
@@ -329,6 +346,25 @@ namespace MamieCuisine.Gameplay
                 _recipeTrackerUIObject.SendMessage("InitializeFromManager",
                     new object[] { _recipeIngredients, _dishName, _dishTargetCount },
                     SendMessageOptions.DontRequireReceiver);
+            }
+
+            // Configure power-up slots HUD (4 slots at bottom of grid)
+            // Auto-find by name if not wired in Inspector
+            if (_activeBonusUIObject == null)
+            {
+                _activeBonusUIObject = FindPowerUpSlotsHUDInParent("KitchenHud");
+            }
+
+            // Always send ConfigureSlots (shows empty "+" slots if no power-up equipped)
+            if (_activeBonusUIObject != null)
+            {
+                var slotsConfig = BuildSlotsConfig();
+                _activeBonusUIObject.SendMessage("ConfigureSlots", slotsConfig,
+                    SendMessageOptions.DontRequireReceiver);
+            }
+            else
+            {
+                Debug.LogWarning("[KitchenGameManager] PowerUpSlotsHUD not found. Run 'Mamie Cuisine > Setup PowerUp Slots HUD' in Editor.");
             }
 
             // Start kitchen
@@ -667,9 +703,160 @@ namespace MamieCuisine.Gameplay
         {
             if (!_isKitchenActive) return;
 
+            // Check if Derniere Chance rescue is available
+            if (DerniereChanceManager.IsAvailable && _derniereChancePopup != null)
+            {
+                Debug.Log("[KitchenGameManager] Fire extinguished but Derniere Chance available. Showing rescue popup.");
+
+                // Pause fire decay while popup is shown
+                _fireGauge.PauseFire();
+                _gridController.LockInput();
+
+                // Show popup
+                _derniereChancePopup.SetActive(true);
+                _derniereChancePopup.BroadcastMessage("Configure",
+                    new System.Action<bool>(OnDerniereChanceResult),
+                    SendMessageOptions.DontRequireReceiver);
+                return;
+            }
+
             Debug.Log("[KitchenGameManager] Fire extinguished! Kitchen failed.");
             EndKitchen(KitchenEndReason.FireExtinguished);
         }
+
+        /// <summary>
+        /// Called when the player responds to the Derniere Chance popup.
+        /// </summary>
+        private void OnDerniereChanceResult(bool useRescue)
+        {
+            if (_derniereChancePopup != null)
+                _derniereChancePopup.SetActive(false);
+
+            if (useRescue)
+            {
+                bool rescued = DerniereChanceManager.UseRescue(_fireGauge);
+                if (rescued)
+                {
+                    Debug.Log("[KitchenGameManager] Derniere Chance rescue successful! Resuming kitchen.");
+                    _gridController.UnlockInput();
+                    return;
+                }
+            }
+
+            // Player declined or rescue failed - proceed with defeat
+            Debug.Log("[KitchenGameManager] Derniere Chance declined. Kitchen failed.");
+            EndKitchen(KitchenEndReason.FireExtinguished);
+        }
+
+        #endregion
+
+        #region Power-Up Activation
+
+        /// <summary>
+        /// Called when the player clicks the active power-up button.
+        /// For targeting power-ups (Pilon, MainDeMamie), enters targeting mode.
+        /// For non-targeting (Melangeur, OeilDeMamie), activates immediately.
+        /// </summary>
+        private void OnActivePowerUpClicked()
+        {
+            if (_equippedPowerUp == null || !_isKitchenActive) return;
+
+            if (_equippedPowerUp.RequiresTargeting)
+            {
+                // Enter targeting mode - player will tap tiles on the grid
+                _gridController.EnterTargetingMode(
+                    _equippedPowerUp.TargetCount,
+                    OnTargetingComplete);
+
+                Debug.Log($"[KitchenGameManager] Entering targeting mode for {_equippedPowerUp.DisplayName} ({_equippedPowerUp.TargetCount} target(s))");
+            }
+            else
+            {
+                // Non-targeting active power-up: activate immediately
+                var context = BuildPowerUpContext();
+                bool activated = _equippedPowerUp.Activate(context);
+
+                if (activated)
+                {
+                    Debug.Log($"[KitchenGameManager] Activated power-up: {_equippedPowerUp.DisplayName}");
+                    UpdateActivationUI();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Called when the player finishes selecting targets in targeting mode.
+        /// Applies the targeting power-up effect and triggers cascades.
+        /// </summary>
+        private void OnTargetingComplete(Vector2Int[] targets)
+        {
+            if (_equippedPowerUp == null) return;
+
+            var context = BuildPowerUpContext();
+            bool activated = _equippedPowerUp.ActivateWithTargets(context, targets);
+
+            if (activated)
+            {
+                Debug.Log($"[KitchenGameManager] Targeting power-up {_equippedPowerUp.DisplayName} applied on {targets.Length} target(s).");
+                UpdateActivationUI();
+
+                // Trigger cascades after tile destruction/swap
+                StartCoroutine(ProcessKitchenCascades());
+            }
+        }
+
+        /// <summary>
+        /// Updates the power-up slot badge after activation.
+        /// </summary>
+        private void UpdateActivationUI()
+        {
+            if (_activeBonusUIObject != null && _equippedPowerUp != null)
+            {
+                _activeBonusUIObject.SendMessage("UpdateSlotUses",
+                    new int[] { 0, _equippedPowerUp.RemainingUses },
+                    SendMessageOptions.DontRequireReceiver);
+            }
+        }
+
+        /// <summary>
+        /// Builds the 4-slot configuration for the PowerUpSlotsHUD.
+        /// Slot 0 = equipped power-up, Slot 1 = equipped legendary, Slots 2-3 = empty.
+        /// </summary>
+        private PowerUpSlotsConfig BuildSlotsConfig()
+        {
+            var config = new PowerUpSlotsConfig { Slots = new SlotData[4] };
+
+            // Slot 0: equipped power-up
+            if (_equippedPowerUp != null)
+            {
+                config.Slots[0] = new SlotData
+                {
+                    Name = _equippedPowerUp.DisplayName,
+                    MaxUses = _equippedPowerUp.IsPassive ? 0 : _equippedPowerUp.RemainingUses,
+                    IsActive = !_equippedPowerUp.IsPassive,
+                    OnTap = OnActivePowerUpClicked
+                };
+            }
+
+            // Slot 1: equipped legendary
+            if (_equippedLegendary != null)
+            {
+                config.Slots[1] = new SlotData
+                {
+                    Name = _equippedLegendary.DisplayName,
+                    MaxUses = 0,
+                    IsActive = false,
+                    OnTap = null
+                };
+            }
+
+            // Slots 2-3: empty (null)
+            return config;
+        }
+
+        #endregion
+
+        #region End Conditions
 
         private void OnDishTargetReached()
         {
@@ -692,6 +879,14 @@ namespace MamieCuisine.Gameplay
             _gridController.UnlockInput();
             _fireGauge.StopFire();
             _fillerEffects.ResetAllEffects();
+
+            // Exit targeting mode if active
+            if (_gridController.IsTargetingMode)
+                _gridController.ExitTargetingMode();
+
+            // Hide power-up slots HUD
+            if (_activeBonusUIObject != null)
+                _activeBonusUIObject.SendMessage("HideAll", null, SendMessageOptions.DontRequireReceiver);
 
             // Clean up power-up and legendary
             _equippedPowerUp?.OnStageEnd();
@@ -813,6 +1008,33 @@ namespace MamieCuisine.Gameplay
                 GetGridView(),
                 GetTilePoolManager()
             );
+        }
+
+        /// <summary>
+        /// Searches the scene for a GameObject named "PowerUpSlotsHUD"
+        /// whose parent hierarchy contains a Canvas named with the given prefix.
+        /// Used to auto-wire _activeBonusUIObject without UI assembly dependency.
+        /// </summary>
+        private GameObject FindPowerUpSlotsHUDInParent(string canvasNamePrefix)
+        {
+            var allTransforms = FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var rt in allTransforms)
+            {
+                if (rt.name != "PowerUpSlotsHUD") continue;
+
+                // Walk up the hierarchy to check if it belongs to the correct HUD canvas
+                Transform parent = rt.parent;
+                while (parent != null)
+                {
+                    if (parent.name.Contains(canvasNamePrefix))
+                    {
+                        Debug.Log($"[KitchenGameManager] Auto-found PowerUpSlotsHUD under {parent.name}.");
+                        return rt.gameObject;
+                    }
+                    parent = parent.parent;
+                }
+            }
+            return null;
         }
 
         private PowerUpContext BuildPowerUpContext()

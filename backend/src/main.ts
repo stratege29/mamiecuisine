@@ -41,6 +41,8 @@ async function bootstrap() {
     .addTag('player', 'Player profile endpoints')
     .addTag('game', 'Game session endpoints')
     .addTag('economy', 'Economy & cauris endpoints')
+    .addTag('events', 'Seasonal events endpoints')
+    .addTag('config', 'Remote configuration endpoints')
     .build();
 
   const document = SwaggerModule.createDocument(app, config);

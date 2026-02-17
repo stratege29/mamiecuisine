@@ -15,6 +15,8 @@ namespace MamieCuisine.Gameplay
         public string DisplayName => PowerUpTypeHelper.GetDisplayName(PowerUpType.PanierDAvance);
         public bool IsPassive => true;
         public int RemainingUses => 0;
+        public bool RequiresTargeting => false;
+        public int TargetCount => 0;
 
         /// <summary>
         /// Pre-collects PANIER_DAVANCE_COUNT_PER_INGREDIENT (1) of each recipe ingredient
@@ -50,6 +52,11 @@ namespace MamieCuisine.Gameplay
         /// Passive power-up: cannot be activated manually.
         /// </summary>
         public bool Activate(PowerUpContext context)
+        {
+            return false;
+        }
+
+        public bool ActivateWithTargets(PowerUpContext context, Vector2Int[] targets)
         {
             return false;
         }
