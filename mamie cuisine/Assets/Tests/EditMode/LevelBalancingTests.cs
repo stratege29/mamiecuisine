@@ -6,27 +6,76 @@ using MamieCuisine.Utils;
 public class LevelBalancingTests
 {
     [Test]
-    public void Player_CompletingAllLevels_WithMinRewards_NeverRunsOutOfCauris()
+    public void Player_CompletingAllLevels_With1Star_StaysSolvent()
     {
-        // Simulate 50 levels, earning minimum rewards (1 star = 50 cauris)
-        // Starting balance: 500 (welcome gift)
-        // No power-up spending for conservative test
-        // Assert balance never drops below CAURIS_SAFETY_NET_THRESHOLD (100)
+        // Simulate 50 levels with 1-star rewards (worst winning case).
+        // Reward = 50% of level cost → net loss per level.
+        // Credit Mamie (200 cauris/day) must keep player above safety net.
         int balance = GameConstants.CAURIS_WELCOME_GIFT;
+        int creditMamieUsed = 0;
+
         for (int level = 1; level <= GameConstants.TOTAL_LEVELS; level++)
         {
-            int reward = GameConstants.CAURIS_PER_LEVEL_BASE; // 50 per star minimum (1 star)
+            int cost = GetZoneBudget(level);
+            int reward = Mathf.RoundToInt(cost * GameConstants.CAURIS_REWARD_RATIO_1_STAR);
+
+            balance -= cost;
             balance += reward;
-            Assert.GreaterOrEqual(balance, GameConstants.CAURIS_SAFETY_NET_THRESHOLD,
-                $"Balance dropped below safety net at level {level}: {balance}");
+
+            // Credit Mamie triggers when below threshold
+            if (balance < GameConstants.CAURIS_SAFETY_NET_THRESHOLD)
+            {
+                balance += GameConstants.CAURIS_CREDIT_MAMIE;
+                creditMamieUsed++;
+            }
+
+            Assert.GreaterOrEqual(balance, 0,
+                $"Balance went negative at level {level}: {balance}");
         }
+
+        // Credit Mamie should not be needed more than once per ~5 levels
+        Assert.LessOrEqual(creditMamieUsed, 15,
+            $"Credit Mamie used too often ({creditMamieUsed}x) - economy too punishing");
+    }
+
+    [Test]
+    public void Player_CompletingAllLevels_With3Stars_NeverNeedsCreditMamie()
+    {
+        // 3-star reward = 110% of cost → net gain per level.
+        // Player should never need Credit Mamie.
+        int balance = GameConstants.CAURIS_WELCOME_GIFT;
+
+        for (int level = 1; level <= GameConstants.TOTAL_LEVELS; level++)
+        {
+            int cost = GetZoneBudget(level);
+            int reward = Mathf.RoundToInt(cost * GameConstants.CAURIS_REWARD_RATIO_3_STAR);
+
+            balance -= cost;
+            balance += reward;
+
+            Assert.GreaterOrEqual(balance, GameConstants.CAURIS_SAFETY_NET_THRESHOLD,
+                $"3-star player dropped below safety net at level {level}: {balance}");
+        }
+    }
+
+    [Test]
+    public void RewardRatios_AreOrdered()
+    {
+        Assert.Greater(GameConstants.CAURIS_REWARD_RATIO_2_STAR, GameConstants.CAURIS_REWARD_RATIO_1_STAR);
+        Assert.Greater(GameConstants.CAURIS_REWARD_RATIO_3_STAR, GameConstants.CAURIS_REWARD_RATIO_2_STAR);
+    }
+
+    [Test]
+    public void ThreeStarReward_ExceedsCost()
+    {
+        // 3-star ratio must be > 1.0 so mastery is rewarded
+        Assert.Greater(GameConstants.CAURIS_REWARD_RATIO_3_STAR, 1.0f,
+            "3-star reward ratio must exceed 100% of level cost");
     }
 
     [Test]
     public void CreditMamie_TriggersCorrectly_WhenBalanceLow()
     {
-        // Simulate a player who spends aggressively on power-ups
-        // At balance < 100, Credit Mamie should restore to 300
         int balance = 80; // below threshold
         Assert.Less(balance, GameConstants.CAURIS_SAFETY_NET_THRESHOLD);
         balance += GameConstants.CAURIS_CREDIT_MAMIE; // +200
@@ -34,48 +83,25 @@ public class LevelBalancingTests
     }
 
     [Test]
-    public void PowerUpPrices_AreAffordable_AtEachZone()
+    public void PowerUpPrices_AreAffordable_AfterZone1()
     {
-        // After completing a zone, player should afford at least 2 cheapest power-ups
+        // After Zone 1 (10 levels) with 2-star average, player should afford power-ups
+        int balance = GameConstants.CAURIS_WELCOME_GIFT;
+        for (int level = 1; level <= GameConstants.ZONE_1_END; level++)
+        {
+            int cost = GameConstants.MARKET_BUDGET_ZONE_1;
+            int reward = Mathf.RoundToInt(cost * GameConstants.CAURIS_REWARD_RATIO_2_STAR);
+            balance -= cost;
+            balance += reward;
+        }
+
         int cheapestPowerUp = Mathf.Min(
-            GameConstants.COST_OEIL_DE_MAMIE, // 25
-            Mathf.Min(GameConstants.COST_POUSSE_POUSSE,  // 30
-                     GameConstants.COST_ALLUME_FEU)      // 30
+            GameConstants.COST_OEIL_DE_MAMIE,
+            Mathf.Min(GameConstants.COST_POUSSE_POUSSE, GameConstants.COST_ALLUME_FEU)
         );
 
-        // Zone 1 completion (10 levels * 50 cauris min): 500 + 500 = 1000
-        int zone1Balance = GameConstants.CAURIS_WELCOME_GIFT + 10 * GameConstants.CAURIS_PER_LEVEL_BASE;
-        Assert.GreaterOrEqual(zone1Balance, cheapestPowerUp * 2);
-
-        // Zone 5 start: lots of cauris accumulated
-    }
-
-    [Test]
-    public void DifficultyProgression_FireDecayIsMonotonic()
-    {
-        // Fire decay should generally increase from zone to zone
-        // Zone 1: ~0.3-1.0x, Zone 2: ~1.0-1.5x, Zone 3: ~1.2-1.8x, Zone 4: ~1.5-2.0x, Zone 5: ~2.0-2.5x
-        float[] zoneMinDecay = { 0.3f, 1.0f, 1.2f, 1.5f, 2.0f };
-        for (int i = 1; i < zoneMinDecay.Length; i++)
-        {
-            Assert.GreaterOrEqual(zoneMinDecay[i], zoneMinDecay[i-1],
-                $"Zone {i+1} min decay should be >= Zone {i} min decay");
-        }
-    }
-
-    [Test]
-    public void StarThresholds_IncreaseByZone()
-    {
-        // Star thresholds should increase across zones
-        int[] zone1Stars = { 500, 1500, 3000 };   // Zone 1
-        int[] zone3Stars = { 1200, 3000, 6000 };   // Zone 3
-        int[] zone5Stars = { 2000, 5000, 10000 };  // Zone 5
-
-        for (int s = 0; s < 3; s++)
-        {
-            Assert.Less(zone1Stars[s], zone3Stars[s], $"Star {s+1} threshold Zone 1 < Zone 3");
-            Assert.Less(zone3Stars[s], zone5Stars[s], $"Star {s+1} threshold Zone 3 < Zone 5");
-        }
+        Assert.GreaterOrEqual(balance, cheapestPowerUp * 2,
+            $"After Zone 1 with 2 stars, balance ({balance}) should afford 2 power-ups");
     }
 
     [Test]
@@ -111,10 +137,8 @@ public class LevelBalancingTests
     }
 
     [Test]
-    public void WorstCase_PlayerWith50Failures_CanRecover()
+    public void WorstCase_PlayerWith10FailedPowerUps_CanRecover()
     {
-        // Player starts with 500, loses 5 lives (no cost to lose),
-        // replays with power-ups. Credit Mamie available once per day.
         int balance = GameConstants.CAURIS_WELCOME_GIFT; // 500
         int powerUpCost = GameConstants.COST_MELANGEUR; // 40
 
@@ -128,4 +152,17 @@ public class LevelBalancingTests
         Assert.GreaterOrEqual(balance, GameConstants.CAURIS_SAFETY_NET_THRESHOLD,
             "Player should recover via Credit Mamie");
     }
+
+    #region Helpers
+
+    private static int GetZoneBudget(int level)
+    {
+        if (level <= GameConstants.ZONE_1_END) return GameConstants.MARKET_BUDGET_ZONE_1;
+        if (level <= GameConstants.ZONE_2_END) return GameConstants.MARKET_BUDGET_ZONE_2;
+        if (level <= GameConstants.ZONE_3_END) return GameConstants.MARKET_BUDGET_ZONE_3;
+        if (level <= GameConstants.ZONE_4_END) return GameConstants.MARKET_BUDGET_ZONE_4;
+        return GameConstants.MARKET_BUDGET_ZONE_5;
+    }
+
+    #endregion
 }

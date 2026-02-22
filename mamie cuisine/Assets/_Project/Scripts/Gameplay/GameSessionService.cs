@@ -110,19 +110,18 @@ namespace MamieCuisine.Gameplay
 
         /// <summary>
         /// Ends a game session: credits cauris reward on success.
-        /// If online, POSTs to /game/end with session_id.
-        /// If offline, queues the action via CloudSaveManager.
+        /// Reward scales with market budget so economy stays sustainable.
         /// Returns the number of cauris earned.
         /// </summary>
-        public static int EndSession(int levelNumber, int score, int stars, bool success)
+        public static int EndSession(int levelNumber, int score, int stars, bool success, int marketBudget = 150)
         {
             int caurisReward = 0;
 
             if (success && stars > 0)
             {
-                caurisReward = CalculateCaurisReward(stars);
+                caurisReward = CalculateCaurisReward(stars, marketBudget);
                 CaurisManager.Earn(caurisReward, $"LevelReward:Level{levelNumber}:Stars{stars}");
-                Debug.Log($"[GameSessionService] Level {levelNumber} completed. +{caurisReward} cauris ({stars} stars). Balance: {CaurisManager.Balance}");
+                Debug.Log($"[GameSessionService] Level {levelNumber} completed. +{caurisReward} cauris ({stars} stars, cost {marketBudget}). Balance: {CaurisManager.Balance}");
             }
             else
             {
@@ -139,19 +138,22 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Calculates cauris reward based on stars earned.
-        /// Matches backend formula: stars * 50 (capped at base amounts).
-        /// 1 star = 20, 2 stars = 35, 3 stars = 50
+        /// Calculates cauris reward based on stars and level cost.
+        /// 1★ = 50% of cost (loss → pressure to improve)
+        /// 2★ = 80% of cost (small loss → daily login helps)
+        /// 3★ = 110% of cost (slight profit → rewards mastery)
+        /// Mamie bonus (+150) is added separately by LevelFlowManager.
         /// </summary>
-        public static int CalculateCaurisReward(int stars)
+        public static int CalculateCaurisReward(int stars, int marketBudget = 150)
         {
-            return stars switch
+            float ratio = stars switch
             {
-                1 => 20,
-                2 => 35,
-                3 => 50,
-                _ => 0
+                1 => Utils.GameConstants.CAURIS_REWARD_RATIO_1_STAR,
+                2 => Utils.GameConstants.CAURIS_REWARD_RATIO_2_STAR,
+                3 => Utils.GameConstants.CAURIS_REWARD_RATIO_3_STAR,
+                _ => 0f
             };
+            return Mathf.RoundToInt(marketBudget * ratio);
         }
 
         /// <summary>

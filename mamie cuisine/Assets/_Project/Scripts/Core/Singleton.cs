@@ -129,18 +129,14 @@ namespace MamieCuisine.Core
 
         #region Editor Support
 
-#if UNITY_EDITOR
         /// <summary>
-        /// Resets the static state when entering play mode in the editor.
-        /// Handles Unity's domain reload behavior.
+        /// Resets the static state. Called by SingletonResetHelper on domain reload.
         /// </summary>
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStaticFields()
+        public static void ResetStaticState()
         {
             _instance = null;
             _isApplicationQuitting = false;
         }
-#endif
 
         #endregion
     }

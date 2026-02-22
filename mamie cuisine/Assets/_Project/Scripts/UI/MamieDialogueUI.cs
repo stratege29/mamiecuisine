@@ -26,6 +26,9 @@ namespace MamieCuisine.UI
         [SerializeField] [Tooltip("Mamie portrait image")]
         private Image _portraitImage;
 
+        [SerializeField] [Tooltip("Animated face controller (optional, fallback to portrait)")]
+        private MamieFaceController _faceController;
+
         [SerializeField] [Tooltip("Text component for dialogue lines")]
         private Text _dialogueText;
 
@@ -119,10 +122,34 @@ namespace MamieCuisine.UI
             _onDialogueComplete = onComplete;
             _isTyping = false;
 
-            // Set portrait and name
-            if (_portraitImage != null)
+            // Check if we should use face controller or static portrait
+            if (mamie.faceParts != null && _faceController != null)
             {
-                _portraitImage.sprite = mamie.portrait;
+                // Use animated face controller
+                _faceController.Setup(mamie.faceParts);
+                _faceController.Show();
+                _faceController.SetExpression(MamieExpression.Neutral);
+
+                // Hide static portrait
+                if (_portraitImage != null)
+                {
+                    _portraitImage.gameObject.SetActive(false);
+                }
+            }
+            else
+            {
+                // Use static portrait (existing behavior)
+                if (_portraitImage != null)
+                {
+                    _portraitImage.sprite = mamie.portrait;
+                    _portraitImage.gameObject.SetActive(true);
+                }
+
+                // Hide face controller if present
+                if (_faceController != null)
+                {
+                    _faceController.Hide();
+                }
             }
 
             if (_mamieNameText != null)
@@ -298,6 +325,7 @@ namespace MamieCuisine.UI
         private IEnumerator TypeText(string text)
         {
             _isTyping = true;
+            _faceController?.SetTalking(true);
 
             float charsPerSecond = GameConstants.MAMIE_DIALOGUE_CHARS_PER_SECOND;
             float delay = 1f / charsPerSecond;
@@ -313,6 +341,7 @@ namespace MamieCuisine.UI
             }
 
             _isTyping = false;
+            _faceController?.SetTalking(false);
             _typingCoroutine = null;
         }
 
@@ -328,6 +357,7 @@ namespace MamieCuisine.UI
             }
 
             _isTyping = false;
+            _faceController?.SetTalking(false);
 
             // Show full text
             if (_currentDialogueIndex < _dialogueQueue.Count && _dialogueText != null)
@@ -349,6 +379,10 @@ namespace MamieCuisine.UI
             }
 
             _isTyping = false;
+            _faceController?.SetTalking(false);
+
+            // Hide face controller before hiding panel
+            _faceController?.Hide();
 
             // Hide panel
             Hide();

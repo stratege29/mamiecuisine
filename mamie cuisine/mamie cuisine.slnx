@@ -1,0 +1,15 @@
+﻿<Solution>
+  <Project Path="MamieCuisine.UI.csproj" />
+  <Project Path="Assembly-CSharp-Editor.csproj" />
+  <Project Path="MamieCuisine.Utils.csproj" />
+  <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="MamieCuisine.Gameplay.csproj" />
+  <Project Path="MamieCuisine.Core.csproj" />
+  <Project Path="MamieCuisine.Data.csproj" />
+  <Project Path="MamieCuisine.Social.csproj" />
+  <Project Path="MamieCuisine.Tests.EditMode.csproj" />
+  <Project Path="DOTween.Modules.csproj" />
+  <Project Path="MamieCuisine.Network.csproj" />
+  <Project Path="MamieCuisine.Audio.csproj" />
+  <Project Path="MamieCuisine.Economy.csproj" />
+</Solution>

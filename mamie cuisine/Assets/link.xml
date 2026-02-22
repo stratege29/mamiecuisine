@@ -1,0 +1,8 @@
+<linker>
+  <!-- Preserve UI types whose private fields are wired via reflection (IL2CPP-safe) -->
+  <assembly fullname="MamieCuisine.UI">
+    <type fullname="MamieCuisine.UI.MapNodeUI" preserve="all"/>
+    <type fullname="MamieCuisine.UI.LevelInfoPopupUI" preserve="all"/>
+    <type fullname="MamieCuisine.UI.CoteIvoireMapUI" preserve="all"/>
+  </assembly>
+</linker>

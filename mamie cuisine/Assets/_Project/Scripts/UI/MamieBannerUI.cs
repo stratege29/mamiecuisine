@@ -27,6 +27,9 @@ namespace MamieCuisine.UI
         [SerializeField] [Tooltip("Mamie portrait image")]
         private Image _portraitImage;
 
+        [SerializeField] [Tooltip("Mini animated face (optional, fallback to portrait)")]
+        private MamieFaceController _faceController;
+
         [SerializeField] [Tooltip("Constraint text (e.g. 'Sans Maggi !')")]
         private Text _constraintText;
 
@@ -121,10 +124,34 @@ namespace MamieCuisine.UI
                 return;
             }
 
-            // Set portrait
-            if (_portraitImage != null)
+            // Check if we should use face controller or static portrait
+            if (mamie.faceParts != null && _faceController != null)
             {
-                _portraitImage.sprite = mamie.portrait;
+                // Use animated face controller
+                _faceController.Setup(mamie.faceParts);
+                _faceController.Show();
+                _faceController.SetExpression(MamieExpression.Anger); // Banners show during challenge constraints
+
+                // Hide static portrait
+                if (_portraitImage != null)
+                {
+                    _portraitImage.gameObject.SetActive(false);
+                }
+            }
+            else
+            {
+                // Use static portrait (existing behavior)
+                if (_portraitImage != null)
+                {
+                    _portraitImage.sprite = mamie.portrait;
+                    _portraitImage.gameObject.SetActive(true);
+                }
+
+                // Hide face controller if present
+                if (_faceController != null)
+                {
+                    _faceController.Hide();
+                }
             }
 
             // Set constraint text
@@ -175,6 +202,9 @@ namespace MamieCuisine.UI
                 StopCoroutine(_bannerSequenceCoroutine);
                 _bannerSequenceCoroutine = null;
             }
+
+            // Hide face controller
+            _faceController?.Hide();
 
             // Hide panel
             if (_bannerPanel != null)

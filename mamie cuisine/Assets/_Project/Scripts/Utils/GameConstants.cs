@@ -286,16 +286,19 @@ namespace MamieCuisine.Utils
 
         #region Currency and Economy
 
-        /// <summary>Base cauris reward per level completion.</summary>
-        public const int CAURIS_PER_LEVEL_BASE = 50;
+        /// <summary>Cauris reward as fraction of level cost for 1 star (50% = slight loss).</summary>
+        public const float CAURIS_REWARD_RATIO_1_STAR = 0.50f;
 
-        /// <summary>Cauris rewarded for completing a full level (all 3 stages).</summary>
-        public const int CAURIS_LEVEL_COMPLETE_BONUS = 100;
+        /// <summary>Cauris reward as fraction of level cost for 2 stars (80% = small loss).</summary>
+        public const float CAURIS_REWARD_RATIO_2_STAR = 0.80f;
 
-        /// <summary>Cauris rewarded for beating the Mamie challenge.</summary>
+        /// <summary>Cauris reward as fraction of level cost for 3 stars (110% = slight profit).</summary>
+        public const float CAURIS_REWARD_RATIO_3_STAR = 1.10f;
+
+        /// <summary>Flat cauris bonus for beating the Mamie challenge (on top of star reward).</summary>
         public const int CAURIS_MAMIE_BONUS = 150;
 
-        /// <summary>Cauris rewarded for replaying a level with 3 stars.</summary>
+        /// <summary>Cauris rewarded for replaying a level with 3 stars (reduced for replay).</summary>
         public const int CAURIS_REPLAY_3_STARS = 30;
 
         /// <summary>Starting cauris for new players (welcome gift).</summary>
@@ -793,6 +796,40 @@ namespace MamieCuisine.Utils
 
         /// <summary>Ratio of parasite tiles in the grid (0.3 = 30% parasites, 70% recipe).</summary>
         public const float MARKET_PARASITE_RATIO = 0.3f;
+
+        #endregion
+
+        #region Face Animation
+
+        /// <summary>Duration of blink animation in seconds.</summary>
+        public const float BLINK_DURATION = 0.15f;
+
+        /// <summary>Minimum interval between blinks in seconds.</summary>
+        public const float BLINK_INTERVAL_MIN = 3f;
+
+        /// <summary>Maximum interval between blinks in seconds.</summary>
+        public const float BLINK_INTERVAL_MAX = 5f;
+
+        /// <summary>Amplitude of breathing animation in pixels.</summary>
+        public const float BREATH_AMPLITUDE = 3f;
+
+        /// <summary>Period of breathing cycle in seconds.</summary>
+        public const float BREATH_PERIOD = 3f;
+
+        /// <summary>Mouth animation speed in cycles per second for talking.</summary>
+        public const float MOUTH_ANIM_SPEED = 8f;
+
+        /// <summary>Duration of expression transition in seconds.</summary>
+        public const float EXPRESSION_TRANSITION = 0.3f;
+
+        /// <summary>Range of pupil drift movement in pixels.</summary>
+        public const float PUPIL_DRIFT_RANGE = 5f;
+
+        /// <summary>Face size for gameplay display in pixels.</summary>
+        public const float GAMEPLAY_FACE_SIZE = 100f;
+
+        /// <summary>Duration of reaction animation in seconds.</summary>
+        public const float REACTION_DURATION = 1.5f;
 
         #endregion
 

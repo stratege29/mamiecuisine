@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using MamieCuisine.Core;
+using MamieCuisine.Gameplay;
 
 namespace MamieCuisine.UI
 {
@@ -18,6 +19,7 @@ namespace MamieCuisine.UI
         [SerializeField] private Text _dishNameText;
         [SerializeField] private Text _cityNameText;
         [SerializeField] private Text _bestScoreText;
+        [SerializeField] private Text _costText;
         [SerializeField] private Image[] _starImages = new Image[3];
         [SerializeField] private Button _playButton;
         [SerializeField] private Button _closeButton;
@@ -75,8 +77,27 @@ namespace MamieCuisine.UI
         #region Public API
 
         /// <summary>
-        /// Registers button click listeners and hides popup. Call after setting fields
-        /// via reflection when the component is created at runtime.
+        /// Wires all UI references without reflection (IL2CPP-safe).
+        /// Call immediately after AddComponent, before BindButtons.
+        /// </summary>
+        public void Wire(GameObject popupPanel, Text levelNumberText, Text dishNameText,
+            Text cityNameText, Text bestScoreText, Text costText, Button playButton, Button closeButton,
+            Image[] starImages)
+        {
+            _popupPanel = popupPanel;
+            _levelNumberText = levelNumberText;
+            _dishNameText = dishNameText;
+            _cityNameText = cityNameText;
+            _bestScoreText = bestScoreText;
+            _costText = costText;
+            _playButton = playButton;
+            _closeButton = closeButton;
+            _starImages = starImages;
+        }
+
+        /// <summary>
+        /// Registers button click listeners and hides popup. Call after Wire() when the
+        /// component is created at runtime.
         /// </summary>
         public void BindButtons()
         {
@@ -107,6 +128,9 @@ namespace MamieCuisine.UI
                 _bestScoreText.text = bestScore > 0 ? $"Meilleur score: {bestScore}" : "Pas encore joue";
 
             UpdateStarDisplay(bestStars);
+
+            // Check if player can afford this level
+            UpdatePlayButtonState(levelNumber);
 
             if (_popupPanel != null)
                 _popupPanel.SetActive(true);
@@ -140,6 +164,63 @@ namespace MamieCuisine.UI
                     _starImages[i].gameObject.SetActive(true);
                     _starImages[i].color = (i < starCount) ? _starActiveColor : _starInactiveColor;
                 }
+            }
+        }
+
+        /// <summary>
+        /// Checks if the player can afford the level and updates the Play button state.
+        /// Disables the button and shows cost info if insufficient cauris.
+        /// </summary>
+        private void UpdatePlayButtonState(int levelNumber)
+        {
+            // Get level config to check cost
+            if (!LevelManager.HasInstance)
+            {
+                Debug.LogWarning("[LevelInfoPopupUI] LevelManager not found. Cannot check cauris.");
+                return;
+            }
+
+            var config = LevelManager.Instance.GetLevelConfig(levelNumber);
+            if (config == null)
+            {
+                Debug.LogWarning($"[LevelInfoPopupUI] No config for level {levelNumber}");
+                return;
+            }
+
+            int cost = Mathf.RoundToInt(config.marketBudget);
+            int balance = GameSessionService.CaurisBalance;
+            bool canAfford = GameSessionService.CanAffordLevel(cost);
+
+            // Update cost text
+            if (_costText != null)
+            {
+                if (canAfford)
+                {
+                    _costText.text = $"Cout: {cost} cauris";
+                    _costText.color = Color.white;
+                }
+                else
+                {
+                    _costText.text = $"Cout: {cost} cauris (vous avez {balance})";
+                    _costText.color = Color.red;
+                }
+            }
+
+            // Enable/disable Play button
+            // In dev builds, LevelFlowManager auto-resets cauris when insufficient,
+            // so keep the button enabled to match that bypass.
+            if (_playButton != null)
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                _playButton.interactable = true;
+#else
+                _playButton.interactable = canAfford;
+#endif
+            }
+
+            if (_enableDebugLogs && !canAfford)
+            {
+                Debug.Log($"[LevelInfoPopupUI] Play button: cost={cost}, balance={balance}, canAfford={canAfford}");
             }
         }
 

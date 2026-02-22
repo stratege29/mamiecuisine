@@ -26,6 +26,9 @@ namespace MamieCuisine.Data
         [Tooltip("Portrait sprite for dialogue and banner. Null = use placeholder.")]
         public Sprite portrait;
 
+        [Tooltip("Face parts for animated portrait. Null = use static portrait sprite.")]
+        public SO_MamieFaceParts faceParts;
+
         [Header("Dialogue - Introduction")]
         [Tooltip("Lines spoken before the challenge starts. Shown sequentially.")]
         public List<string> introDialogues = new List<string>();

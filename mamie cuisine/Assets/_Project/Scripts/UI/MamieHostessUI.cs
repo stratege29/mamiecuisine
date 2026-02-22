@@ -33,6 +33,8 @@ namespace MamieCuisine.UI
         [Header("UI References")]
         [SerializeField] private GameObject _hostessPanel;
         [SerializeField] private Image _mamiePortrait;
+        [SerializeField] [Tooltip("Animated face controller (optional, fallback to portrait)")]
+        private MamieFaceController _faceController;
         [SerializeField] private Text _mamieNameText;
         [SerializeField] private Text _dialogueText;
         [SerializeField] private Text _contextText;
@@ -217,6 +219,8 @@ namespace MamieCuisine.UI
         {
             StopAllScreenCoroutines();
 
+            _faceController?.Hide();
+
             if (_hostessPanel != null)
             {
                 _hostessPanel.SetActive(false);
@@ -238,10 +242,35 @@ namespace MamieCuisine.UI
             _onComplete = onComplete;
             _fullText = dialogue;
 
-            // Set portrait
-            if (_mamiePortrait != null)
+            // Check if we should use face controller or static portrait
+            if (mamie.faceParts != null && _faceController != null)
             {
-                _mamiePortrait.sprite = pose != null ? pose : (mamie.portrait != null ? mamie.portrait : _idleSprite);
+                // Use animated face controller
+                _faceController.Setup(mamie.faceParts);
+                _faceController.Show();
+                MamieExpression expression = MapSpriteToExpression(pose);
+                _faceController.SetExpression(expression);
+
+                // Hide static portrait
+                if (_mamiePortrait != null)
+                {
+                    _mamiePortrait.gameObject.SetActive(false);
+                }
+            }
+            else
+            {
+                // Use static portrait (existing behavior)
+                if (_mamiePortrait != null)
+                {
+                    _mamiePortrait.sprite = pose != null ? pose : (mamie.portrait != null ? mamie.portrait : _idleSprite);
+                    _mamiePortrait.gameObject.SetActive(true);
+                }
+
+                // Hide face controller if present
+                if (_faceController != null)
+                {
+                    _faceController.Hide();
+                }
             }
 
             // Set name
@@ -312,6 +341,7 @@ namespace MamieCuisine.UI
                 }
 
                 _isTyping = false;
+                _faceController?.SetTalking(false);
 
                 if (_dialogueText != null)
                 {
@@ -403,11 +433,13 @@ namespace MamieCuisine.UI
         private IEnumerator TypeText(string text)
         {
             _isTyping = true;
+            _faceController?.SetTalking(true);
             float charInterval = 1f / GameConstants.HOSTESS_TYPING_SPEED;
 
             if (_dialogueText == null)
             {
                 _isTyping = false;
+                _faceController?.SetTalking(false);
                 yield break;
             }
 
@@ -418,6 +450,7 @@ namespace MamieCuisine.UI
             }
 
             _isTyping = false;
+            _faceController?.SetTalking(false);
 
             // Show tap indicator
             if (_tapToContinueIndicator != null)
@@ -433,6 +466,37 @@ namespace MamieCuisine.UI
         {
             yield return new WaitForSeconds(GameConstants.HOSTESS_SCREEN_DURATION);
             CompleteScreen();
+        }
+
+        /// <summary>
+        /// Maps a pose sprite to a MamieExpression enum for the face controller.
+        /// </summary>
+        private MamieExpression MapSpriteToExpression(Sprite pose)
+        {
+            if (pose == _idleSprite)
+            {
+                return MamieExpression.Neutral;
+            }
+            else if (pose == _talkingSprite)
+            {
+                return MamieExpression.Neutral; // Talking is handled by SetTalking, not expression
+            }
+            else if (pose == _moueSprite)
+            {
+                return MamieExpression.Moue;
+            }
+            else if (pose == _smileSprite)
+            {
+                return MamieExpression.Smile;
+            }
+            else if (pose == _danceSprite)
+            {
+                return MamieExpression.Dance;
+            }
+            else
+            {
+                return MamieExpression.Neutral;
+            }
         }
 
         #endregion

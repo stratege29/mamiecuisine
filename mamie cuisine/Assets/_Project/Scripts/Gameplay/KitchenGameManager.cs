@@ -391,7 +391,14 @@ namespace MamieCuisine.Gameplay
 
         private void OnSwapComplete(Vector2Int posA, Vector2Int posB)
         {
-            if (_isProcessingCascade) return;
+            if (_isProcessingCascade)
+            {
+                // BUGFIX: If already processing, unlock input to prevent permanent lock.
+                // PerformSwap() locked input but won't unlock if we return early,
+                // causing swaps to stop working for the rest of the session.
+                _gridController.UnlockInput();
+                return;
+            }
 
             _fireGauge.ResetInactivityTimer();
 

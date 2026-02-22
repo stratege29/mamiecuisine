@@ -67,8 +67,23 @@ namespace MamieCuisine.UI
         #region Public API
 
         /// <summary>
-        /// Registers button click listeners. Call after setting fields via reflection
-        /// when the component is created at runtime (Awake runs before fields are wired).
+        /// Wires all UI references without reflection (IL2CPP-safe).
+        /// Call immediately after AddComponent, before BindButtons.
+        /// </summary>
+        public void Wire(Button nodeButton, Text levelNumberText, Image nodeIcon,
+            Image[] starImages, Image lockIcon, GameObject glowEffect)
+        {
+            _nodeButton = nodeButton;
+            _levelNumberText = levelNumberText;
+            _nodeIcon = nodeIcon;
+            _starImages = starImages;
+            _lockIcon = lockIcon;
+            _glowEffect = glowEffect;
+        }
+
+        /// <summary>
+        /// Registers button click listeners. Call after Wire() when the component is
+        /// created at runtime (Awake runs before fields are wired).
         /// </summary>
         public void BindButtons()
         {

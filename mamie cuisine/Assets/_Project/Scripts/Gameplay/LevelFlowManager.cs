@@ -124,6 +124,9 @@ namespace MamieCuisine.Gameplay
         [Header("Lives")]
         [SerializeField] private GameObject _noLivesPopup;
 
+        [Header("Popups")]
+        [SerializeField] private GameObject _insufficientCaurisPopup;
+
         [Header("Sprint 12 - Mamie 5 Couches")]
         [SerializeField] private VoiceManager _voiceManager;
         [SerializeField] private GameObject _mamieHostessUIObject;
@@ -367,6 +370,7 @@ namespace MamieCuisine.Gameplay
                 GameSessionService.ResetToDefault();
 #else
                 Debug.LogWarning($"[LevelFlowManager] Cannot afford level. Balance: {GameSessionService.CaurisBalance}, Budget: {budget}");
+                ShowInsufficientCaurisPopup(GameSessionService.CaurisBalance, budget);
                 return;
 #endif
             }
@@ -1141,9 +1145,10 @@ namespace MamieCuisine.Gameplay
             // Transition game state
             GameManager.Instance.ChangeState(GameState.Results);
 
-            // End the session and collect cauris reward
+            // End the session and collect cauris reward (scaled to level cost)
+            int budget = Mathf.RoundToInt(_levelConfig.marketBudget);
             int caurisEarned = GameSessionService.EndSession(
-                _levelConfig.levelNumber, score, stars, true);
+                _levelConfig.levelNumber, score, stars, true, budget);
 
             // Record result in LevelManager for progression
             if (LevelManager.HasInstance)
@@ -1438,6 +1443,43 @@ namespace MamieCuisine.Gameplay
         #endregion
 
         #region Helper Methods
+
+        /// <summary>
+        /// Shows a popup when the player doesn't have enough cauris to start the level.
+        /// Returns to the map after the player dismisses the popup.
+        /// </summary>
+        private void ShowInsufficientCaurisPopup(int currentBalance, int required)
+        {
+            if (_insufficientCaurisPopup != null)
+            {
+                string title = "Cauris insuffisants";
+                string message = $"Il vous faut {required} cauris pour jouer ce niveau.\nVous n'avez que {currentBalance} cauris.\n\nJouez d'autres niveaux pour gagner plus de cauris !";
+
+                _insufficientCaurisPopup.SendMessage("Show",
+                    new object[] { title, message, "OK", new System.Action(ReturnToMap) },
+                    SendMessageOptions.DontRequireReceiver);
+            }
+            else
+            {
+                Debug.LogWarning("[LevelFlowManager] _insufficientCaurisPopup is not assigned. Returning to map directly.");
+                ReturnToMap();
+            }
+        }
+
+        /// <summary>
+        /// Returns to the main map screen.
+        /// </summary>
+        private void ReturnToMap()
+        {
+            LogDebug("Returning to map due to insufficient cauris");
+            UnsubscribeAll();
+            _currentFlowState = FlowState.Idle;
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.ChangeState(GameState.MainMenu);
+            }
+        }
 
         /// <summary>
         /// Converts recipe ingredient names (from SO_DishData) to a TileType array.

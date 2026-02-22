@@ -311,13 +311,23 @@ namespace MamieCuisine.Tests.EditMode
         #region Cauris Economy
 
         [Test]
-        public void CaurisRewards_ArePositive()
+        public void CaurisRewards_RatiosAreValid()
+        {
+            // Assert - reward ratios are positive and ordered
+            Assert.Greater(GameConstants.CAURIS_REWARD_RATIO_1_STAR, 0f,
+                "1-star reward ratio should be positive.");
+            Assert.Greater(GameConstants.CAURIS_REWARD_RATIO_2_STAR, GameConstants.CAURIS_REWARD_RATIO_1_STAR,
+                "2-star ratio should exceed 1-star ratio.");
+            Assert.Greater(GameConstants.CAURIS_REWARD_RATIO_3_STAR, GameConstants.CAURIS_REWARD_RATIO_2_STAR,
+                "3-star ratio should exceed 2-star ratio.");
+            Assert.Greater(GameConstants.CAURIS_REWARD_RATIO_3_STAR, 1.0f,
+                "3-star ratio must exceed 100% so mastery is rewarded.");
+        }
+
+        [Test]
+        public void CaurisRewards_ConstantsArePositive()
         {
             // Assert
-            Assert.Greater(GameConstants.CAURIS_PER_LEVEL_BASE, 0,
-                "Base cauris per level should be positive.");
-            Assert.Greater(GameConstants.CAURIS_LEVEL_COMPLETE_BONUS, 0,
-                "Level complete bonus should be positive.");
             Assert.Greater(GameConstants.CAURIS_MAMIE_BONUS, 0,
                 "Mamie challenge bonus should be positive.");
             Assert.Greater(GameConstants.CAURIS_REPLAY_3_STARS, 0,
@@ -326,16 +336,6 @@ namespace MamieCuisine.Tests.EditMode
                 "Welcome gift should be positive.");
             Assert.Greater(GameConstants.CAURIS_AD_REWARD, 0,
                 "Ad reward should be positive.");
-        }
-
-        [Test]
-        public void CaurisRewards_MamieBonusIsHighest()
-        {
-            // Assert - Mamie challenge should be the highest single reward
-            Assert.Greater(GameConstants.CAURIS_MAMIE_BONUS, GameConstants.CAURIS_LEVEL_COMPLETE_BONUS,
-                "Mamie bonus should be higher than level complete bonus.");
-            Assert.Greater(GameConstants.CAURIS_MAMIE_BONUS, GameConstants.CAURIS_PER_LEVEL_BASE,
-                "Mamie bonus should be higher than base level reward.");
         }
 
         [Test]

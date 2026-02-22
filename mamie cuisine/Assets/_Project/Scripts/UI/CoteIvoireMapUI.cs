@@ -521,34 +521,14 @@ namespace MamieCuisine.UI
 
         private void WireMapNode(MapNodeUI node, Button btn, Text numText, Image icon, Image lockIcon, GameObject glow, Image[] stars)
         {
-            // Use reflection to set private serialized fields at runtime
-            var t = typeof(MapNodeUI);
-            SetField(t, node, "_nodeButton", btn);
-            SetField(t, node, "_levelNumberText", numText);
-            SetField(t, node, "_nodeIcon", icon);
-            SetField(t, node, "_lockIcon", lockIcon);
-            SetField(t, node, "_glowEffect", glow);
-            SetField(t, node, "_starImages", stars);
+            // Use public Wire() instead of reflection — safe on IL2CPP/iOS
+            node.Wire(btn, numText, icon, stars, lockIcon, glow);
         }
 
         private void WirePopup(LevelInfoPopupUI popup, GameObject panel, Text levelText, Text dishText, Text cityText, Text scoreText, Button playBtn, Button closeBtn, Image[] stars)
         {
-            var t = typeof(LevelInfoPopupUI);
-            SetField(t, popup, "_popupPanel", panel);
-            SetField(t, popup, "_levelNumberText", levelText);
-            SetField(t, popup, "_dishNameText", dishText);
-            SetField(t, popup, "_cityNameText", cityText);
-            SetField(t, popup, "_bestScoreText", scoreText);
-            SetField(t, popup, "_playButton", playBtn);
-            SetField(t, popup, "_closeButton", closeBtn);
-            SetField(t, popup, "_starImages", stars);
-        }
-
-        private static void SetField(System.Type type, object obj, string fieldName, object value)
-        {
-            var field = type.GetField(fieldName, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            if (field != null)
-                field.SetValue(obj, value);
+            // Use public Wire() instead of reflection — safe on IL2CPP/iOS
+            popup.Wire(panel, levelText, dishText, cityText, scoreText, null, playBtn, closeBtn, stars);
         }
 
         #endregion
