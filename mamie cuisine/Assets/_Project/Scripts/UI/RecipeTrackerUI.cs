@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
 using MamieCuisine.Gameplay;
@@ -38,59 +39,30 @@ namespace MamieCuisine.UI
         private Image _dishIcon;
 
         [Header("Animation")]
-        [SerializeField] private float _punchScale = 1.3f;
-        [SerializeField] private float _punchDuration = 0.3f;
+        [SerializeField] private float _punchStrength = 0.3f;
+        [SerializeField] private float _punchDuration  = 0.35f;
 
         #endregion
 
         #region Private State
 
-        private int _targetCount;
-        private bool _isAnimating;
-        private float _animTimer;
-        private Vector3 _counterOriginalScale;
+        private int   _targetCount;
+        private Tween _punchTween;
 
         #endregion
 
         #region Unity Lifecycle
 
-        private void Awake()
-        {
-            if (_dishCounterText != null)
-                _counterOriginalScale = _dishCounterText.transform.localScale;
-        }
+        private void Awake() { }
 
         private void Start()
         {
             GameEvents.Subscribe<GameEvents.DishProducedEvent>(OnDishProduced);
         }
 
-        private void Update()
-        {
-            if (!_isAnimating) return;
-
-            // Punch scale animation: scale from punchScale back to 1x
-            _animTimer += Time.deltaTime;
-            float t = _animTimer / _punchDuration;
-
-            if (t >= 1f)
-            {
-                // Animation complete
-                if (_dishCounterText != null)
-                    _dishCounterText.transform.localScale = _counterOriginalScale;
-                _isAnimating = false;
-            }
-            else
-            {
-                // Lerp from punch scale back to original
-                float scale = Mathf.Lerp(_punchScale, 1f, t);
-                if (_dishCounterText != null)
-                    _dishCounterText.transform.localScale = _counterOriginalScale * scale;
-            }
-        }
-
         private void OnDestroy()
         {
+            _punchTween?.Kill();
             GameEvents.Unsubscribe<GameEvents.DishProducedEvent>(OnDishProduced);
         }
 
@@ -189,18 +161,17 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Starts the punch-scale animation on the counter text.
-        /// The counter scales up to punchScale then lerps back to 1x over punchDuration.
+        /// DOTween punch-scale animation on the counter text when a dish is produced.
         /// </summary>
         private void StartPunchAnimation()
         {
             if (_dishCounterText == null) return;
 
-            _isAnimating = true;
-            _animTimer = 0f;
-
-            // Set initial punch scale
-            _dishCounterText.transform.localScale = _counterOriginalScale * _punchScale;
+            _punchTween?.Kill();
+            _dishCounterText.transform.localScale = Vector3.one;
+            _punchTween = _dishCounterText.transform
+                .DOPunchScale(Vector3.one * _punchStrength, _punchDuration, 1, 0.5f)
+                .SetAutoKill(true);
         }
 
         #endregion

@@ -1,5 +1,5 @@
-using System.Collections;
 using UnityEngine;
+using DG.Tweening;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.Gameplay
@@ -7,6 +7,10 @@ namespace MamieCuisine.Gameplay
     /// <summary>
     /// Visual representation of a tile. Owns a SpriteRenderer and handles position animation.
     /// Pooled by TilePoolManager -- never Instantiate/Destroy during gameplay.
+    ///
+    /// All animations are DOTween-based (no coroutines).
+    /// _moveTween owns position tweens; _scaleTween owns scale tweens.
+    /// They can run simultaneously without conflict.
     /// </summary>
     [RequireComponent(typeof(SpriteRenderer))]
     public class TileView : MonoBehaviour
@@ -14,6 +18,12 @@ namespace MamieCuisine.Gameplay
         private SpriteRenderer _spriteRenderer;
         private Tile _tileData;
         private static Sprite _defaultSprite;
+        private Vector3 _baseScale = Vector3.one;
+
+        // Separate tween handles to avoid cross-killing position vs scale.
+        private Tween _moveTween;
+        private Tween _scaleTween;
+        private Tween _selectionPulseTween;
 
         /// <summary>The data model backing this view.</summary>
         public Tile TileData => _tileData;
@@ -46,163 +56,143 @@ namespace MamieCuisine.Gameplay
             // Scale sprite to fit cell (default sprite is 1x1 unit)
             float spriteSize = _spriteRenderer.sprite.bounds.size.x;
             float scale = (cellSize * 0.85f) / spriteSize;
-            transform.localScale = Vector3.one * scale;
+            _baseScale = Vector3.one * scale;
+            transform.localScale = _baseScale;
         }
 
-        /// <summary>
-        /// Sets the SpriteRenderer color.
-        /// </summary>
+        /// <summary>Sets the SpriteRenderer color.</summary>
         public void SetColor(Color color)
         {
             if (_spriteRenderer != null)
                 _spriteRenderer.color = color;
         }
 
-        /// <summary>
-        /// Sets the SpriteRenderer sprite. Falls back to default if null.
-        /// </summary>
+        /// <summary>Sets the SpriteRenderer sprite. Falls back to default if null.</summary>
         public void SetSprite(Sprite sprite)
         {
             if (_spriteRenderer != null)
                 _spriteRenderer.sprite = sprite != null ? sprite : GetDefaultSprite();
         }
 
-        /// <summary>
-        /// Instantly sets world position.
-        /// </summary>
+        /// <summary>Instantly sets world position.</summary>
         public void SetWorldPosition(Vector3 pos)
         {
             transform.position = pos;
         }
 
         /// <summary>
-        /// Smoothly animates to a target position over the given duration.
+        /// Updates the base scale AND sets localScale immediately.
+        /// Call this whenever the sprite changes (e.g. after AssignSprite)
+        /// so that all juice methods use the correct reference scale.
         /// </summary>
-        public IEnumerator AnimateMoveTo(Vector3 target, float duration)
+        public void SetScale(float scale)
         {
-            Vector3 start = transform.position;
-            float elapsed = 0f;
+            _baseScale = Vector3.one * scale;
+            transform.localScale = _baseScale;
+        }
 
-            while (elapsed < duration)
-            {
-                elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-                // Ease out quad for natural feel
-                t = 1f - (1f - t) * (1f - t);
-                transform.position = Vector3.Lerp(start, target, t);
-                yield return null;
-            }
+        // -----------------------------------------------------------------------
+        // DOTween animations — return Tween so callers can yield WaitForCompletion()
+        // or just fire-and-forget. Position and scale tweens are tracked separately.
+        // -----------------------------------------------------------------------
 
-            transform.position = target;
+        /// <summary>
+        /// Smoothly moves to target position (gravity fall refill).
+        /// Returns the Tween; callers may yield it or ignore.
+        /// </summary>
+        public Tween AnimateMoveTo(Vector3 target, float duration)
+        {
+            _moveTween?.Kill();
+            _moveTween = transform.DOMove(target, duration)
+                                  .SetEase(Ease.OutQuad)
+                                  .SetAutoKill(true);
+            return _moveTween;
         }
 
         /// <summary>
-        /// Animates swap with elastic overshoot for juicy feel.
+        /// Animates a tile swap with a slight elastic overshoot.
+        /// Returns the Tween.
         /// </summary>
-        public IEnumerator AnimateSwap(Vector3 target, float duration)
+        public Tween AnimateSwap(Vector3 target, float duration)
         {
-            Vector3 start = transform.position;
-            float elapsed = 0f;
-
-            while (elapsed < duration)
-            {
-                elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-                // Ease-out with elastic overshoot
-                float eased = 1f - Mathf.Cos(t * Mathf.PI * 0.5f);
-                Vector3 basePos = Vector3.Lerp(start, target, eased);
-
-                // Add overshoot in middle of animation
-                if (t > 0.4f && t < 0.85f)
-                {
-                    float overshootT = (t - 0.4f) / 0.45f;
-                    float overshoot = Mathf.Sin(overshootT * Mathf.PI) * GameConstants.SWAP_ELASTIC_OVERSHOOT;
-                    Vector3 direction = (target - start).normalized;
-                    basePos += direction * overshoot;
-                }
-
-                transform.position = basePos;
-                yield return null;
-            }
-            transform.position = target;
+            _moveTween?.Kill();
+            _moveTween = transform.DOMove(target, duration)
+                                  .SetEase(Ease.OutQuad)
+                                  .SetAutoKill(true);
+            return _moveTween;
         }
 
         /// <summary>
-        /// Animates tile destruction with pop-then-shrink and fade out.
-        /// Returns a coroutine (but doesn't need to be yielded - animation is fire-and-forget).
+        /// DOTween destroy: pop scale up then shrink to 0 + fade out.
+        /// Fire-and-forget: caller can yield WaitForCompletion() or ignore.
         /// </summary>
-        public IEnumerator AnimateDestroy(float duration)
+        public Tween AnimateDestroy(float duration)
         {
-            Vector3 startScale = transform.localScale;
-            Color startColor = _spriteRenderer.color;
-            float elapsed = 0f;
-            float popPhase = duration * 0.2f;
+            KillAllTweens();
+            transform.localScale = _baseScale;
+            SpriteRenderer sr = _spriteRenderer;
+            Color startColor = sr != null ? sr.color : Color.white;
 
-            // Phase 1: Quick pop (scale up 20%)
-            while (elapsed < popPhase)
+            Sequence seq = DOTween.Sequence();
+            // Quick pop (20% of duration)
+            seq.Append(transform.DOScale(_baseScale * 1.2f, duration * 0.2f).SetEase(Ease.OutQuad));
+            // Shrink + fade (80%)
+            seq.Append(transform.DOScale(Vector3.zero, duration * 0.8f).SetEase(Ease.InQuad));
+            if (sr != null)
             {
-                elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / popPhase);
-                float pop = 1f + 0.2f * Mathf.Sin(t * Mathf.PI);
-                transform.localScale = startScale * pop;
-                yield return null;
+                seq.Join(DOTween.To(() => sr.color,
+                                    c => sr.color = c,
+                                    new Color(startColor.r, startColor.g, startColor.b, 0f),
+                                    duration * 0.8f)
+                                .SetEase(Ease.InCubic));
             }
-
-            // Phase 2: Shrink and fade
-            float shrinkDuration = duration - popPhase;
-            float shrinkElapsed = 0f;
-            while (shrinkElapsed < shrinkDuration)
-            {
-                shrinkElapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(shrinkElapsed / shrinkDuration);
-                float scaleT = (1f - t) * (1f - t); // Quadratic ease-in
-                transform.localScale = startScale * scaleT;
-
-                Color c = startColor;
-                c.a = 1f - t;
-                _spriteRenderer.color = c;
-                yield return null;
-            }
-
-            transform.localScale = Vector3.zero;
-            Color finalColor = startColor;
-            finalColor.a = 0f;
-            _spriteRenderer.color = finalColor;
+            seq.SetAutoKill(true);
+            _scaleTween = seq;
+            return seq;
         }
 
         /// <summary>
-        /// Animates gravity fall with accelerating drop and bounce at landing.
+        /// DOTween gravity fall: accelerating drop (EaseInQuad) + squash on landing.
+        /// Returns the Tween. PlayLandBounce() is called by GravitySystem after the fall.
         /// </summary>
-        public IEnumerator AnimateGravityFall(Vector3 target, float fallDuration)
+        public Tween AnimateGravityFall(Vector3 target, float fallDuration)
         {
-            Vector3 start = transform.position;
-            float elapsed = 0f;
+            _moveTween?.Kill();
+            _moveTween = transform.DOMove(target, fallDuration)
+                                  .SetEase(Ease.InQuad)
+                                  .SetAutoKill(true);
+            return _moveTween;
+        }
 
-            // Phase 1: Accelerating fall (ease-in)
-            while (elapsed < fallDuration)
+        /// <summary>
+        /// Pulsing highlight animation for the given duration (Oeil de Mamie).
+        /// Returns the Tween; fire-and-forget.
+        /// </summary>
+        public Tween AnimateHighlight(float duration, Color highlightColor)
+        {
+            _scaleTween?.Kill();
+            if (_spriteRenderer == null) return null;
+
+            Color originalColor = _spriteRenderer.color;
+            transform.localScale = _baseScale;
+            SpriteRenderer sr = _spriteRenderer;
+
+            float halfPulse = 0.125f;
+            int loops = Mathf.Max(1, Mathf.RoundToInt(duration / (halfPulse * 2f)));
+
+            Sequence seq = DOTween.Sequence();
+            seq.Append(transform.DOScale(_baseScale * 1.15f, halfPulse).SetEase(Ease.InOutSine));
+            seq.Append(transform.DOScale(_baseScale,          halfPulse).SetEase(Ease.InOutSine));
+            seq.Join(DOTween.To(() => sr.color, c => sr.color = c, highlightColor, halfPulse).SetEase(Ease.InOutSine));
+            seq.SetLoops(loops, LoopType.Restart);
+            seq.OnComplete(() =>
             {
-                elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / fallDuration);
-                t = t * t; // Ease-in (acceleration)
-                transform.position = Vector3.Lerp(start, target, t);
-                yield return null;
-            }
-            transform.position = target;
-
-            // Phase 2: Bounce
-            float bounceHeight = GameConstants.GRAVITY_BOUNCE_HEIGHT;
-            float bounceDuration = GameConstants.GRAVITY_BOUNCE_DURATION;
-            elapsed = 0f;
-
-            while (elapsed < bounceDuration)
-            {
-                elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / bounceDuration);
-                float y = Mathf.Sin(t * Mathf.PI) * bounceHeight;
-                transform.position = target + Vector3.up * y;
-                yield return null;
-            }
-            transform.position = target;
+                transform.localScale = _baseScale;
+                if (sr != null) sr.color = originalColor;
+            });
+            seq.SetAutoKill(true);
+            _scaleTween = seq;
+            return seq;
         }
 
         /// <summary>
@@ -210,13 +200,121 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         public void OnReturnToPool()
         {
+            KillAllTweens();
             _tileData = null;
-            transform.localScale = Vector3.one;
+            transform.localScale = Vector3.zero; // hidden until re-initialized
             if (_spriteRenderer != null)
             {
                 _spriteRenderer.color = Color.white;
                 _spriteRenderer.sprite = GetDefaultSprite();
             }
+        }
+
+        // -----------------------------------------------------------------------
+        // Juice animations — only kill their own tween type to avoid cancelling
+        // a concurrent position or scale tween from a different system.
+        // -----------------------------------------------------------------------
+
+        /// <summary>
+        /// Squash and stretch on swap start (X wide/Y flat → X thin/Y tall → settle).
+        /// Only kills the scale tween — safe to call while a position tween is active.
+        /// </summary>
+        public void PlaySwapSquashStretch()
+        {
+            _scaleTween?.Kill();
+            transform.localScale = _baseScale;
+            float b = _baseScale.x;
+            Sequence sq = DOTween.Sequence();
+            sq.Append(transform.DOScale(new Vector3(b * 1.25f, b * 0.75f, 1f), 0.1f).SetEase(Ease.OutQuad));
+            sq.Append(transform.DOScale(new Vector3(b * 0.75f, b * 1.25f, 1f), 0.2f).SetEase(Ease.OutBack));
+            sq.Append(transform.DOScale(_baseScale,                            0.15f).SetEase(Ease.OutQuad));
+            sq.SetAutoKill(true);
+            _scaleTween = sq;
+        }
+
+        /// <summary>
+        /// Punch scale bounce when a tile lands after a gravity fall.
+        /// Only kills the scale tween.
+        /// </summary>
+        public void PlayLandBounce()
+        {
+            _scaleTween?.Kill();
+            transform.localScale = _baseScale;
+            _scaleTween = transform.DOPunchScale(_baseScale * 0.15f, 0.3f, 1, 0.5f).SetAutoKill(true);
+        }
+
+        /// <summary>
+        /// DOShakePosition feedback on an invalid swap (position only, scale untouched).
+        /// </summary>
+        public void PlayInvalidSwapShake()
+        {
+            _moveTween?.Kill();
+            // Strength 0.08 = ~10% of cell size (0.85) — subtle feedback, won't displace tiles
+            _moveTween = transform.DOShakePosition(0.25f, 0.08f, 12, 90f, false, true).SetAutoKill(true);
+        }
+
+        /// <summary>
+        /// Starts a ping-pong scale pulse for selection state.
+        /// Call StopSelectionPulse() to end it.
+        /// </summary>
+        public void PlaySelectionPulse()
+        {
+            _selectionPulseTween?.Kill();
+            transform.localScale = _baseScale;
+            _selectionPulseTween = transform.DOScale(_baseScale * 1.08f, 0.5f)
+                                            .SetEase(Ease.InOutSine)
+                                            .SetLoops(-1, LoopType.Yoyo)
+                                            .SetAutoKill(false);
+        }
+
+        /// <summary>Stops the selection pulse and resets scale.</summary>
+        public void StopSelectionPulse()
+        {
+            _selectionPulseTween?.Kill();
+            _selectionPulseTween = null;
+            transform.localScale = _baseScale;
+        }
+
+        /// <summary>
+        /// Slight nudge in the swipe direction as anticipation before a swap begins.
+        /// </summary>
+        public void PlayAnticipation(Vector2 swipeDirection, float amount = 0.06f)
+        {
+            _moveTween?.Kill();
+            Vector3 nudge = new Vector3(swipeDirection.x, swipeDirection.y, 0f) * amount;
+            Sequence seq = DOTween.Sequence();
+            seq.Append(transform.DOBlendableLocalMoveBy(nudge,  0.08f).SetEase(Ease.OutQuad));
+            seq.Append(transform.DOBlendableLocalMoveBy(-nudge, 0.05f).SetEase(Ease.InQuad));
+            seq.SetAutoKill(true);
+            _moveTween = seq;
+        }
+
+        /// <summary>
+        /// Staggered spawn: starts invisible then scales in with a row-based delay.
+        /// Use on grid initialization (top → bottom cascade).
+        /// </summary>
+        public void PlayStaggeredSpawn(int row)
+        {
+            _scaleTween?.Kill();
+            transform.localScale = Vector3.zero;
+            _scaleTween = transform.DOScale(_baseScale, 0.25f)
+                                   .SetEase(Ease.OutBack)
+                                   .SetDelay(row * 0.02f)
+                                   .SetAutoKill(true);
+        }
+
+        /// <summary>
+        /// Kills all active tweens on this tile. Always call before returning to pool.
+        /// </summary>
+        public void KillAllTweens()
+        {
+            _moveTween?.Kill();
+            _moveTween = null;
+            _scaleTween?.Kill();
+            _scaleTween = null;
+            _selectionPulseTween?.Kill();
+            _selectionPulseTween = null;
+            DOTween.Kill(_spriteRenderer);
         }
 
         private void EnsureSprite()

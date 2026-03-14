@@ -354,21 +354,10 @@ namespace MamieCuisine.UI
         /// <summary>
         /// Called when "Continuer" button is clicked.
         /// Invokes the callback with the selected power-up and legendary.
-        /// Consumes the selected items from inventory.
+        /// Inventory consumption is handled by LevelFlowManager.OnPowerUpSelected().
         /// </summary>
         private void OnContinueClicked()
         {
-            // Consume selected items from inventory
-            if (_selectedPowerUp != PowerUpType.None)
-            {
-                InventoryManager.ConsumePowerUp(_selectedPowerUp);
-            }
-
-            if (_selectedLegendary != LegendaryIngredientType.None)
-            {
-                InventoryManager.ConsumeLegendary(_selectedLegendary);
-            }
-
             if (_enableDebugLogs)
             {
                 Debug.Log($"[PowerUpSelectionUI] Selection confirmed: PowerUp={_selectedPowerUp}, Legendary={_selectedLegendary}");

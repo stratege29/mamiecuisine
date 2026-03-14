@@ -42,7 +42,7 @@ namespace MamieCuisine.Gameplay
 
             if (_dishTracker != null)
             {
-                _dishTracker.DishMultiplier = GameConstants.SEL_DU_VILLAGE_DISH_MULTIPLIER;
+                _dishTracker.AddMultiplier("sel_du_village", GameConstants.SEL_DU_VILLAGE_DISH_MULTIPLIER);
             }
 
             GameEvents.Publish(new GameEvents.LegendaryActivatedEvent
@@ -80,10 +80,10 @@ namespace MamieCuisine.Gameplay
 
             if (_dishTracker != null)
             {
-                _dishTracker.DishMultiplier = 1;
+                _dishTracker.RemoveMultiplier("sel_du_village");
             }
 
-            Debug.Log("[SelDuVillageEffect] Deactivated: dish multiplier reset to 1");
+            Debug.Log("[SelDuVillageEffect] Deactivated: sel_du_village multiplier removed");
         }
     }
 }

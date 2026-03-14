@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
 
@@ -37,6 +38,9 @@ namespace MamieCuisine.UI
         private float _currentDuration;
         private bool _isShaking;
         private Vector3 _originalPosition;
+
+        // Phase 1: DOTween sequence replaces manual Update loop
+        private Sequence _dotweenSequence;
 
         private void Start()
         {
@@ -100,32 +104,32 @@ namespace MamieCuisine.UI
         private void OnDestroy()
         {
             GameEvents.Unsubscribe<GameEvents.CascadeComboEvent>(OnCascadeCombo);
+            _dotweenSequence?.Kill();
         }
 
         private void OnCascadeCombo(GameEvents.CascadeComboEvent evt)
         {
             if (_comboText == null) return;
 
+            _dotweenSequence?.Kill();
             _comboText.gameObject.SetActive(true);
+            _isShaking = false;
 
             if (evt.IsMegaCombo)
             {
-                // DJAKOUADJO! - mega combo (x5+)
-                _comboText.text = "DJAKOUADJO!!";
+                _comboText.text     = "DJAKOUADJO!!";
                 _comboText.fontSize = _megaFontSize;
-                _comboText.color = _megaColor;
-                _currentDuration = _megaDuration;
-                _isShaking = true;
-                _originalPosition = _comboText.rectTransform.localPosition;
+                _comboText.color    = _megaColor;
+                _currentDuration    = _megaDuration;
+                _isShaking          = true;
+                _originalPosition   = _comboText.rectTransform.localPosition;
             }
             else
             {
-                // Normal combo (x3, x4)
-                _comboText.text = $"COMBO x{evt.CascadeDepth}!";
+                _comboText.text     = $"COMBO x{evt.CascadeDepth}!";
                 _comboText.fontSize = _comboFontSize;
-                _comboText.color = _comboColor;
-                _currentDuration = _comboDuration;
-                _isShaking = false;
+                _comboText.color    = _comboColor;
+                _currentDuration    = _comboDuration;
             }
 
             // Show bonus points
@@ -135,6 +139,45 @@ namespace MamieCuisine.UI
                 _bonusPointsText.gameObject.SetActive(true);
             }
 
+            // Phase 1: DOTween entrance — scale 0 → peak → 1 then fade out
+            float peak = evt.IsMegaCombo ? 1.8f : 1.5f;
+            _comboText.rectTransform.localScale = Vector3.zero;
+            if (_canvasGroup != null) _canvasGroup.alpha = 1f;
+
+            _dotweenSequence = DOTween.Sequence();
+            // Punch-in
+            _dotweenSequence.Append(
+                _comboText.rectTransform.DOScale(Vector3.one * peak, _currentDuration * 0.12f)
+                          .SetEase(Ease.OutQuad));
+            _dotweenSequence.Append(
+                _comboText.rectTransform.DOScale(Vector3.one, _currentDuration * 0.15f)
+                          .SetEase(Ease.OutBack));
+            // Mega: shake
+            if (evt.IsMegaCombo && _canvasGroup != null)
+            {
+                _dotweenSequence.Join(
+                    _comboText.rectTransform
+                              .DOShakePosition(_currentDuration * 0.6f, _shakeIntensity, 20, 90f, false, true)
+                              .SetAutoKill(true));
+            }
+            // Fade out in last 30%
+            float holdTime = _currentDuration * 0.55f;
+            float fadeTime = _currentDuration * 0.30f;
+            _dotweenSequence.AppendInterval(holdTime);
+            if (_canvasGroup != null)
+                _dotweenSequence.Append(
+                    DOTween.To(() => _canvasGroup.alpha, a => _canvasGroup.alpha = a, 0f, fadeTime)
+                           .SetEase(Ease.Linear));
+            _dotweenSequence.SetAutoKill(true)
+                            .OnComplete(() =>
+                            {
+                                _comboText.gameObject.SetActive(false);
+                                _comboText.rectTransform.localScale = Vector3.one;
+                                if (_bonusPointsText != null)
+                                    _bonusPointsText.gameObject.SetActive(false);
+                            });
+
+            // Keep legacy timer in sync so Update() coroutine path still works
             _timer = _currentDuration;
         }
     }

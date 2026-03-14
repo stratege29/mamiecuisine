@@ -7,15 +7,10 @@ namespace MamieCuisine.UI
 {
     /// <summary>
     /// Defeat screen displayed when a level is failed.
-    /// Shows:
-    ///   - Failure message based on KitchenEndReason
-    ///   - Final score
-    ///   - Three retry options:
-    ///     - "Recommencer la Cuisine" - Retry kitchen phase only
-    ///     - "Recommencer le Marché" - Retry entire level from market
-    ///     - "Retour à la carte" - Exit to world map
     ///
-    /// Receives data via ShowDefeat(DefeatData) SendMessage call.
+    /// Kitchen defeat → shows _retryKitchenButton + _retryMarketButton
+    /// Beverage defeat → shows _retryBeverageButton + _retryMarketButton
+    ///                   (hides _retryKitchenButton)
     /// </summary>
     public class DefeatScreenUI : MonoBehaviour
     {
@@ -25,8 +20,13 @@ namespace MamieCuisine.UI
         [SerializeField] private TextMeshProUGUI _messageText;
         [SerializeField] private TextMeshProUGUI _scoreText;
 
-        [Header("Buttons")]
+        [Header("Buttons — Kitchen defeat")]
         [SerializeField] private Button _retryKitchenButton;
+
+        [Header("Buttons — Beverage defeat")]
+        [SerializeField] private Button _retryBeverageButton;
+
+        [Header("Buttons — Always visible")]
         [SerializeField] private Button _retryMarketButton;
         [SerializeField] private Button _returnToMapButton;
 
@@ -45,6 +45,9 @@ namespace MamieCuisine.UI
             if (_retryKitchenButton != null)
                 _retryKitchenButton.onClick.AddListener(OnRetryKitchenClicked);
 
+            if (_retryBeverageButton != null)
+                _retryBeverageButton.onClick.AddListener(OnRetryBeverageClicked);
+
             if (_retryMarketButton != null)
                 _retryMarketButton.onClick.AddListener(OnRetryMarketClicked);
 
@@ -56,6 +59,9 @@ namespace MamieCuisine.UI
         {
             if (_retryKitchenButton != null)
                 _retryKitchenButton.onClick.RemoveListener(OnRetryKitchenClicked);
+
+            if (_retryBeverageButton != null)
+                _retryBeverageButton.onClick.RemoveListener(OnRetryBeverageClicked);
 
             if (_retryMarketButton != null)
                 _retryMarketButton.onClick.RemoveListener(OnRetryMarketClicked);
@@ -81,106 +87,81 @@ namespace MamieCuisine.UI
             }
 
             _currentData = data;
+            bool isBeverage = data.StageName == "Beverage";
 
-            // Set message based on failure reason
+            // Message
             if (_messageText != null)
-            {
-                string message = GetFailureMessage(data.Reason);
-                _messageText.text = message;
-            }
+                _messageText.text = isBeverage
+                    ? "Le jus a débordé !"
+                    : GetFailureMessage(data.Reason);
 
-            // Set score
+            // Score
             if (_scoreText != null)
                 _scoreText.text = $"Score: {data.Score}";
 
-            // Show the defeat screen
+            // Show the right retry button, hide the other
+            if (_retryKitchenButton != null)
+                _retryKitchenButton.gameObject.SetActive(!isBeverage);
+
+            if (_retryBeverageButton != null)
+                _retryBeverageButton.gameObject.SetActive(isBeverage);
+
             gameObject.SetActive(true);
 
-            Debug.Log($"[DefeatScreenUI] Defeat displayed: Reason={data.Reason}, Score={data.Score}");
+            Debug.Log($"[DefeatScreenUI] Stage={data.StageName}, isBeverage={isBeverage}");
         }
 
         #endregion
 
         #region Event Handlers
 
-        /// <summary>
-        /// Called when "Recommencer la Cuisine" button is clicked.
-        /// Retries the kitchen phase only (keeps market basket).
-        /// </summary>
         private void OnRetryKitchenClicked()
         {
             Debug.Log("[DefeatScreenUI] Retry Kitchen clicked");
-
-            var flowManager = FindFirstObjectByType<LevelFlowManager>();
-            if (flowManager != null)
-            {
-                flowManager.SendMessage("OnRetryKitchen", SendMessageOptions.DontRequireReceiver);
-            }
-            else
-            {
-                Debug.LogWarning("[DefeatScreenUI] LevelFlowManager not found in scene");
-            }
-
-            gameObject.SetActive(false);
+            SendToFlow("OnRetryKitchen");
         }
 
-        /// <summary>
-        /// Called when "Recommencer le Marché" button is clicked.
-        /// Retries the entire level from the beginning (market phase).
-        /// </summary>
+        private void OnRetryBeverageClicked()
+        {
+            Debug.Log("[DefeatScreenUI] Retry Beverage clicked");
+            SendToFlow("OnRetryBeverage");
+        }
+
         private void OnRetryMarketClicked()
         {
             Debug.Log("[DefeatScreenUI] Retry Market clicked");
-
-            var flowManager = FindFirstObjectByType<LevelFlowManager>();
-            if (flowManager != null)
-            {
-                flowManager.SendMessage("OnRetryMarket", SendMessageOptions.DontRequireReceiver);
-            }
-            else
-            {
-                Debug.LogWarning("[DefeatScreenUI] LevelFlowManager not found in scene");
-            }
-
-            gameObject.SetActive(false);
+            SendToFlow("OnRetryMarket");
         }
 
-        /// <summary>
-        /// Called when "Retour à la carte" button is clicked.
-        /// Returns to the world map without retrying.
-        /// </summary>
         private void OnReturnToMapClicked()
         {
             Debug.Log("[DefeatScreenUI] Return to Map clicked");
-
-            var flowManager = FindFirstObjectByType<LevelFlowManager>();
-            if (flowManager != null)
-            {
-                flowManager.SendMessage("OnReturnToMap", SendMessageOptions.DontRequireReceiver);
-            }
-            else
-            {
-                Debug.LogWarning("[DefeatScreenUI] LevelFlowManager not found in scene");
-            }
-
-            gameObject.SetActive(false);
+            SendToFlow("OnReturnToMap");
         }
 
         #endregion
 
         #region Helpers
 
-        /// <summary>
-        /// Returns a localized failure message based on the KitchenEndReason.
-        /// </summary>
+        private void SendToFlow(string method)
+        {
+            var flowManager = FindFirstObjectByType<LevelFlowManager>();
+            if (flowManager != null)
+                flowManager.SendMessage(method, SendMessageOptions.DontRequireReceiver);
+            else
+                Debug.LogWarning("[DefeatScreenUI] LevelFlowManager not found");
+
+            gameObject.SetActive(false);
+        }
+
         private string GetFailureMessage(KitchenEndReason reason)
         {
             return reason switch
             {
                 KitchenEndReason.FireExtinguished => "Le feu s'est éteint !",
-                KitchenEndReason.NoMovesLeft => "Plus de coups possibles !",
-                KitchenEndReason.Manual => "Niveau abandonné",
-                _ => "Échec..."
+                KitchenEndReason.NoMovesLeft     => "Plus de coups possibles !",
+                KitchenEndReason.Manual          => "Niveau abandonné",
+                _                                => "Échec..."
             };
         }
 

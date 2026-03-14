@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using DG.Tweening;
 using MamieCuisine.Core;
 
 namespace MamieCuisine.UI
@@ -74,6 +75,16 @@ namespace MamieCuisine.UI
         [SerializeField] [Tooltip("Optional particle system for ember/spark effect")]
         private ParticleSystem _emberParticles;
 
+        [Header("Phase 1 UI/UX: DOTween Enhancements")]
+        [SerializeField] [Tooltip("Image overlay for hot-zone glow pulse")]
+        private Image _glowOverlay;
+        [SerializeField] private float _glowPulsePeriod = 0.7f;
+        [SerializeField] private float _glowMaxAlpha    = 0.5f;
+        [SerializeField] private float _hotThreshold    = 0.80f;
+        [SerializeField] private float _dangerThreshold = 0.20f;
+        [SerializeField] private float _shakeInterval   = 2.5f;
+        [SerializeField] private float _shakeStrength   = 8f;
+
         #endregion
 
         #region Private State
@@ -89,17 +100,32 @@ namespace MamieCuisine.UI
         // Sprint 11: Flame animation
         private Vector3 _flameBasePos;
 
+        // Phase 1 UI/UX: DOTween state
+        private Tween _glowTween;
+        private bool _isHotGlowing;
+        private bool _isDangerShaking;
+        private float _nextShakeTime;
+        private RectTransform _rectTransform;
+
         #endregion
 
         #region Unity Lifecycle
 
         private void Start()
         {
+            _rectTransform = GetComponent<RectTransform>();
+
             GameEvents.Subscribe<GameEvents.FireGaugeChangedEvent>(OnFireGaugeChanged);
             GameEvents.Subscribe<GameEvents.FireZoneLabelEvent>(OnFireZoneLabel);
 
             if (_dangerOverlay != null)
                 _dangerOverlay.gameObject.SetActive(false);
+
+            if (_glowOverlay != null)
+            {
+                Color c = _glowOverlay.color; c.a = 0f;
+                _glowOverlay.color = c;
+            }
 
             if (_zoneLabelText != null)
                 _zoneLabelText.gameObject.SetActive(false);
@@ -142,6 +168,14 @@ namespace MamieCuisine.UI
                 _dangerOverlay.color = color;
             }
 
+            // Phase 1: periodic shake in danger zone
+            if (_isDangerShaking && _rectTransform != null && Time.time >= _nextShakeTime)
+            {
+                _rectTransform.DOShakePosition(0.3f, _shakeStrength, 20, 90f, false, true)
+                              .SetAutoKill(true);
+                _nextShakeTime = Time.time + _shakeInterval;
+            }
+
             // Sprint 10: Zone label fade out
             if (_zoneLabelTimer > 0f)
             {
@@ -180,6 +214,8 @@ namespace MamieCuisine.UI
         {
             GameEvents.Unsubscribe<GameEvents.FireGaugeChangedEvent>(OnFireGaugeChanged);
             GameEvents.Unsubscribe<GameEvents.FireZoneLabelEvent>(OnFireZoneLabel);
+            _glowTween?.Kill();
+            if (_rectTransform != null) _rectTransform.DOKill();
         }
 
         #endregion
@@ -218,6 +254,25 @@ namespace MamieCuisine.UI
                     _dangerOverlay.gameObject.SetActive(inDanger);
             }
 
+            // Phase 1: hot-zone glow pulse (> 80%)
+            bool nowHot = evt.NormalizedValue > _hotThreshold;
+            if (nowHot && !_isHotGlowing)
+                StartHotGlowPulse();
+            else if (!nowHot && _isHotGlowing)
+                StopHotGlowPulse();
+
+            // Phase 1: danger zone periodic shake (< 20%)
+            bool nowDangerShake = evt.NormalizedValue < _dangerThreshold;
+            if (nowDangerShake && !_isDangerShaking)
+            {
+                _isDangerShaking = true;
+                _nextShakeTime   = Time.time + 0.5f;
+            }
+            else if (!nowDangerShake)
+            {
+                _isDangerShaking = false;
+            }
+
             // Sprint 14: Scale ember particle emission by fire zone
             if (_emberParticles != null)
             {
@@ -254,6 +309,32 @@ namespace MamieCuisine.UI
         #endregion
 
         #region Helpers
+
+        private void StartHotGlowPulse()
+        {
+            if (_glowOverlay == null) return;
+            _glowTween?.Kill();
+            Color c = _glowOverlay.color; c.a = 0f; _glowOverlay.color = c;
+            Image overlay = _glowOverlay;
+            _glowTween = DOTween.To(() => overlay.color.a,
+                                    a => { Color col = overlay.color; col.a = a; overlay.color = col; },
+                                    _glowMaxAlpha, _glowPulsePeriod)
+                                .SetEase(Ease.InOutSine)
+                                .SetLoops(-1, LoopType.Yoyo)
+                                .SetAutoKill(false);
+            _isHotGlowing = true;
+        }
+
+        private void StopHotGlowPulse()
+        {
+            _glowTween?.Kill();
+            _glowTween = null;
+            _isHotGlowing = false;
+            if (_glowOverlay != null)
+            {
+                Color c = _glowOverlay.color; c.a = 0f; _glowOverlay.color = c;
+            }
+        }
 
         /// <summary>
         /// Maps a fire zone name to its display color.

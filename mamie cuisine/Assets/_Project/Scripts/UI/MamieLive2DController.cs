@@ -72,10 +72,10 @@ namespace MamieCuisine.UI
         private float _updateTimer;
         private float _updateInterval;
 
-        // Noms des paramètres Live2D (standard)
+        // Noms des paramètres Live2D (from Mamie_NAN_Clean.cdi3.json)
         private const string PARAM_EYE_L_OPEN = "ParamEyeLOpen";
         private const string PARAM_EYE_R_OPEN = "ParamEyeROpen";
-        private const string PARAM_MOUTH_OPEN_Y = "ParamMouthOpenY";
+        private const string PARAM_MOUTH_OPEN_Y = "ParamMouthForm"; // Model has no MouthOpen, use MouthForm
         private const string PARAM_MOUTH_FORM = "ParamMouthForm";
         private const string PARAM_BROW_L_Y = "ParamBrowLY";
         private const string PARAM_BROW_R_Y = "ParamBrowRY";
@@ -353,6 +353,7 @@ namespace MamieCuisine.UI
         /// </summary>
         private void SetParameter(string paramName, float value)
         {
+            if (_parameterCache == null) return;
             if (_parameterCache.TryGetValue(paramName, out CubismParameter param))
             {
                 param.Value = Mathf.Clamp(value, param.MinimumValue, param.MaximumValue);
@@ -371,6 +372,7 @@ namespace MamieCuisine.UI
         /// </summary>
         private float GetParameter(string paramName)
         {
+            if (_parameterCache == null) return 0f;
             if (_parameterCache.TryGetValue(paramName, out CubismParameter param))
             {
                 return param.Value;

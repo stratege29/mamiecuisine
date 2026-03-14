@@ -21,7 +21,7 @@ namespace MamieCuisine.Gameplay
                 LegendaryIngredientType.Adjovan => new AdjovanEffect(),
                 LegendaryIngredientType.Kankankan => new KankankanEffect(),
                 LegendaryIngredientType.SelDuVillage => new SelDuVillageEffect(),
-                _ => null
+                _ => throw new System.ArgumentException($"Unknown LegendaryIngredientType: {type}")
             };
         }
     }

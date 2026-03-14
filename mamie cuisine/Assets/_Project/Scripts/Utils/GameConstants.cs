@@ -461,6 +461,46 @@ namespace MamieCuisine.Utils
 
         #endregion
 
+        #region Beverage Stage
+
+        public const float BEVERAGE_LIQUID_DROP_PER_MATCH = 0.05f;
+        public const float BEVERAGE_LIQUID_DROP_ICECUBE = 0.15f;
+        public const float BEVERAGE_FREEZE_DURATION = 3f;
+        public const float BEVERAGE_FREEZE_ELAN_COMBO = 5f;
+        public const float BEVERAGE_FREEZE_TORNADE_COMBO = 8f;
+        public const float BEVERAGE_LIQUID_DROP_EXPLOSION_COMBO = 0.30f;
+
+        public const float FAUCET_SPEED_VERY_SLOW = 0.008f;
+        public const float FAUCET_SPEED_SLOW = 0.012f;
+        public const float FAUCET_SPEED_MEDIUM = 0.018f;
+        public const float FAUCET_SPEED_FAST = 0.025f;
+        public const float FAUCET_SPEED_VERY_FAST = 0.035f;
+
+        public const int BEVERAGE_MATCH_3_SCORE = 10;
+        public const int BEVERAGE_MATCH_4_SCORE = 25;
+        public const int BEVERAGE_MATCH_5_SCORE = 50;
+        public const int BEVERAGE_ICECUBE_BONUS = 15;
+        public const int BEVERAGE_RECIPE_COMPLETE_BONUS = 200;
+        public const float BEVERAGE_CASCADE_MULTIPLIER = 1.5f;
+
+        public const float BEVERAGE_STAR_2_LIQUID_THRESHOLD = 0.60f;
+        public const float BEVERAGE_STAR_3_LIQUID_THRESHOLD = 0.40f;
+
+        public const float BEVERAGE_BONUS_1_STAR = 0.10f;
+        public const float BEVERAGE_BONUS_2_STAR = 0.20f;
+        public const float BEVERAGE_BONUS_3_STAR = 0.35f;
+        public const float BEVERAGE_BONUS_FAIL = 0.05f;
+
+        public const float ICECUBE_SPAWN_EASY = 0.20f;
+        public const float ICECUBE_SPAWN_NORMAL = 0.14f;
+        public const float ICECUBE_SPAWN_HARD = 0.11f;
+        public const float ICECUBE_SPAWN_EXPERT = 0.08f;
+
+        public const float BEVERAGE_SCORE_MULTIPLIER = MAMIE_SCORE_MULTIPLIER;
+        public const int CAURIS_BEVERAGE_BONUS = 150;
+
+        #endregion
+
         #region Tutorial
 
         /// <summary>Number of levels that include tutorial guidance (levels 1-3).</summary>
@@ -509,6 +549,15 @@ namespace MamieCuisine.Utils
         #endregion
 
         #region Legendary Ingredient Settings
+
+        /// <summary>Cost to purchase Adjovan legendary ingredient.</summary>
+        public const int COST_LEGENDARY_ADJOVAN = 100;
+
+        /// <summary>Cost to purchase Kankankan legendary ingredient.</summary>
+        public const int COST_LEGENDARY_KANKANKAN = 150;
+
+        /// <summary>Cost to purchase Sel du Village legendary ingredient.</summary>
+        public const int COST_LEGENDARY_SEL_DU_VILLAGE = 120;
 
         /// <summary>Kankankan: duration of fire lock effect in seconds.</summary>
         public const float KANKANKAN_DURATION = 20f;
@@ -846,6 +895,64 @@ namespace MamieCuisine.Utils
 
         /// <summary>Maximum APK size target in MB.</summary>
         public const int MAX_APK_SIZE_MB = 80;
+
+        #endregion
+
+        #region VFX
+
+        /// <summary>Number of pre-warmed instances per VFX type in the pool.</summary>
+        public const int VFX_POOL_SIZE_PER_TYPE = 5;
+
+        /// <summary>Maximum total particles on screen (budget limit).</summary>
+        public const int VFX_MAX_PARTICLES_ON_SCREEN = 200;
+
+        /// <summary>Number of particles in a match burst effect.</summary>
+        public const int VFX_MATCH_BURST_COUNT = 10;
+
+        /// <summary>Duration of match burst particles fade out.</summary>
+        public const float VFX_MATCH_BURST_DURATION = 0.4f;
+
+        /// <summary>Duration of cascade sparkle trail.</summary>
+        public const float VFX_CASCADE_SPARKLE_DURATION = 0.6f;
+
+        /// <summary>Duration of Elan line clear VFX.</summary>
+        public const float VFX_ELAN_LINE_DURATION = 0.3f;
+
+        /// <summary>Duration of Explosion shockwave VFX.</summary>
+        public const float VFX_EXPLOSION_DURATION = 0.35f;
+
+        /// <summary>Duration of Tornade spiral VFX.</summary>
+        public const float VFX_TORNADE_DURATION = 0.5f;
+
+        /// <summary>Number of confetti particles for dish complete celebration.</summary>
+        public const int VFX_DISH_CONFETTI_COUNT = 50;
+
+        /// <summary>Duration of dish complete celebration VFX.</summary>
+        public const float VFX_DISH_COMPLETE_DURATION = 1.5f;
+
+        /// <summary>Screen flash alpha peak for mega combo / dish complete.</summary>
+        public const float VFX_SCREEN_FLASH_ALPHA = 0.3f;
+
+        /// <summary>Screen flash fade out duration.</summary>
+        public const float VFX_SCREEN_FLASH_DURATION = 0.1f;
+
+        /// <summary>Camera zoom amount during cascades (orthographic size reduction).</summary>
+        public const float VFX_CAMERA_ZOOM_AMOUNT = 0.2f;
+
+        /// <summary>Camera zoom duration.</summary>
+        public const float VFX_CAMERA_ZOOM_DURATION = 0.3f;
+
+        /// <summary>Floating text popup duration.</summary>
+        public const float VFX_FLOATING_TEXT_DURATION = 1.0f;
+
+        /// <summary>Floating text float distance in world units.</summary>
+        public const float VFX_FLOATING_TEXT_DISTANCE = 0.8f;
+
+        /// <summary>Pool size for floating text instances.</summary>
+        public const int VFX_FLOATING_TEXT_POOL_SIZE = 8;
+
+        /// <summary>Budget phone particle reduction factor (50% fewer particles).</summary>
+        public const float VFX_BUDGET_PARTICLE_FACTOR = 0.5f;
 
         #endregion
     }

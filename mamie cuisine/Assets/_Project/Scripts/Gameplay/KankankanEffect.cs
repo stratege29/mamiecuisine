@@ -49,10 +49,10 @@ namespace MamieCuisine.Gameplay
             // Pause fire decay to lock the current zone
             _fireGauge.PauseFire();
 
-            // Set dish production multiplier
+            // Set dish production multiplier (stacking-safe)
             if (_dishTracker != null)
             {
-                _dishTracker.DishMultiplier = GameConstants.KANKANKAN_DISH_MULTIPLIER;
+                _dishTracker.AddMultiplier("kankankan", GameConstants.KANKANKAN_DISH_MULTIPLIER);
             }
 
             GameEvents.Publish(new GameEvents.LegendaryActivatedEvent
@@ -94,13 +94,13 @@ namespace MamieCuisine.Gameplay
                 _fireGauge.ResumeFire();
             }
 
-            // Reset dish multiplier
+            // Remove dish multiplier (stacking-safe)
             if (_dishTracker != null)
             {
-                _dishTracker.DishMultiplier = 1;
+                _dishTracker.RemoveMultiplier("kankankan");
             }
 
-            Debug.Log("[KankankanEffect] Deactivated: fire resumed, dish multiplier reset to 1");
+            Debug.Log("[KankankanEffect] Deactivated: fire resumed, kankankan multiplier removed");
         }
     }
 }

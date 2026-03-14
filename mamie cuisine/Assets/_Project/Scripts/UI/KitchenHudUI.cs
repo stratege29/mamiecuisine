@@ -162,11 +162,11 @@ namespace MamieCuisine.UI
 
         private void OnGameStateChanged(GameEvents.GameStateChangedEvent evt)
         {
-            if (evt.NewState == GameState.Kitchen || evt.NewState == GameState.MamieChallenge)
+            if (evt.NewState == GameState.Kitchen)
             {
                 Show();
             }
-            else if (evt.PreviousState == GameState.Kitchen || evt.PreviousState == GameState.MamieChallenge)
+            else if (evt.PreviousState == GameState.Kitchen && evt.NewState != GameState.Kitchen)
             {
                 Hide();
             }

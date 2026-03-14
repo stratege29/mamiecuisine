@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
+using MamieCuisine.Utils;
 
 namespace MamieCuisine.Gameplay
 {
@@ -309,11 +310,19 @@ namespace MamieCuisine.Gameplay
                         destroyedPositions.Add(tile.GridPosition);
                 }
 
-                // Publish match event for SFX/haptics
+                // Build positions array for VFX
+                var positions = new Vector2Int[match.Tiles.Count];
+                for (int i = 0; i < match.Tiles.Count; i++)
+                    positions[i] = match.Tiles[i].GridPosition;
+
+                // Publish match event for SFX/haptics/VFX
+                Vector3 matchCenter = CalculateMatchCenter(match);
                 GameEvents.Publish(new GameEvents.MatchDetectedEvent
                 {
                     MatchType = match.Type.ToString(),
                     TileCount = match.Tiles.Count,
+                    MatchedPositions = positions,
+                    WorldCenter = matchCenter,
                     IsRecipeMatch = false
                 });
 
@@ -389,6 +398,8 @@ namespace MamieCuisine.Gameplay
                         {
                             MatchType = "CaisseDestroyed",
                             TileCount = 1,
+                            MatchedPositions = new[] { adjacent },
+                            WorldCenter = GetGridView().GridToWorldPosition(adjacent),
                             IsRecipeMatch = false
                         });
                     }
@@ -468,6 +479,22 @@ namespace MamieCuisine.Gameplay
                 {
                     Debug.Log($"[MarketGameManager] Activated power-up: {_equippedPowerUp.DisplayName}");
                     UpdateActivationUI();
+
+                    // Highlight tiles for hint power-ups (Oeil de Mamie)
+                    if (_equippedPowerUp.PowerUpType == PowerUpType.OeilDeMamie && _gridController != null)
+                    {
+                        var bestMove = OeilDeMamieEffect.GetLastHighlightPositions();
+                        if (bestMove != null)
+                        {
+                            _gridController.HighlightTiles(bestMove, GameConstants.OEIL_DE_MAMIE_HIGHLIGHT_DURATION);
+                        }
+                    }
+
+                    // Refresh sprites after Melangeur shuffle
+                    if (_equippedPowerUp.PowerUpType == PowerUpType.Melangeur && _gridController != null)
+                    {
+                        _gridController.RefreshAllTileSprites();
+                    }
                 }
             }
         }
@@ -484,9 +511,36 @@ namespace MamieCuisine.Gameplay
                 Debug.Log($"[MarketGameManager] Targeting power-up {_equippedPowerUp.DisplayName} applied on {targets.Length} target(s).");
                 UpdateActivationUI();
 
-                // Trigger cascades after tile destruction/swap
-                StartCoroutine(ProcessSwapCascades());
+                // Sync visual state based on power-up type
+                if (_equippedPowerUp.PowerUpType == PowerUpType.Pilon)
+                {
+                    // Pilon: destroy tile view, then cascade
+                    StartCoroutine(PilonPostActivation(targets[0]));
+                }
+                else if (_equippedPowerUp.PowerUpType == PowerUpType.MainDeMamie && targets.Length >= 2)
+                {
+                    // MainDeMamie: animate swap, then cascade
+                    StartCoroutine(MainDeMamiePostActivation(targets[0], targets[1]));
+                }
+                else
+                {
+                    StartCoroutine(ProcessSwapCascades());
+                }
             }
+        }
+
+        private IEnumerator PilonPostActivation(Vector2Int pos)
+        {
+            var coroutine = _gridController.DestroyTileView(pos);
+            if (coroutine != null)
+                yield return coroutine;
+            yield return StartCoroutine(ProcessSwapCascades());
+        }
+
+        private IEnumerator MainDeMamiePostActivation(Vector2Int posA, Vector2Int posB)
+        {
+            yield return StartCoroutine(_gridController.SwapTileViews(posA, posB));
+            yield return StartCoroutine(ProcessSwapCascades());
         }
 
         private GameObject FindPowerUpSlotsHUDInParent(string canvasNamePrefix)
@@ -540,6 +594,7 @@ namespace MamieCuisine.Gameplay
                 config.Slots[0] = new SlotData
                 {
                     Name = _equippedPowerUp.DisplayName,
+                    Icon = Data.PowerUpTypeHelper.GetIcon(_equippedPowerUp.PowerUpType),
                     MaxUses = _equippedPowerUp.IsPassive ? 0 : _equippedPowerUp.RemainingUses,
                     IsActive = !_equippedPowerUp.IsPassive,
                     OnTap = OnActivePowerUpClicked

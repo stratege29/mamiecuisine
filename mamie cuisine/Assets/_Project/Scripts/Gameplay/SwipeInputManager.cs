@@ -17,6 +17,12 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         public event Action<Vector2Int, Vector2Int> OnSwipeDetected;
 
+        /// <summary>
+        /// Invoked when a tap (short press without swipe) is detected on a grid cell.
+        /// Used by targeting mode (Pilon, Main de Mamie) to select tiles.
+        /// </summary>
+        public event Action<Vector2Int> OnTapDetected;
+
         private GridView _gridView;
         private Camera _mainCamera;
         private float _deadZone;
@@ -100,8 +106,12 @@ namespace MamieCuisine.Gameplay
 
             Vector2 delta = screenPos - _startScreenPos;
 
-            // Check dead zone
-            if (delta.magnitude < _deadZone) return;
+            // Check dead zone - if within dead zone, it's a tap not a swipe
+            if (delta.magnitude < _deadZone)
+            {
+                OnTapDetected?.Invoke(_startGridPos);
+                return;
+            }
 
             // Determine swipe direction (largest axis)
             Vector2Int direction;

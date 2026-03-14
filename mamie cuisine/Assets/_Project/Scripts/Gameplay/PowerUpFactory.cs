@@ -27,7 +27,7 @@ namespace MamieCuisine.Gameplay
                 PowerUpType.MainDeMamie => new MainDeMamieEffect(),
                 PowerUpType.Sablier => new SablierEffect(),
                 // DerniereChance is not a standard IPowerUp; handled by DerniereChanceManager
-                _ => null
+                _ => throw new System.ArgumentException($"Unknown PowerUpType: {type}")
             };
         }
     }

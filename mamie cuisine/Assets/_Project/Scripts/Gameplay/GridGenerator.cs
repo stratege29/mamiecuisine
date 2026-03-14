@@ -22,6 +22,7 @@ namespace MamieCuisine.Gameplay
             {
                 for (int r = 0; r < grid.Rows; r++)
                 {
+                    if (!grid.IsCellActive(c, r)) continue;
                     var type = GetSafeType(grid, c, r, numTileTypes);
                     var tile = new Tile(type, new Vector2Int(c, r));
                     grid.SetTile(c, r, tile);
@@ -39,6 +40,7 @@ namespace MamieCuisine.Gameplay
             {
                 for (int r = 0; r < grid.Rows; r++)
                 {
+                    if (!grid.IsCellActive(c, r)) continue;
                     var type = GetSafeType(grid, c, r, ingredientTypes);
                     var tile = new Tile(type, new Vector2Int(c, r));
                     grid.SetTile(c, r, tile);
@@ -59,6 +61,7 @@ namespace MamieCuisine.Gameplay
             {
                 for (int r = 0; r < grid.Rows; r++)
                 {
+                    if (!grid.IsCellActive(c, r)) continue;
                     // Skip cells occupied by caisses
                     var existing = grid.GetTile(c, r) as Tile;
                     if (existing != null && existing.IsBlocker) continue;

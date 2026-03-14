@@ -54,6 +54,12 @@ namespace MamieCuisine.UI
         [SerializeField] [Tooltip("Dancing pose sprite")]
         private Sprite _danceSprite;
 
+        [Header("Live2D")]
+        [SerializeField] [Tooltip("Live2D render setup (optional, shows Live2D model via RenderTexture)")]
+        private MamieLive2DRenderSetup _live2DRenderSetup;
+        [SerializeField] [Tooltip("Live2D controller for emotions/lip-sync")]
+        private MamieLive2DController _live2DController;
+
         [Header("Debug")]
         [SerializeField] private bool _enableDebugLogs;
 
@@ -161,6 +167,18 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
+        /// Shows the pre-beverage hostess screen (Kitchen done → now make the drink!).
+        /// </summary>
+        public void ShowPreBeverage(SO_MamieData mamie, string beverageName, Action onComplete)
+        {
+            string dialogue = mamie.preBeverageDialogues != null && mamie.preBeverageDialogues.Count > 0
+                ? mamie.preBeverageDialogues[UnityEngine.Random.Range(0, mamie.preBeverageDialogues.Count)]
+                : $"Maintenant prépare le {beverageName} !";
+
+            ShowScreen(mamie, dialogue, beverageName, _talkingSprite, onComplete);
+        }
+
+        /// <summary>
         /// Shows the defeat hostess screen.
         /// </summary>
         public void ShowDefeat(SO_MamieData mamie, Action onComplete)
@@ -202,6 +220,15 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
+        /// SendMessage wrapper for ShowPreBeverage.
+        /// args: object[] { SO_MamieData, string beverageName, Action onComplete }
+        /// </summary>
+        public void ShowPreBeverageSM(object[] args)
+        {
+            ShowPreBeverage((SO_MamieData)args[0], (string)args[1], (Action)args[2]);
+        }
+
+        /// <summary>
         /// SendMessage wrapper for ShowDefeat.
         /// args: object[] { SO_MamieData, Action onComplete }
         /// </summary>
@@ -219,6 +246,7 @@ namespace MamieCuisine.UI
         {
             StopAllScreenCoroutines();
 
+            _live2DRenderSetup?.Hide();
             _faceController?.Hide();
 
             if (_hostessPanel != null)
@@ -242,8 +270,26 @@ namespace MamieCuisine.UI
             _onComplete = onComplete;
             _fullText = dialogue;
 
-            // Check if we should use face controller or static portrait
-            if (mamie.faceParts != null && _faceController != null)
+            // Priority: Live2D > Face Controller > Static Portrait
+            if (_live2DRenderSetup != null)
+            {
+                // Use Live2D model via RenderTexture
+                _live2DRenderSetup.Show();
+
+                // Set emotion on Live2D controller
+                if (_live2DController != null)
+                {
+                    var emotion = MapSpriteToLive2DEmotion(pose);
+                    _live2DController.SetEmotion(emotion);
+                }
+
+                // Hide other portrait systems
+                if (_mamiePortrait != null)
+                    _mamiePortrait.gameObject.SetActive(false);
+                if (_faceController != null)
+                    _faceController.Hide();
+            }
+            else if (mamie.faceParts != null && _faceController != null)
             {
                 // Use animated face controller
                 _faceController.Setup(mamie.faceParts);
@@ -342,6 +388,7 @@ namespace MamieCuisine.UI
 
                 _isTyping = false;
                 _faceController?.SetTalking(false);
+                _live2DController?.SetLipSyncEnabled(false);
 
                 if (_dialogueText != null)
                 {
@@ -434,12 +481,14 @@ namespace MamieCuisine.UI
         {
             _isTyping = true;
             _faceController?.SetTalking(true);
+            _live2DController?.SetLipSyncEnabled(true);
             float charInterval = 1f / GameConstants.HOSTESS_TYPING_SPEED;
 
             if (_dialogueText == null)
             {
                 _isTyping = false;
                 _faceController?.SetTalking(false);
+                _live2DController?.SetLipSyncEnabled(false);
                 yield break;
             }
 
@@ -451,6 +500,7 @@ namespace MamieCuisine.UI
 
             _isTyping = false;
             _faceController?.SetTalking(false);
+            _live2DController?.SetLipSyncEnabled(false);
 
             // Show tap indicator
             if (_tapToContinueIndicator != null)
@@ -497,6 +547,22 @@ namespace MamieCuisine.UI
             {
                 return MamieExpression.Neutral;
             }
+        }
+
+        /// <summary>
+        /// Maps a pose sprite to a Live2D emotion for the Live2D controller.
+        /// </summary>
+        private MamieLive2DController.Emotion MapSpriteToLive2DEmotion(Sprite pose)
+        {
+            if (pose == _moueSprite)
+                return MamieLive2DController.Emotion.Sad;
+            if (pose == _smileSprite)
+                return MamieLive2DController.Emotion.Happy;
+            if (pose == _danceSprite)
+                return MamieLive2DController.Emotion.Happy;
+            if (pose == _talkingSprite)
+                return MamieLive2DController.Emotion.Idle;
+            return MamieLive2DController.Emotion.Idle;
         }
 
         #endregion

@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace MamieCuisine.Gameplay
 {
     /// <summary>
@@ -20,6 +22,9 @@ namespace MamieCuisine.Gameplay
     {
         /// <summary>Display name of the power-up/legendary.</summary>
         public string Name;
+
+        /// <summary>Icon sprite for the slot. Null = empty/placeholder.</summary>
+        public Sprite Icon;
 
         /// <summary>
         /// Maximum uses for this slot.

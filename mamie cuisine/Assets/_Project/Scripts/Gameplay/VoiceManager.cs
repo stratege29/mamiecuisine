@@ -174,7 +174,7 @@ namespace MamieCuisine.Gameplay
 
         private void OnStageStarted(GameEvents.StageStartedEvent evt)
         {
-            if (evt.StageType == "Kitchen" || evt.StageType == "MamieChallenge")
+            if (evt.StageType == "Kitchen" || evt.StageType == "Beverage")
             {
                 SetActive(true);
 

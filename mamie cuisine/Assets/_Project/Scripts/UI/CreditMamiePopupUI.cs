@@ -99,6 +99,18 @@ namespace MamieCuisine.UI
         #region Public API
 
         /// <summary>
+        /// Configures the popup with a single bool callback (true=accepted, false=declined).
+        /// Called via BroadcastMessage from LevelFlowManager which can only pass one parameter.
+        /// </summary>
+        public void Configure(Action<bool> onResult)
+        {
+            Configure(
+                () => onResult?.Invoke(true),
+                () => onResult?.Invoke(false)
+            );
+        }
+
+        /// <summary>
         /// Configures the popup with callbacks for accept and decline.
         /// Called via SendMessage from LevelFlowManager or WorldMapController.
         /// </summary>

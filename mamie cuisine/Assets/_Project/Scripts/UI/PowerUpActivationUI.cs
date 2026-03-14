@@ -138,7 +138,8 @@ namespace MamieCuisine.UI
 
         /// <summary>
         /// Called when the activation button is clicked.
-        /// Invokes the activation callback and decrements the uses counter.
+        /// Invokes the activation callback only — KitchenGameManager is the single source of truth
+        /// for remaining uses and will call UpdateRemainingUses() after the effect resolves.
         /// </summary>
         private void OnActivateClicked()
         {
@@ -153,23 +154,13 @@ namespace MamieCuisine.UI
                 Debug.Log($"[PowerUpActivationUI] Activation button clicked. Uses: {_remainingUses}/{_maxUses}");
             }
 
-            // Invoke callback (KitchenGameManager will handle the actual power-up logic)
+            // Disable button to prevent double-tap while effect resolves.
+            // KitchenGameManager will call UpdateRemainingUses() with the authoritative count.
+            if (_activateButton != null)
+                _activateButton.interactable = false;
+
+            // Invoke callback — KitchenGameManager handles decrement via IPowerUp.Activate()
             _onActivate?.Invoke();
-
-            // Decrement uses
-            _remainingUses--;
-            RefreshDisplay();
-
-            // Hide if no uses left
-            if (_remainingUses <= 0)
-            {
-                if (_enableDebugLogs)
-                {
-                    Debug.Log("[PowerUpActivationUI] All uses consumed. Hiding UI.");
-                }
-
-                gameObject.SetActive(false);
-            }
         }
 
         #endregion

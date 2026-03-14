@@ -198,6 +198,7 @@ namespace MamieCuisine.Gameplay
         private void Update()
         {
             if (!_isKitchenActive) return;
+            if (_fireGauge == null) return;
 
             float dt = Time.deltaTime;
 
@@ -276,7 +277,7 @@ namespace MamieCuisine.Gameplay
 
             // Create Sprint 10 systems
             _scoringManager = new ScoringManager(_isMamieChallenge);
-            _starTracker = new StageStarTracker(_isMamieChallenge ? "MamieChallenge" : "Kitchen");
+            _starTracker = new StageStarTracker(_isMamieChallenge ? "Beverage" : "Kitchen");
             _deadlockResolver = new DeadlockResolver();
 
             // Create fire gauge
@@ -340,7 +341,7 @@ namespace MamieCuisine.Gameplay
                 _gridController.OnValidSwapComplete += OnSwapComplete;
             }
 
-            // Initialize UI
+            // Initialize recipe tracker UI
             if (_recipeTrackerUIObject != null)
             {
                 _recipeTrackerUIObject.SendMessage("InitializeFromManager",
@@ -355,7 +356,7 @@ namespace MamieCuisine.Gameplay
                 _activeBonusUIObject = FindPowerUpSlotsHUDInParent("KitchenHud");
             }
 
-            // Always send ConfigureSlots (shows empty "+" slots if no power-up equipped)
+            // Always configure slots (shows empty "+" slots if no power-up equipped)
             if (_activeBonusUIObject != null)
             {
                 var slotsConfig = BuildSlotsConfig();
@@ -380,7 +381,7 @@ namespace MamieCuisine.Gameplay
 
             GameEvents.Publish(new GameEvents.StageStartedEvent
             {
-                StageType = _isMamieChallenge ? "MamieChallenge" : "Kitchen",
+                StageType = _isMamieChallenge ? "Beverage" : "Kitchen",
                 LevelNumber = 0
             });
         }
@@ -579,11 +580,21 @@ namespace MamieCuisine.Gameplay
                       $"Total: {_scoringManager.TotalScore}");
 
             // Publish match event
+            var gridView = GetGridView();
+            Vector3 worldCenter = Vector3.zero;
+            if (match.Positions != null && match.Positions.Length > 0 && gridView != null)
+            {
+                Vector3 sum = Vector3.zero;
+                for (int i = 0; i < match.Positions.Length; i++)
+                    sum += gridView.GridToWorldPosition(match.Positions[i]);
+                worldCenter = sum / match.Positions.Length;
+            }
             GameEvents.Publish(new GameEvents.MatchDetectedEvent
             {
                 MatchType = "RecipeMatch",
                 TileCount = 3,
                 MatchedPositions = match.Positions,
+                WorldCenter = worldCenter,
                 IsRecipeMatch = true,
                 IsCascade = fromCascade,
                 CascadeDepth = _cascadeDepth
@@ -675,7 +686,7 @@ namespace MamieCuisine.Gameplay
                 var view = gridView.GetTileViewAt(pos);
                 if (view != null)
                 {
-                    view.StartCoroutine(view.AnimateDestroy(GameConstants.MATCH_DISAPPEAR_DURATION));
+                    view.AnimateDestroy(GameConstants.MATCH_DISAPPEAR_DURATION);
                     hasAnimations = true;
 
                     gridData.ClearTile(pos.x, pos.y);
@@ -759,6 +770,10 @@ namespace MamieCuisine.Gameplay
 
         #region Power-Up Activation
 
+        // Rate-limiting to prevent double-tap activation
+        private float _lastPowerUpActivationTime = -1f;
+        private const float POWERUP_ACTIVATION_COOLDOWN = 0.5f;
+
         /// <summary>
         /// Called when the player clicks the active power-up button.
         /// For targeting power-ups (Pilon, MainDeMamie), enters targeting mode.
@@ -767,6 +782,10 @@ namespace MamieCuisine.Gameplay
         private void OnActivePowerUpClicked()
         {
             if (_equippedPowerUp == null || !_isKitchenActive) return;
+
+            // Rate-limit activation to prevent double-tap
+            if (Time.time - _lastPowerUpActivationTime < POWERUP_ACTIVATION_COOLDOWN) return;
+            _lastPowerUpActivationTime = Time.time;
 
             if (_equippedPowerUp.RequiresTargeting)
             {
@@ -781,12 +800,48 @@ namespace MamieCuisine.Gameplay
             {
                 // Non-targeting active power-up: activate immediately
                 var context = BuildPowerUpContext();
+                if (!context.Validate()) return;
+
                 bool activated = _equippedPowerUp.Activate(context);
 
                 if (activated)
                 {
                     Debug.Log($"[KitchenGameManager] Activated power-up: {_equippedPowerUp.DisplayName}");
                     UpdateActivationUI();
+
+                    // Highlight tiles for hint power-ups (Oeil de Mamie)
+                    if (_equippedPowerUp.PowerUpType == PowerUpType.OeilDeMamie && _gridController != null)
+                    {
+                        var bestMove = OeilDeMamieEffect.GetLastHighlightPositions();
+                        if (bestMove != null)
+                        {
+                            _gridController.HighlightTiles(bestMove, GameConstants.OEIL_DE_MAMIE_HIGHLIGHT_DURATION);
+                        }
+                    }
+
+                    // Refresh sprites after Melangeur shuffle
+                    if (_equippedPowerUp.PowerUpType == PowerUpType.Melangeur && _gridController != null)
+                    {
+                        _gridController.RefreshAllTileSprites();
+                    }
+
+                    // Publish event so HUD can refresh (BUG-02 fix: single source of truth)
+                    GameEvents.Publish(new GameEvents.PowerUpActivatedEvent
+                    {
+                        PowerUpType = _equippedPowerUp.PowerUpType.ToString(),
+                        Position = Vector2Int.zero,
+                        AffectedPositions = null,
+                        IsMegaCombo = false
+                    });
+                }
+                else
+                {
+                    // Publish failure event for toast notification (UX-01)
+                    GameEvents.Publish(new GameEvents.PowerUpActivationFailedEvent
+                    {
+                        PowerUpType = _equippedPowerUp.PowerUpType.ToString(),
+                        Reason = "Aucun coup disponible !"
+                    });
                 }
             }
         }
@@ -807,9 +862,34 @@ namespace MamieCuisine.Gameplay
                 Debug.Log($"[KitchenGameManager] Targeting power-up {_equippedPowerUp.DisplayName} applied on {targets.Length} target(s).");
                 UpdateActivationUI();
 
-                // Trigger cascades after tile destruction/swap
-                StartCoroutine(ProcessKitchenCascades());
+                // Sync visual state based on power-up type, then cascade
+                if (_equippedPowerUp.PowerUpType == PowerUpType.Pilon)
+                {
+                    StartCoroutine(PilonPostActivation(targets[0]));
+                }
+                else if (_equippedPowerUp.PowerUpType == PowerUpType.MainDeMamie && targets.Length >= 2)
+                {
+                    StartCoroutine(MainDeMamiePostActivation(targets[0], targets[1]));
+                }
+                else
+                {
+                    StartCoroutine(ProcessKitchenCascades());
+                }
             }
+        }
+
+        private IEnumerator PilonPostActivation(Vector2Int pos)
+        {
+            var coroutine = _gridController.DestroyTileView(pos);
+            if (coroutine != null)
+                yield return coroutine;
+            yield return StartCoroutine(ProcessKitchenCascades());
+        }
+
+        private IEnumerator MainDeMamiePostActivation(Vector2Int posA, Vector2Int posB)
+        {
+            yield return StartCoroutine(_gridController.SwapTileViews(posA, posB));
+            yield return StartCoroutine(ProcessKitchenCascades());
         }
 
         /// <summary>
@@ -839,6 +919,7 @@ namespace MamieCuisine.Gameplay
                 config.Slots[0] = new SlotData
                 {
                     Name = _equippedPowerUp.DisplayName,
+                    Icon = Data.PowerUpTypeHelper.GetIcon(_equippedPowerUp.PowerUpType),
                     MaxUses = _equippedPowerUp.IsPassive ? 0 : _equippedPowerUp.RemainingUses,
                     IsActive = !_equippedPowerUp.IsPassive,
                     OnTap = OnActivePowerUpClicked
@@ -851,6 +932,7 @@ namespace MamieCuisine.Gameplay
                 config.Slots[1] = new SlotData
                 {
                     Name = _equippedLegendary.DisplayName,
+                    Icon = Data.PowerUpTypeHelper.GetIcon(_equippedLegendary.LegendaryType),
                     MaxUses = 0,
                     IsActive = false,
                     OnTap = null
@@ -893,7 +975,9 @@ namespace MamieCuisine.Gameplay
 
             // Hide power-up slots HUD
             if (_activeBonusUIObject != null)
+            {
                 _activeBonusUIObject.SendMessage("HideAll", null, SendMessageOptions.DontRequireReceiver);
+            }
 
             // Clean up power-up and legendary
             _equippedPowerUp?.OnStageEnd();
@@ -913,7 +997,7 @@ namespace MamieCuisine.Gameplay
             // Publish stage ended event
             GameEvents.Publish(new GameEvents.StageEndedEvent
             {
-                StageType = _isMamieChallenge ? "MamieChallenge" : "Kitchen",
+                StageType = _isMamieChallenge ? "Beverage" : "Kitchen",
                 IsSuccess = isSuccess,
                 StarsEarned = stars,
                 Score = _scoringManager.TotalScore
@@ -925,7 +1009,7 @@ namespace MamieCuisine.Gameplay
                 GameEvents.Publish(new GameEvents.LevelFailedEvent
                 {
                     LevelNumber = 0,
-                    StageName = _isMamieChallenge ? "MamieChallenge" : "Kitchen",
+                    StageName = _isMamieChallenge ? "Beverage" : "Kitchen",
                     FailReason = reason.ToString()
                 });
             }

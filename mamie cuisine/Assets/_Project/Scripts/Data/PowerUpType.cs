@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace MamieCuisine.Data
 {
     /// <summary>
@@ -87,6 +89,18 @@ namespace MamieCuisine.Data
             };
         }
 
+        /// <summary>Returns the cost in cauris for a given legendary ingredient type.</summary>
+        public static int GetCost(LegendaryIngredientType type)
+        {
+            return type switch
+            {
+                LegendaryIngredientType.Adjovan => MamieCuisine.Utils.GameConstants.COST_LEGENDARY_ADJOVAN,
+                LegendaryIngredientType.Kankankan => MamieCuisine.Utils.GameConstants.COST_LEGENDARY_KANKANKAN,
+                LegendaryIngredientType.SelDuVillage => MamieCuisine.Utils.GameConstants.COST_LEGENDARY_SEL_DU_VILLAGE,
+                _ => 0
+            };
+        }
+
         /// <summary>Returns the display name for a legendary ingredient.</summary>
         public static string GetDisplayName(LegendaryIngredientType type)
         {
@@ -97,6 +111,73 @@ namespace MamieCuisine.Data
                 LegendaryIngredientType.SelDuVillage => "Sel du Village",
                 _ => "Aucun"
             };
+        }
+
+        /// <summary>
+        /// Loads the icon sprite for a power-up from Resources/PowerUpIcons/{type}.
+        /// Falls back to a colored placeholder if no sprite asset found.
+        /// </summary>
+        public static Sprite GetIcon(PowerUpType type)
+        {
+            if (type == PowerUpType.None) return null;
+            var sprite = Resources.Load<Sprite>($"PowerUpIcons/{type}");
+            return sprite != null ? sprite : CreatePlaceholder(GetPlaceholderColor(type));
+        }
+
+        /// <summary>
+        /// Loads the icon sprite for a legendary from Resources/LegendaryIcons/{type}.
+        /// Falls back to a colored placeholder if no sprite asset found.
+        /// </summary>
+        public static Sprite GetIcon(LegendaryIngredientType type)
+        {
+            if (type == LegendaryIngredientType.None) return null;
+            var sprite = Resources.Load<Sprite>($"LegendaryIcons/{type}");
+            return sprite != null ? sprite : CreatePlaceholder(GetPlaceholderColor(type));
+        }
+
+        /// <summary>Returns a distinct placeholder color per power-up type.</summary>
+        private static Color GetPlaceholderColor(PowerUpType type)
+        {
+            return type switch
+            {
+                PowerUpType.PoussePousse => new Color(0.2f, 0.8f, 0.2f),   // green
+                PowerUpType.AllumeFeu => new Color(1f, 0.4f, 0.1f),        // orange
+                PowerUpType.Melangeur => new Color(0.3f, 0.6f, 1f),        // blue
+                PowerUpType.OeilDeMamie => new Color(1f, 0.85f, 0f),       // yellow
+                PowerUpType.PanierDAvance => new Color(0.6f, 0.3f, 0.1f),  // brown
+                PowerUpType.Pilon => new Color(0.8f, 0.2f, 0.2f),          // red
+                PowerUpType.MainDeMamie => new Color(0.9f, 0.5f, 0.8f),    // pink
+                PowerUpType.Sablier => new Color(0.5f, 0.8f, 0.9f),        // cyan
+                PowerUpType.DerniereChance => new Color(0.6f, 0.2f, 0.8f), // purple
+                _ => Color.gray
+            };
+        }
+
+        /// <summary>Returns a distinct placeholder color per legendary type.</summary>
+        private static Color GetPlaceholderColor(LegendaryIngredientType type)
+        {
+            return type switch
+            {
+                LegendaryIngredientType.Adjovan => new Color(1f, 0.84f, 0f),     // gold
+                LegendaryIngredientType.Kankankan => new Color(0.85f, 0.1f, 0f),  // crimson
+                LegendaryIngredientType.SelDuVillage => new Color(0.9f, 0.9f, 1f), // white-blue
+                _ => Color.gray
+            };
+        }
+
+        /// <summary>
+        /// Creates a 32x32 colored sprite at runtime for placeholder display.
+        /// </summary>
+        private static Sprite CreatePlaceholder(Color color)
+        {
+            var tex = new Texture2D(32, 32, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Point;
+            var pixels = new Color[32 * 32];
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = color;
+            tex.SetPixels(pixels);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, 32, 32), new Vector2(0.5f, 0.5f), 100);
         }
     }
 }

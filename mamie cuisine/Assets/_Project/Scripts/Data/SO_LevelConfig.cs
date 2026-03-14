@@ -97,6 +97,10 @@ namespace MamieCuisine.Data
 
         [Tooltip("Ingredient names for the Mamie challenge recipe (overrides dish.requiredIngredients if not empty).")]
         public List<string> mamieRecipeOverride = new List<string>();
+
+        [Header("Beverage Stage (Stage 3 - replaces Mamie Challenge)")]
+        [Tooltip("Beverage data for this level. If set, the beverage stage plays after kitchen instead of Mamie challenge.")]
+        public SO_BeverageData beverageData;
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
 
@@ -46,6 +47,11 @@ namespace MamieCuisine.UI
         [SerializeField] [Tooltip("Moves remaining to trigger critical color")]
         private int _criticalThreshold = 3;
 
+        [Header("Phase 1 UI/UX: DOTween Enhancements")]
+        [SerializeField] private float _pulsePeriod   = 0.5f;
+        [SerializeField] private float _pulseAmount   = 0.12f;
+        [SerializeField] private float _shakeStrength = 12f;
+
         [Header("Debug")]
         [SerializeField] [Tooltip("Enable debug logging")]
         private bool _enableDebugLogs;
@@ -54,7 +60,10 @@ namespace MamieCuisine.UI
 
         #region Private State
 
-        private int _totalMoves;
+        private int   _totalMoves;
+        private Tween _pulseTween;
+        private int   _lastRemaining = -1;
+        private RectTransform _panelRect;
 
         #endregion
 
@@ -66,6 +75,7 @@ namespace MamieCuisine.UI
             if (_moveCounterPanel != null)
             {
                 _moveCounterPanel.SetActive(false);
+                _panelRect = _moveCounterPanel.GetComponent<RectTransform>();
             }
         }
 
@@ -77,6 +87,13 @@ namespace MamieCuisine.UI
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.MoveCountChangedEvent>(OnMoveCountChanged);
+            StopPulse();
+        }
+
+        private void OnDestroy()
+        {
+            StopPulse();
+            if (_panelRect != null) _panelRect.DOKill();
         }
 
         #endregion
@@ -156,26 +173,61 @@ namespace MamieCuisine.UI
 
                 // Set color based on remaining moves
                 Color targetColor = _normalColor;
-
                 if (remainingMoves <= _criticalThreshold)
-                {
                     targetColor = _criticalColor;
-                }
                 else if (remainingMoves <= _warningThreshold)
-                {
                     targetColor = _warningColor;
-                }
 
                 _moveCountText.color = targetColor;
             }
 
-            // Update label text (optional - show "moves restants" or similar)
+            // Update label text
             if (_moveLabelText != null)
             {
-                // Singular/plural handling
                 string label = remainingMoves <= 1 ? "move restant" : "moves restants";
                 _moveLabelText.text = label;
             }
+
+            // Phase 1 DOTween effects
+            if (remainingMoves <= _criticalThreshold && _lastRemaining > _criticalThreshold)
+            {
+                // Transition into critical: stop pulse, shake
+                StopPulse();
+                if (_panelRect != null)
+                    _panelRect.DOShakePosition(0.4f, _shakeStrength, 20, 90f, false, true)
+                              .SetAutoKill(true);
+            }
+            else if (remainingMoves <= _warningThreshold && _lastRemaining > _warningThreshold)
+            {
+                // Transition into warning: start pulse
+                StartPulse();
+            }
+            else if (remainingMoves > _warningThreshold && _lastRemaining <= _warningThreshold)
+            {
+                // Left warning zone (shouldn't happen in normal play, but handle it)
+                StopPulse();
+            }
+
+            _lastRemaining = remainingMoves;
+        }
+
+        private void StartPulse()
+        {
+            StopPulse();
+            if (_moveCounterPanel == null) return;
+            Transform t = _moveCounterPanel.transform;
+            _pulseTween = t.DOScale(Vector3.one * (1f + _pulseAmount), _pulsePeriod)
+                           .SetEase(Ease.InOutSine)
+                           .SetLoops(-1, LoopType.Yoyo)
+                           .SetAutoKill(false);
+        }
+
+        private void StopPulse()
+        {
+            _pulseTween?.Kill();
+            _pulseTween = null;
+            if (_moveCounterPanel != null)
+                _moveCounterPanel.transform.localScale = Vector3.one;
         }
 
         #endregion

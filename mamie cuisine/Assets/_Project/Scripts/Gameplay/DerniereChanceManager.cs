@@ -36,50 +36,63 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         public static int Count => InventoryManager.GetPowerUpCount(PowerUpType.DerniereChance);
 
+        private static bool _isProcessingRescue = false;
+
         /// <summary>
         /// Consumes one Derniere Chance and boosts the fire gauge.
         /// Call this when the player accepts the rescue popup.
+        /// Guarded against concurrent calls in the same frame.
         /// </summary>
         /// <param name="fireGauge">The fire gauge to boost.</param>
         /// <returns>True if rescue was applied, false if no items available.</returns>
         public static bool UseRescue(FireGaugeManager fireGauge)
         {
-            if (!IsAvailable)
+            if (_isProcessingRescue) return false;
+            _isProcessingRescue = true;
+
+            try
             {
-                Debug.LogWarning("[DerniereChanceManager] No Derniere Chance available.");
-                return false;
+                if (!IsAvailable)
+                {
+                    Debug.LogWarning("[DerniereChanceManager] No Derniere Chance available.");
+                    return false;
+                }
+
+                if (fireGauge == null)
+                {
+                    Debug.LogWarning("[DerniereChanceManager] FireGaugeManager is null.");
+                    return false;
+                }
+
+                // Consume from inventory
+                bool consumed = InventoryManager.ConsumePowerUp(PowerUpType.DerniereChance);
+                if (!consumed)
+                {
+                    Debug.LogWarning("[DerniereChanceManager] Failed to consume Derniere Chance.");
+                    return false;
+                }
+
+                // Boost fire gauge
+                fireGauge.AddBoost(GameConstants.DERNIERE_CHANCE_FIRE_BOOST);
+
+                // Restart fire decay
+                fireGauge.ResumeFire();
+
+                int remaining = Count;
+
+                // Publish event
+                GameEvents.Publish(new GameEvents.DerniereChanceUsedEvent
+                {
+                    RemainingCount = remaining
+                });
+
+                Debug.Log($"[DerniereChanceManager] Rescue applied! Fire boosted by {GameConstants.DERNIERE_CHANCE_FIRE_BOOST}. Remaining: {remaining}");
+                return true;
             }
-
-            if (fireGauge == null)
+            finally
             {
-                Debug.LogWarning("[DerniereChanceManager] FireGaugeManager is null.");
-                return false;
+                _isProcessingRescue = false;
             }
-
-            // Consume from inventory
-            bool consumed = InventoryManager.ConsumePowerUp(PowerUpType.DerniereChance);
-            if (!consumed)
-            {
-                Debug.LogWarning("[DerniereChanceManager] Failed to consume Derniere Chance.");
-                return false;
-            }
-
-            // Boost fire gauge
-            fireGauge.AddBoost(GameConstants.DERNIERE_CHANCE_FIRE_BOOST);
-
-            // Restart fire decay
-            fireGauge.ResumeFire();
-
-            int remaining = Count;
-
-            // Publish event
-            GameEvents.Publish(new GameEvents.DerniereChanceUsedEvent
-            {
-                RemainingCount = remaining
-            });
-
-            Debug.Log($"[DerniereChanceManager] Rescue applied! Fire boosted by {GameConstants.DERNIERE_CHANCE_FIRE_BOOST}. Remaining: {remaining}");
-            return true;
         }
     }
 }

@@ -1,0 +1,26 @@
+{
+    "name": "MamieCuisine.Editor",
+    "rootNamespace": "MamieCuisine.Editor",
+    "references": [
+        "GUID:48537d6245dd943a680db0fb5f6352e8",
+        "GUID:0933a2c216ac742129ae1147d3f13380",
+        "GUID:7a2ee838150234d58bc36f94c42b7496",
+        "GUID:ee2994be1b0d94940b17b26dff3751f4",
+        "GUID:c6464db32e95b4c67a4b16858d18858b",
+        "GUID:1f169c6e859144bbaa5bec6b941f7221",
+        "GUID:b2b60b59554a33b41b16ef821fecbac2",
+        "GUID:e5d337e0b3581c343aafde08e6e1727e",
+        "GUID:15fc0a57446b3144c949da3e2b9737a9"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

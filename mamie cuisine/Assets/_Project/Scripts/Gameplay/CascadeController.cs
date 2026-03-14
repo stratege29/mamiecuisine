@@ -139,7 +139,7 @@ namespace MamieCuisine.Gameplay
                 if (view != null)
                 {
                     // Start destroy animation (fire-and-forget)
-                    view.StartCoroutine(view.AnimateDestroy(DESTROY_ANIMATION_DURATION));
+                    view.AnimateDestroy(DESTROY_ANIMATION_DURATION);
                     hasAnimations = true;
 
                     // Remove from grid data
@@ -179,7 +179,7 @@ namespace MamieCuisine.Gameplay
                 if (view != null)
                 {
                     // Start destroy animation (fire-and-forget)
-                    view.StartCoroutine(view.AnimateDestroy(DESTROY_ANIMATION_DURATION));
+                    view.AnimateDestroy(DESTROY_ANIMATION_DURATION);
                     hasAnimations = true;
 
                     // Remove from grid

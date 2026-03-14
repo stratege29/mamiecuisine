@@ -17,6 +17,10 @@ namespace MamieCuisine.Gameplay
     {
         private int _remainingUses = 1;
 
+        // Pre-allocated buffers to avoid GC pressure on budget phones (PERF-02)
+        private static readonly TileType[] _shuffleBuffer = new TileType[56]; // max 7x8
+        private static readonly Vector2Int[] _positionBuffer = new Vector2Int[56];
+
         public PowerUpType PowerUpType => PowerUpType.Melangeur;
         public string DisplayName => PowerUpTypeHelper.GetDisplayName(PowerUpType.Melangeur);
         public bool IsPassive => false;
@@ -53,46 +57,46 @@ namespace MamieCuisine.Gameplay
 
             var gridData = context.GridData;
 
-            // Collect all non-null tile types and their positions
-            var tileTypes = new List<TileType>();
-            var positions = new List<Vector2Int>();
+            // Collect all non-null tile types and their positions using pre-allocated buffers
+            int count = 0;
 
             for (int col = 0; col < gridData.Cols; col++)
             {
                 for (int row = 0; row < gridData.Rows; row++)
                 {
                     var tile = gridData.GetTile(col, row) as Tile;
-                    if (tile != null && tile.Type != TileType.None)
+                    if (tile != null && tile.Type != TileType.None && count < _shuffleBuffer.Length)
                     {
-                        tileTypes.Add(tile.Type);
-                        positions.Add(new Vector2Int(col, row));
+                        _shuffleBuffer[count] = tile.Type;
+                        _positionBuffer[count] = new Vector2Int(col, row);
+                        count++;
                     }
                 }
             }
 
-            if (tileTypes.Count <= 1)
+            if (count <= 1)
             {
                 Debug.Log("[MelangeurEffect] Not enough tiles to shuffle.");
                 return false;
             }
 
-            // Fisher-Yates shuffle on the tile types list
-            for (int i = tileTypes.Count - 1; i > 0; i--)
+            // Fisher-Yates shuffle on the pre-allocated buffer
+            for (int i = count - 1; i > 0; i--)
             {
                 int j = Random.Range(0, i + 1);
-                var temp = tileTypes[i];
-                tileTypes[i] = tileTypes[j];
-                tileTypes[j] = temp;
+                var temp = _shuffleBuffer[i];
+                _shuffleBuffer[i] = _shuffleBuffer[j];
+                _shuffleBuffer[j] = temp;
             }
 
             // Reassign shuffled types back to grid positions
-            for (int i = 0; i < positions.Count; i++)
+            for (int i = 0; i < count; i++)
             {
-                var pos = positions[i];
+                var pos = _positionBuffer[i];
                 var tile = gridData.GetTile(pos.x, pos.y) as Tile;
                 if (tile != null)
                 {
-                    tile.SetType(tileTypes[i]);
+                    tile.SetType(_shuffleBuffer[i]);
                 }
             }
 
@@ -103,11 +107,11 @@ namespace MamieCuisine.Gameplay
             {
                 PowerUpType = "Melangeur",
                 Position = Vector2Int.zero,
-                AffectedPositions = positions.ToArray(),
+                AffectedPositions = new Vector2Int[count],
                 IsMegaCombo = false
             });
 
-            Debug.Log($"[MelangeurEffect] Shuffled {tileTypes.Count} tiles. Uses remaining: {_remainingUses}");
+            Debug.Log($"[MelangeurEffect] Shuffled {count} tiles. Uses remaining: {_remainingUses}");
             return true;
         }
 

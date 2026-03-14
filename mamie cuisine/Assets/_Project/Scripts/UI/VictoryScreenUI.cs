@@ -126,12 +126,9 @@ namespace MamieCuisine.UI
             if (_kitchenCascadeText != null)
                 _kitchenCascadeText.text = $"Cascades x3+: {data.KitchenCascadeX3}";
 
-            // Mamie breakdown (only if level has Mamie challenge)
+            // Mamie breakdown section — hidden (MamieChallenge removed)
             if (_mamieBreakdownSection != null)
-                _mamieBreakdownSection.SetActive(data.IncludesMamieChallenge);
-
-            if (_mamieScoreText != null && data.IncludesMamieChallenge)
-                _mamieScoreText.text = $"Defi Mamie: {data.MamieScore} pts";
+                _mamieBreakdownSection.SetActive(false);
 
             // Activate stars based on rating (weakest link across stages)
             int starsToShow = Mathf.Clamp(data.Stars, 0, 3);

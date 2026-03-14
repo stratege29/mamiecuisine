@@ -10,6 +10,7 @@ namespace MamieCuisine.Gameplay
     public class GridData
     {
         private readonly GridCell[,] _cells; // [col, row]
+        private readonly bool[,] _activeMask; // true = active cell, false = inactive (outside container)
 
         public int Cols { get; }
         public int Rows { get; }
@@ -20,10 +21,14 @@ namespace MamieCuisine.Gameplay
             Cols = cols;
             Rows = rows;
             _cells = new GridCell[cols, rows];
+            _activeMask = new bool[cols, rows];
 
             for (int c = 0; c < cols; c++)
                 for (int r = 0; r < rows; r++)
+                {
                     _cells[c, r] = new GridCell(c, r);
+                    _activeMask[c, r] = true;
+                }
         }
 
         public bool IsValidPosition(int col, int row)
@@ -43,7 +48,24 @@ namespace MamieCuisine.Gameplay
                 Debug.LogWarning($"[GridData] Invalid position ({col},{row}) on {Cols}x{Rows} grid.");
                 return null;
             }
+            if (!_activeMask[col, row]) return null;
             return _cells[col, row];
+        }
+
+        public void SetCellInactive(int col, int row)
+        {
+            if (IsValidPosition(col, row))
+                _activeMask[col, row] = false;
+        }
+
+        public bool IsCellActive(int col, int row)
+        {
+            return IsValidPosition(col, row) && _activeMask[col, row];
+        }
+
+        public bool IsCellActive(Vector2Int pos)
+        {
+            return IsCellActive(pos.x, pos.y);
         }
 
         public GridCell GetCell(Vector2Int pos)
@@ -106,7 +128,7 @@ namespace MamieCuisine.Gameplay
             int count = 0;
             for (int c = 0; c < Cols; c++)
                 for (int r = 0; r < Rows; r++)
-                    if (!_cells[c, r].IsEmpty) count++;
+                    if (_activeMask[c, r] && !_cells[c, r].IsEmpty) count++;
             return count;
         }
     }

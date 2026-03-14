@@ -196,7 +196,7 @@ namespace MamieCuisine.Core
         {
             /// <summary>The level number where failure occurred.</summary>
             public int LevelNumber;
-            /// <summary>Which stage failed: "Market", "Kitchen", or "MamieChallenge".</summary>
+            /// <summary>Which stage failed: "Market", "Kitchen", or "Beverage".</summary>
             public string StageName;
             /// <summary>Reason for failure (e.g., "FireExtinguished", "NoMoves", "BudgetDepleted").</summary>
             public string FailReason;
@@ -278,6 +278,8 @@ namespace MamieCuisine.Core
             public int TileCount;
             /// <summary>Grid positions of all matched tiles (row, col pairs).</summary>
             public Vector2Int[] MatchedPositions;
+            /// <summary>World-space center of the match (for VFX spawning).</summary>
+            public Vector3 WorldCenter;
             /// <summary>Whether this match is a recipe match (kitchen) or classic match (market/filler).</summary>
             public bool IsRecipeMatch;
             /// <summary>Whether this match was caused by a cascade (automatic) or player input.</summary>
@@ -374,6 +376,17 @@ namespace MamieCuisine.Core
             public bool WasCancelled;
         }
 
+        /// <summary>
+        /// Fired when a power-up activation fails (e.g., no valid move for OeilDeMamie).
+        /// Published by: KitchenGameManager
+        /// Consumed by: ToastNotificationUI (show failure message).
+        /// </summary>
+        public struct PowerUpActivationFailedEvent
+        {
+            public string PowerUpType;
+            public string Reason;
+        }
+
         #endregion
 
         #region Market Events
@@ -417,13 +430,13 @@ namespace MamieCuisine.Core
         #region Stage Transition Events
 
         /// <summary>
-        /// Fired when a stage begins (market, kitchen, or mamie challenge).
+        /// Fired when a stage begins (market, kitchen, or beverage).
         /// Published by: StageManager
         /// Consumed by: UIManager, GridEngine, AudioManager, all stage-specific systems.
         /// </summary>
         public struct StageStartedEvent
         {
-            /// <summary>Stage type: "Market", "Kitchen", or "MamieChallenge".</summary>
+            /// <summary>Stage type: "Market", "Kitchen", or "Beverage".</summary>
             public string StageType;
             /// <summary>The level number this stage belongs to.</summary>
             public int LevelNumber;
@@ -436,7 +449,7 @@ namespace MamieCuisine.Core
         /// </summary>
         public struct StageEndedEvent
         {
-            /// <summary>Stage type: "Market", "Kitchen", or "MamieChallenge".</summary>
+            /// <summary>Stage type: "Market", "Kitchen", or "Beverage".</summary>
             public string StageType;
             /// <summary>Whether the stage was completed successfully.</summary>
             public bool IsSuccess;
@@ -444,6 +457,42 @@ namespace MamieCuisine.Core
             public int StarsEarned;
             /// <summary>Score earned in this stage.</summary>
             public int Score;
+        }
+
+        #endregion
+
+        #region Beverage Events
+
+        public struct LiquidLevelChangedEvent
+        {
+            public float CurrentLevel;
+            public int SubmergedRows;
+            public int TotalRows;
+        }
+
+        public struct RecipeProgressEvent
+        {
+            public string IngredientName;
+            public int CurrentCount;
+            public int TargetCount;
+            public float OverallProgress;
+        }
+
+        public struct FaucetFrozenEvent
+        {
+            public bool IsFrozen;
+            public float Duration;
+        }
+
+        public struct BeverageRecipeCompleteEvent
+        {
+            public string BeverageName;
+            public float LiquidLevelAtCompletion;
+        }
+
+        public struct BeverageScoreChangedEvent
+        {
+            public int NewScore;
         }
 
         #endregion
@@ -737,7 +786,7 @@ namespace MamieCuisine.Core
         /// </summary>
         public struct StageStarsCalculatedEvent
         {
-            /// <summary>Stage type ("Market", "Kitchen", "MamieChallenge").</summary>
+            /// <summary>Stage type ("Market", "Kitchen", "Beverage").</summary>
             public string StageType;
             /// <summary>Stars earned (0-3).</summary>
             public int Stars;
@@ -942,7 +991,7 @@ namespace MamieCuisine.Core
         /// </summary>
         public struct MusicContextChangedEvent
         {
-            /// <summary>"Menu", "Market", "Kitchen", "MamieChallenge", "Victory", "Defeat".</summary>
+            /// <summary>"Menu", "Market", "Kitchen", "Beverage", "Victory", "Defeat".</summary>
             public string Context;
             /// <summary>Crossfade duration in seconds.</summary>
             public float CrossfadeDuration;
@@ -1217,6 +1266,38 @@ namespace MamieCuisine.Core
             public int CaurisAwarded;
             /// <summary>Item awarded (null if cauris only).</summary>
             public string ItemAwarded;
+        }
+
+        #endregion
+
+        #region VFX Events
+
+        /// <summary>
+        /// Fired when a screen flash effect should be displayed.
+        /// Published by: VFX controllers (DishCompleteVFX, ExplosionVFX)
+        /// Consumed by: ScreenFlash.
+        /// </summary>
+        public struct ScreenFlashEvent
+        {
+            /// <summary>Flash color (white for impact, gold for celebration).</summary>
+            public Color FlashColor;
+            /// <summary>Peak alpha of the flash overlay.</summary>
+            public float Alpha;
+            /// <summary>Duration of the fade out.</summary>
+            public float Duration;
+        }
+
+        /// <summary>
+        /// Fired when border glow intensity should change (cascade feedback).
+        /// Published by: CascadeController
+        /// Consumed by: ScreenBorderGlow.
+        /// </summary>
+        public struct BorderGlowEvent
+        {
+            /// <summary>Cascade depth driving the glow intensity.</summary>
+            public int CascadeDepth;
+            /// <summary>Whether the cascade has ended (reset glow).</summary>
+            public bool IsEnded;
         }
 
         #endregion

@@ -1,4 +1,5 @@
 using UnityEngine;
+using MamieCuisine.Core;
 
 namespace MamieCuisine.Gameplay
 {
@@ -7,8 +8,9 @@ namespace MamieCuisine.Gameplay
     /// Each valid swap consumes 1 move. Invalid swaps (bounce back) are free.
     /// Cascades are free (incentivizes combos).
     /// Market ends when moves reach 0.
+    /// Implements IGamePressure for cross-stage pressure abstraction.
     /// </summary>
-    public class BudgetManager
+    public class BudgetManager : IGamePressure
     {
         private int _remainingMoves;
         private int _maxMoves;
@@ -160,5 +162,20 @@ namespace MamieCuisine.Gameplay
         {
             return $"Moves: {_remainingMoves}/{_maxMoves} ({(GetBudgetPercent() * 100f):F1}%)";
         }
+
+        #region IGamePressure
+
+        // Pressure = how close to depletion (inverted: 0 = full moves, 1 = no moves)
+        float IGamePressure.NormalizedLevel => _maxMoves > 0 ? 1f - ((float)_remainingMoves / _maxMoves) : 1f;
+
+        bool IGamePressure.IsGameOver => IsDepleted;
+
+        // Move-based: matches don't affect move count (cascades are free)
+        void IGamePressure.OnMatchOccurred(int matchCount, int cascadeDepth) { }
+
+        // Move-based: no time-based drain
+        void IGamePressure.Tick(float deltaTime) { }
+
+        #endregion
     }
 }

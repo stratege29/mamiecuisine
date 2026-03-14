@@ -108,6 +108,42 @@ namespace MamieCuisine.Economy
         }
 
         /// <summary>
+        /// Purchases a legendary ingredient using cauris.
+        /// Deducts cost via CaurisManager, increments inventory, and publishes event.
+        /// </summary>
+        /// <param name="type">Legendary ingredient type to purchase.</param>
+        /// <returns>True if purchased successfully, false if insufficient funds.</returns>
+        public static bool PurchaseLegendary(LegendaryIngredientType type)
+        {
+            if (type == LegendaryIngredientType.None)
+            {
+                Debug.LogWarning("[InventoryManager] Cannot purchase LegendaryIngredientType.None");
+                return false;
+            }
+
+            int cost = PowerUpTypeHelper.GetCost(type);
+            if (!CaurisManager.Spend(cost, $"LegendaryPurchase:{type}"))
+            {
+                return false;
+            }
+
+            EnsureLoaded();
+            IncrementLegendary(type);
+            PublishInventoryEvent(type.ToString(), GetLegendaryCount(type), "Purchased");
+            Save();
+
+            string payload = $"{{\"item_type\":\"legendary\",\"item_name\":\"{type}\",\"quantity\":1}}";
+            GameEvents.Publish(new GameEvents.EconomySyncRequestEvent
+            {
+                ActionType = 1, // SyncActionType.Purchase
+                Payload = payload
+            });
+
+            Debug.Log($"[InventoryManager] Purchased {type} for {cost} cauris. New count: {GetLegendaryCount(type)}");
+            return true;
+        }
+
+        /// <summary>
         /// Grants a power-up to the player for free (no cost).
         /// Used for rewards (e.g., daily login, promotions).
         /// </summary>

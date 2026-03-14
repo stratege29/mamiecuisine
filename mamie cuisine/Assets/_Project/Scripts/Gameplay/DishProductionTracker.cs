@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
@@ -31,10 +32,32 @@ namespace MamieCuisine.Gameplay
 
         /// <summary>
         /// Dish production multiplier. When greater than 1, each ProduceDish call
-        /// produces multiple dishes. Set by legendary effects (Kankankan=3, SelDuVillage=2).
-        /// Defaults to 1 (normal production).
+        /// produces multiple dishes. Computed from all active multiplier sources.
+        /// Use AddMultiplier/RemoveMultiplier for stacking support.
         /// </summary>
-        public int DishMultiplier { get; set; } = 1;
+        public int DishMultiplier { get; private set; } = 1;
+
+        private readonly Dictionary<string, float> _activeMultipliers = new();
+
+        public void AddMultiplier(string source, float value)
+        {
+            _activeMultipliers[source] = value;
+            RecalculateMultiplier();
+        }
+
+        public void RemoveMultiplier(string source)
+        {
+            _activeMultipliers.Remove(source);
+            RecalculateMultiplier();
+        }
+
+        private void RecalculateMultiplier()
+        {
+            float total = 1f;
+            foreach (var mult in _activeMultipliers.Values)
+                total *= mult;
+            DishMultiplier = Mathf.Max(1, Mathf.RoundToInt(total));
+        }
 
         /// <summary>
         /// Fired each time a dish is produced.

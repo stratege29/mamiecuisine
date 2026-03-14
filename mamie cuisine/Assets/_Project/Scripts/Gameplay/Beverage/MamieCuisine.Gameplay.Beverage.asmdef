@@ -1,0 +1,19 @@
+{
+    "name": "MamieCuisine.Gameplay.Beverage",
+    "rootNamespace": "MamieCuisine.Gameplay.Beverage",
+    "references": [
+        "MamieCuisine.Core",
+        "MamieCuisine.Gameplay",
+        "MamieCuisine.Data",
+        "MamieCuisine.Utils"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

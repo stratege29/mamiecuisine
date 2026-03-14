@@ -211,6 +211,46 @@ namespace MamieCuisine.Core
 
     #endregion
 
+    #region Game Pressure Interface
+
+    /// <summary>
+    /// Abstraction for the "tension mechanic" that varies per game stage:
+    /// - Market: BudgetManager (moves that deplete)
+    /// - Kitchen: FireGauge (fire that decays)
+    /// - Beverage: LiquidLevelManager (liquid that rises)
+    ///
+    /// Allows shared systems to query game pressure state without knowing
+    /// the specific stage implementation.
+    /// </summary>
+    public interface IGamePressure
+    {
+        /// <summary>
+        /// Current pressure level normalized to 0-1.
+        /// 0 = no pressure (safe), 1 = maximum pressure (game over threshold).
+        /// </summary>
+        float NormalizedLevel { get; }
+
+        /// <summary>
+        /// True when the pressure has reached its failure condition.
+        /// Market: moves exhausted. Kitchen: fire extinguished. Beverage: liquid overflowed.
+        /// </summary>
+        bool IsGameOver { get; }
+
+        /// <summary>
+        /// Called when a match occurs, allowing the pressure system to react.
+        /// Market: no-op (moves only consumed on swap). Kitchen: boost fire. Beverage: lower liquid.
+        /// </summary>
+        void OnMatchOccurred(int matchCount, int cascadeDepth);
+
+        /// <summary>
+        /// Called each frame to update time-based pressure changes.
+        /// Market: drain budget over time. Kitchen: decay fire. Beverage: raise liquid via faucet.
+        /// </summary>
+        void Tick(float deltaTime);
+    }
+
+    #endregion
+
     #region Saveable Interface
 
     /// <summary>

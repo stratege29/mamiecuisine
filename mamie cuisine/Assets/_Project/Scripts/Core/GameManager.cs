@@ -1,4 +1,5 @@
 using UnityEngine;
+using DG.Tweening;
 
 namespace MamieCuisine.Core
 {
@@ -42,12 +43,12 @@ namespace MamieCuisine.Core
         public bool IsPaused => _currentState == GameState.Paused;
 
         /// <summary>
-        /// True if the game is in an active gameplay state (Market, Kitchen, or MamieChallenge).
+        /// True if the game is in an active gameplay state (Market, Kitchen, or Beverage).
         /// </summary>
         public bool IsPlaying =>
             _currentState == GameState.Market ||
             _currentState == GameState.Kitchen ||
-            _currentState == GameState.MamieChallenge;
+            _currentState == GameState.Beverage;
 
         #endregion
 
@@ -57,6 +58,10 @@ namespace MamieCuisine.Core
         {
             Application.targetFrameRate = 60;
             _currentState = GameState.Boot;
+
+            // DOTween — pre-allocate capacity for budget phones (no GC spikes)
+            DOTween.Init(recycleAllByDefault: true, useSafeMode: false, logBehaviour: LogBehaviour.ErrorsOnly)
+                   .SetCapacity(200, 50);
 
             LogDebug("GameManager initialized. State: Boot");
         }
@@ -197,7 +202,7 @@ namespace MamieCuisine.Core
             {
                 return from == GameState.Market ||
                        from == GameState.Kitchen ||
-                       from == GameState.MamieChallenge;
+                       from == GameState.Beverage;
             }
 
             // Resuming: only from Paused back to a gameplay state
@@ -205,7 +210,7 @@ namespace MamieCuisine.Core
             {
                 return to == GameState.Market ||
                        to == GameState.Kitchen ||
-                       to == GameState.MamieChallenge;
+                       to == GameState.Beverage;
             }
 
             switch (from)
@@ -221,7 +226,7 @@ namespace MamieCuisine.Core
                     return to == GameState.MainMenu ||
                            to == GameState.Market ||
                            to == GameState.Kitchen ||
-                           to == GameState.MamieChallenge ||
+                           to == GameState.Beverage ||
                            to == GameState.Results;
 
                 case GameState.Market:
@@ -231,10 +236,10 @@ namespace MamieCuisine.Core
 
                 case GameState.Kitchen:
                     return to == GameState.Loading ||
-                           to == GameState.MamieChallenge ||
+                           to == GameState.Beverage ||
                            to == GameState.Results;
 
-                case GameState.MamieChallenge:
+                case GameState.Beverage:
                     return to == GameState.Loading ||
                            to == GameState.Results;
 
@@ -267,7 +272,7 @@ namespace MamieCuisine.Core
                 case GameState.Loading:
                 case GameState.Market:
                 case GameState.Kitchen:
-                case GameState.MamieChallenge:
+                case GameState.Beverage:
                 case GameState.Results:
                     Time.timeScale = 1f;
                     break;

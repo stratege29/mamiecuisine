@@ -364,7 +364,7 @@ namespace MamieCuisine.Gameplay
             // Publish event
             GameEvents.Publish(new GameEvents.StageStartedEvent
             {
-                StageType = "MamieChallenge",
+                StageType = "Beverage",
                 LevelNumber = _levelConfig?.levelNumber ?? 0
             });
 
@@ -545,11 +545,21 @@ namespace MamieCuisine.Gameplay
                 Delta = finalScore
             });
 
+            var gridView = GetGridView();
+            Vector3 worldCenter = Vector3.zero;
+            if (match.Positions != null && match.Positions.Length > 0 && gridView != null)
+            {
+                Vector3 sum = Vector3.zero;
+                for (int i = 0; i < match.Positions.Length; i++)
+                    sum += gridView.GridToWorldPosition(match.Positions[i]);
+                worldCenter = sum / match.Positions.Length;
+            }
             GameEvents.Publish(new GameEvents.MatchDetectedEvent
             {
                 MatchType = "RecipeMatch",
                 TileCount = match.Positions.Length,
                 MatchedPositions = match.Positions,
+                WorldCenter = worldCenter,
                 IsRecipeMatch = true,
                 IsCascade = fromCascade,
                 CascadeDepth = _cascadeDepth
@@ -713,7 +723,7 @@ namespace MamieCuisine.Gameplay
                 var view = gridView.GetTileViewAt(pos);
                 if (view != null)
                 {
-                    view.StartCoroutine(view.AnimateDestroy(GameConstants.MATCH_DISAPPEAR_DURATION));
+                    view.AnimateDestroy(GameConstants.MATCH_DISAPPEAR_DURATION);
                     hasAnimations = true;
 
                     gridData.ClearTile(pos.x, pos.y);
@@ -819,7 +829,7 @@ namespace MamieCuisine.Gameplay
             // Publish events
             GameEvents.Publish(new GameEvents.StageEndedEvent
             {
-                StageType = "MamieChallenge",
+                StageType = "Beverage",
                 IsSuccess = isSuccess,
                 StarsEarned = stars,
                 Score = finalScore

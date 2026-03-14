@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using DG.Tweening;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.Gameplay
@@ -57,8 +58,12 @@ namespace MamieCuisine.Gameplay
         {
             for (int c = 0; c < _gridData.Cols; c++)
                 for (int r = 0; r < _gridData.Rows; r++)
-                    if (_gridData.GetCell(c, r).IsEmpty)
+                {
+                    if (!_gridData.IsCellActive(c, r)) continue;
+                    var cell = _gridData.GetCell(c, r);
+                    if (cell != null && cell.IsEmpty)
                         return true;
+                }
             return false;
         }
 
@@ -74,7 +79,8 @@ namespace MamieCuisine.Gameplay
             while (anyMoved)
             {
                 anyMoved = false;
-                var animations = new List<IEnumerator>();
+                var tweens = new List<Tween>();
+                var fallenViews = new List<TileView>();
 
                 // For each column, shift tiles down into empty spaces
                 // Caisses (blockers) are anchored: they don't fall, and tiles above them
@@ -85,8 +91,9 @@ namespace MamieCuisine.Gameplay
 
                     for (int r = 0; r < _gridData.Rows; r++)
                     {
+                        if (!_gridData.IsCellActive(c, r)) continue;
                         var cell = _gridData.GetCell(c, r);
-                        if (cell.IsEmpty) continue;
+                        if (cell == null || cell.IsEmpty) continue;
 
                         var tile = cell.CurrentTile as Tile;
 
@@ -116,7 +123,8 @@ namespace MamieCuisine.Gameplay
                                 Vector3 targetWorld = _gridView.GridToWorldPosition(newPos);
                                 float distance = Mathf.Abs(r - writeRow);
                                 float duration = distance / GameConstants.TILE_FALL_SPEED;
-                                animations.Add(view.AnimateMoveTo(targetWorld, duration));
+                                tweens.Add(view.AnimateMoveTo(targetWorld, duration));
+                                fallenViews.Add(view);
                             }
 
                             anyMoved = true;
@@ -126,14 +134,19 @@ namespace MamieCuisine.Gameplay
                     }
                 }
 
-                // Run all fall animations simultaneously
-                if (animations.Count > 0)
-                    yield return RunParallel(animations);
+                // Wait for all fall tweens to complete
+                if (tweens.Count > 0)
+                {
+                    yield return WaitForTweens(tweens);
+                    // Juice: bounce on landing
+                    foreach (var v in fallenViews) v.PlayLandBounce();
+                }
 
                 // Spawn new tiles for empty cells.
                 // Only spawn into contiguous empty runs that reach the top of a column segment.
                 // A "segment" is the portion of a column above a caisse (or from row 0 if no caisse).
-                var spawnAnimations = new List<IEnumerator>();
+                var spawnTweens = new List<Tween>();
+                var spawnedViews = new List<TileView>();
 
                 for (int c = 0; c < _gridData.Cols; c++)
                 {
@@ -144,8 +157,9 @@ namespace MamieCuisine.Gameplay
                     int emptyCount = 0;
                     for (int r = segmentTop; r >= 0; r--)
                     {
+                        if (!_gridData.IsCellActive(c, r)) break;
                         var cell = _gridData.GetCell(c, r);
-                        if (cell.IsEmpty)
+                        if (cell != null && cell.IsEmpty)
                         {
                             emptyCount++;
                         }
@@ -159,17 +173,21 @@ namespace MamieCuisine.Gameplay
                     for (int i = 0; i < emptyCount; i++)
                     {
                         int row = segmentTop - emptyCount + 1 + i;
-                        SpawnTileAt(c, row, emptyCount - i, spawnAnimations);
+                        SpawnTileAt(c, row, emptyCount - i, spawnTweens, spawnedViews);
                         anyMoved = true;
                     }
                 }
 
-                if (spawnAnimations.Count > 0)
-                    yield return RunParallel(spawnAnimations);
+                if (spawnTweens.Count > 0)
+                {
+                    yield return WaitForTweens(spawnTweens);
+                    // Juice: bounce on landing for spawned tiles
+                    foreach (var v in spawnedViews) v.PlayLandBounce();
+                }
             }
         }
 
-        private void SpawnTileAt(int col, int row, int dropDistance, List<IEnumerator> animations)
+        private void SpawnTileAt(int col, int row, int dropDistance, List<Tween> tweens, List<TileView> spawnedViews = null)
         {
             Tile tile;
             if (SpawnTileFunc != null)
@@ -199,24 +217,28 @@ namespace MamieCuisine.Gameplay
             _gridView.SetTileViewAt(new Vector2Int(col, row), view);
 
             float duration = dropDistance / GameConstants.TILE_FALL_SPEED;
-            animations.Add(view.AnimateMoveTo(targetPos, duration));
+            tweens.Add(view.AnimateMoveTo(targetPos, duration));
+            spawnedViews?.Add(view);
         }
 
         /// <summary>
-        /// Runs multiple coroutines in parallel and waits for all to complete.
-        /// Must be used inside a MonoBehaviour coroutine context.
+        /// Yields until all tweens in the list have finished.
         /// </summary>
-        private static IEnumerator RunParallel(List<IEnumerator> coroutines)
+        private static IEnumerator WaitForTweens(List<Tween> tweens)
         {
-            // Manual tick all coroutines each frame until all complete
-            while (coroutines.Count > 0)
+            bool anyActive = true;
+            while (anyActive)
             {
-                for (int i = coroutines.Count - 1; i >= 0; i--)
+                anyActive = false;
+                for (int i = 0; i < tweens.Count; i++)
                 {
-                    if (!coroutines[i].MoveNext())
-                        coroutines.RemoveAt(i);
+                    if (tweens[i] != null && tweens[i].IsActive())
+                    {
+                        anyActive = true;
+                        break;
+                    }
                 }
-                yield return null;
+                if (anyActive) yield return null;
             }
         }
 

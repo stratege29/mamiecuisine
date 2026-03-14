@@ -5,7 +5,7 @@ namespace MamieCuisine.Core
     /// Managed by GameManager. Transitions publish GameStateChangedEvent.
     ///
     /// State flow:
-    /// Boot -> MainMenu -> Loading -> Market -> Kitchen -> MamieChallenge -> Results -> MainMenu
+    /// Boot -> MainMenu -> Loading -> Market -> Kitchen -> Beverage -> Results -> MainMenu
     ///                                   ^                                      |
     ///                                   +--------------------------------------+
     ///
@@ -27,7 +27,7 @@ namespace MamieCuisine.Core
 
         /// <summary>
         /// Loading screen between states. Scene loading in progress.
-        /// Transitions to: Market, Kitchen, MamieChallenge, or MainMenu.
+        /// Transitions to: Market, Kitchen, Beverage, or MainMenu.
         /// </summary>
         Loading = 2,
 
@@ -39,15 +39,16 @@ namespace MamieCuisine.Core
 
         /// <summary>
         /// Kitchen stage gameplay. Recipe-match to produce dishes with fire gauge.
-        /// Transitions to: Loading (going to MamieChallenge) or Results.
+        /// Transitions to: Loading (going to Beverage) or Results.
         /// </summary>
         Kitchen = 4,
 
         /// <summary>
-        /// Mamie Challenge (boss) stage. Kitchen mechanics with special constraints.
+        /// Beverage stage gameplay. Match-3 in shaped container with rising liquid.
+        /// Replaces the former MamieChallenge stage.
         /// Transitions to: Results.
         /// </summary>
-        MamieChallenge = 5,
+        Beverage = 5,
 
         /// <summary>
         /// Results screen after completing or failing a level.

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using DG.Tweening;
 using MamieCuisine.Data;
 using MamieCuisine.Utils;
 
@@ -93,9 +94,13 @@ namespace MamieCuisine.Gameplay
             ProcessQueuedSwipe();
         }
 
-        private void Start()
+        private void Awake()
         {
             InitializeSystems();
+        }
+
+        private void Start()
+        {
             GenerateAndRender();
         }
 
@@ -119,6 +124,7 @@ namespace MamieCuisine.Gameplay
             _inputManager = gameObject.AddComponent<SwipeInputManager>();
             _inputManager.Initialize(_gridView);
             _inputManager.OnSwipeDetected += OnSwipeDetected;
+            _inputManager.OnTapDetected += OnTapDetected;
 
             // Gravity
             _gravitySystem = new GravitySystem(_gridData, _gridView, _poolManager);
@@ -176,8 +182,20 @@ namespace MamieCuisine.Gameplay
 
         #region Swipe Handler
 
+        private void OnTapDetected(Vector2Int gridPos)
+        {
+            // Only process taps during targeting mode
+            if (_isTargetingMode)
+            {
+                OnTileTargeted(gridPos);
+            }
+        }
+
         private void OnSwipeDetected(Vector2Int from, Vector2Int to)
         {
+            // Ignore swipes during targeting mode
+            if (_isTargetingMode) return;
+
             // If concurrent matching enabled and currently animating, queue the input
             if (_isAnimating && _enableInputQueuing)
             {
@@ -254,14 +272,15 @@ namespace MamieCuisine.Gameplay
             Vector3 posA = _gridView.GridToWorldPosition(from);
             Vector3 posB = _gridView.GridToWorldPosition(to);
 
-            Coroutine animA = null;
-            Coroutine animB = null;
+            // Juice: squash/stretch on swap start (scale tween, safe alongside move tween)
+            if (viewA != null) viewA.PlaySwapSquashStretch();
+            if (viewB != null) viewB.PlaySwapSquashStretch();
 
-            if (viewA != null) animA = StartCoroutine(viewA.AnimateSwap(posB, GameConstants.SWAP_DURATION));
-            if (viewB != null) animB = StartCoroutine(viewB.AnimateSwap(posA, GameConstants.SWAP_DURATION));
+            Tween tweenA = viewA?.AnimateSwap(posB, GameConstants.SWAP_DURATION);
+            Tween tweenB = viewB?.AnimateSwap(posA, GameConstants.SWAP_DURATION);
 
-            if (animA != null) yield return animA;
-            if (animB != null) yield return animB;
+            while ((tweenA != null && tweenA.IsActive()) || (tweenB != null && tweenB.IsActive()))
+                yield return null;
 
             // If swap is invalid (no match created), bounce back
             if (!wouldCreateMatch)
@@ -279,11 +298,15 @@ namespace MamieCuisine.Gameplay
                 posA = _gridView.GridToWorldPosition(from);
                 posB = _gridView.GridToWorldPosition(to);
 
-                if (viewA != null) animA = StartCoroutine(viewA.AnimateSwap(posA, GameConstants.SWAP_DURATION * 0.5f));
-                if (viewB != null) animB = StartCoroutine(viewB.AnimateSwap(posB, GameConstants.SWAP_DURATION * 0.5f));
+                tweenA = viewA?.AnimateSwap(posA, GameConstants.SWAP_DURATION * 0.5f);
+                tweenB = viewB?.AnimateSwap(posB, GameConstants.SWAP_DURATION * 0.5f);
 
-                if (animA != null) yield return animA;
-                if (animB != null) yield return animB;
+                while ((tweenA != null && tweenA.IsActive()) || (tweenB != null && tweenB.IsActive()))
+                    yield return null;
+
+                // Juice: shake feedback on invalid swap
+                if (viewA != null) viewA.PlayInvalidSwapShake();
+                if (viewB != null) viewB.PlayInvalidSwapShake();
 
                 _isAnimating = false;
                 _inputManager.IsLocked = false;
@@ -388,6 +411,103 @@ namespace MamieCuisine.Gameplay
 
         #endregion
 
+        #region Power-Up Visual Sync
+
+        /// <summary>
+        /// Highlights tiles at the given positions with a pulsing animation.
+        /// Used by Oeil de Mamie to show the best available move.
+        /// </summary>
+        public void HighlightTiles(Vector2Int[] positions, float duration)
+        {
+            if (_gridView == null || positions == null) return;
+
+            foreach (var pos in positions)
+            {
+                var tileView = _gridView.GetTileViewAt(pos);
+                if (tileView != null)
+                {
+                    tileView.AnimateHighlight(duration, new Color(1f, 0.85f, 0f)); // Yellow glow
+                }
+            }
+        }
+
+        /// <summary>
+        /// Visually destroys a tile at the given position (animate + release to pool).
+        /// Called after Pilon clears the tile from GridData.
+        /// </summary>
+        public Coroutine DestroyTileView(Vector2Int pos)
+        {
+            if (_gridView == null) return null;
+
+            var view = _gridView.GetTileViewAt(pos);
+            if (view == null) return null;
+
+            _gridView.RemoveTileViewAt(pos);
+            var coroutine = StartCoroutine(DestroyTileViewRoutine(view));
+            return coroutine;
+        }
+
+        private IEnumerator DestroyTileViewRoutine(TileView view)
+        {
+            var tween = view.AnimateDestroy(MamieCuisine.Utils.GameConstants.MATCH_DISAPPEAR_DURATION);
+            while (tween != null && tween.IsActive()) yield return null;
+            _poolManager.ReleaseTile(view);
+        }
+
+        /// <summary>
+        /// Visually swaps two tile views (animate swap + update mappings).
+        /// Called after MainDeMamie swaps tiles in GridData.
+        /// </summary>
+        public IEnumerator SwapTileViews(Vector2Int posA, Vector2Int posB)
+        {
+            if (_gridView == null) yield break;
+
+            var viewA = _gridView.GetTileViewAt(posA);
+            var viewB = _gridView.GetTileViewAt(posB);
+
+            // Update view mappings
+            _gridView.RemoveTileViewAt(posA);
+            _gridView.RemoveTileViewAt(posB);
+            if (viewA != null) _gridView.SetTileViewAt(posB, viewA);
+            if (viewB != null) _gridView.SetTileViewAt(posA, viewB);
+
+            // Animate both tiles
+            Vector3 worldA = _gridView.GridToWorldPosition(posA);
+            Vector3 worldB = _gridView.GridToWorldPosition(posB);
+
+            Tween tweenA = viewA?.AnimateSwap(worldB, MamieCuisine.Utils.GameConstants.SWAP_DURATION);
+            Tween tweenB = viewB?.AnimateSwap(worldA, MamieCuisine.Utils.GameConstants.SWAP_DURATION);
+
+            while ((tweenA != null && tweenA.IsActive()) || (tweenB != null && tweenB.IsActive()))
+                yield return null;
+        }
+
+        /// <summary>
+        /// Refreshes all tile sprites to match current GridData types.
+        /// Called after Melangeur shuffles tile types in data.
+        /// </summary>
+        public void RefreshAllTileSprites()
+        {
+            if (_gridView == null || _gridData == null) return;
+
+            for (int col = 0; col < _gridData.Cols; col++)
+            {
+                for (int row = 0; row < _gridData.Rows; row++)
+                {
+                    var pos = new Vector2Int(col, row);
+                    var view = _gridView.GetTileViewAt(pos);
+                    if (view == null) continue;
+
+                    var tile = _gridData.GetTile(col, row) as Tile;
+                    if (tile == null) continue;
+
+                    _gridView.AssignSprite(view, tile.Type);
+                }
+            }
+        }
+
+        #endregion
+
         #region Tile Targeting Mode (Power-ups)
 
         /// <summary>
@@ -401,8 +521,9 @@ namespace MamieCuisine.Gameplay
             _selectedTargets.Clear();
             _onTargetingComplete = onComplete;
 
-            // Lock normal swipe input
-            if (_inputManager != null) _inputManager.IsLocked = true;
+            // Keep input UNLOCKED so taps can be detected during targeting.
+            // Swipes are blocked by the _isTargetingMode check in OnSwipeDetected.
+            if (_inputManager != null) _inputManager.IsLocked = false;
 
             // Publish event for UI feedback
             MamieCuisine.Core.GameEvents.Publish(new MamieCuisine.Core.GameEvents.TargetingModeEnteredEvent
@@ -478,7 +599,10 @@ namespace MamieCuisine.Gameplay
         private void OnDestroy()
         {
             if (_inputManager != null)
+            {
                 _inputManager.OnSwipeDetected -= OnSwipeDetected;
+                _inputManager.OnTapDetected -= OnTapDetected;
+            }
 
             GridPopulator = null;
         }

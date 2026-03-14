@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using DG.Tweening;
 using MamieCuisine.Gameplay;
 
 namespace MamieCuisine.UI
@@ -50,6 +51,7 @@ namespace MamieCuisine.UI
         }
 
         private bool _initialized;
+        private Tween _glowPulse;  // looping scale pulse when slot is available
 
         private void Awake()
         {
@@ -76,6 +78,7 @@ namespace MamieCuisine.UI
         {
             if (_button != null)
                 _button.onClick.RemoveListener(OnSlotTapped);
+            StopGlowPulse();
         }
 
         /// <summary>
@@ -91,6 +94,12 @@ namespace MamieCuisine.UI
             }
 
             _onTap = data.OnTap;
+
+            // Set icon sprite if provided
+            if (_iconImage != null && data.Icon != null)
+            {
+                _iconImage.sprite = data.Icon;
+            }
 
             if (data.IsActive && data.MaxUses > 0)
             {
@@ -137,11 +146,10 @@ namespace MamieCuisine.UI
         {
             _currentState = SlotState.Empty;
             _onTap = null;
+            StopGlowPulse();
 
             if (_iconImage != null)
-            {
                 _iconImage.gameObject.SetActive(false);
-            }
 
             if (_emptyOverlay != null)
                 _emptyOverlay.SetActive(true);
@@ -173,6 +181,8 @@ namespace MamieCuisine.UI
 
             if (_button != null)
                 _button.interactable = true;
+
+            StartGlowPulse();
         }
 
         private void SetPassive()
@@ -188,9 +198,8 @@ namespace MamieCuisine.UI
             if (_emptyOverlay != null)
                 _emptyOverlay.SetActive(false);
 
-            // No badge for passive power-ups
-            if (_badgeRoot != null)
-                _badgeRoot.SetActive(false);
+            // Show "Actif" badge for passive power-ups so players know it's active
+            SetBadge("\u2713"); // Checkmark character
 
             if (_button != null)
                 _button.interactable = false;
@@ -199,6 +208,7 @@ namespace MamieCuisine.UI
         private void SetDepleted()
         {
             _currentState = SlotState.Depleted;
+            StopGlowPulse();
 
             if (_iconImage != null)
             {
@@ -226,10 +236,39 @@ namespace MamieCuisine.UI
 
         #endregion
 
+        // -----------------------------------------------------------------------
+        // Glow pulse — looping scale yoyo when slot is available (Equipped)
+        // -----------------------------------------------------------------------
+
+        private void StartGlowPulse()
+        {
+            StopGlowPulse();
+            transform.localScale = Vector3.one;
+            _glowPulse = transform.DOScale(Vector3.one * 1.06f, 0.6f)
+                                  .SetEase(Ease.InOutSine)
+                                  .SetLoops(-1, LoopType.Yoyo)
+                                  .SetAutoKill(false);
+        }
+
+        private void StopGlowPulse()
+        {
+            _glowPulse?.Kill();
+            _glowPulse = null;
+            transform.localScale = Vector3.one;
+        }
+
+        // -----------------------------------------------------------------------
+
         private void OnSlotTapped()
         {
             if (_currentState == SlotState.Equipped)
             {
+                // Punch on tap
+                StopGlowPulse();
+                transform.DOPunchScale(Vector3.one * 0.15f, 0.25f, 1, 0.5f)
+                         .SetAutoKill(true)
+                         .OnComplete(StartGlowPulse);
+
                 _onTap?.Invoke();
             }
         }

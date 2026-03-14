@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace MamieCuisine.Gameplay
 {
     /// <summary>
@@ -27,5 +29,34 @@ namespace MamieCuisine.Gameplay
 
         /// <summary>Reference to the dish production tracker (kitchen stage).</summary>
         public DishProductionTracker DishTracker;
+
+        /// <summary>
+        /// Validates that all required fields are initialized.
+        /// Returns true if the context is valid, false otherwise.
+        /// </summary>
+        public bool Validate()
+        {
+            bool valid = true;
+
+            if (GridController == null)
+            {
+                Debug.LogError("[PowerUpContext] GridController is null.");
+                valid = false;
+            }
+
+            if (GridData == null)
+            {
+                Debug.LogError("[PowerUpContext] GridData is null.");
+                valid = false;
+            }
+
+            if (RecipeIngredients == null || RecipeIngredients.Length == 0)
+            {
+                Debug.LogError("[PowerUpContext] RecipeIngredients is null or empty.");
+                valid = false;
+            }
+
+            return valid;
+        }
     }
 }

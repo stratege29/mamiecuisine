@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using MamieCuisine.Core;
@@ -21,33 +20,11 @@ namespace MamieCuisine.Gameplay
         private SO_TileSpriteConfig _spriteConfig;
         private bool _isKitchenMode;
         private readonly Dictionary<Vector2Int, TileView> _tileViews = new();
-        private Vector3 _originalPosition;
-        private Coroutine _shakeCoroutine;
 
         public float CellSize => _cellSize;
         public float CellStep => _cellSize + _cellSpacing;
         public float TotalWidth => _gridData != null ? _gridData.Cols * CellStep - _cellSpacing : 0f;
         public float TotalHeight => _gridData != null ? _gridData.Rows * CellStep - _cellSpacing : 0f;
-
-        private void Start()
-        {
-            _originalPosition = transform.position;
-        }
-
-        private void OnEnable()
-        {
-            GameEvents.Subscribe<GameEvents.ScreenShakeEvent>(OnScreenShake);
-        }
-
-        private void OnDisable()
-        {
-            GameEvents.Unsubscribe<GameEvents.ScreenShakeEvent>(OnScreenShake);
-            if (_shakeCoroutine != null)
-            {
-                StopCoroutine(_shakeCoroutine);
-                transform.position = _originalPosition;
-            }
-        }
 
         public void Initialize(GridData gridData, TilePoolManager poolManager)
         {
@@ -121,7 +98,7 @@ namespace MamieCuisine.Gameplay
                 for (int r = 0; r < _gridData.Rows; r++)
                 {
                     var cell = _gridData.GetCell(c, r);
-                    if (cell.IsEmpty) continue;
+                    if (cell == null || cell.IsEmpty) continue;
 
                     var tile = cell.CurrentTile as Tile;
                     if (tile == null) continue;
@@ -195,10 +172,12 @@ namespace MamieCuisine.Gameplay
                 view.SetSprite(sprite);
                 view.SetColor(Color.white);
 
-                // Recalculate scale to fit the new sprite within the cell
+                // Recalculate scale to fit the new sprite within the cell.
+                // SetScale() updates TileView._baseScale so all juice methods
+                // reference the correct scale for this sprite.
                 float spriteSize = Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y);
                 float scale = (_cellSize * 0.85f) / spriteSize;
-                view.transform.localScale = Vector3.one * scale;
+                view.SetScale(scale);
             }
         }
 
@@ -206,32 +185,5 @@ namespace MamieCuisine.Gameplay
         {
             return TileTypeHelper.GetColorForType(type);
         }
-
-        #region Screen Shake
-
-        private void OnScreenShake(GameEvents.ScreenShakeEvent evt)
-        {
-            if (_shakeCoroutine != null)
-                StopCoroutine(_shakeCoroutine);
-            _shakeCoroutine = StartCoroutine(ShakeRoutine(evt.Intensity, evt.Duration));
-        }
-
-        private IEnumerator ShakeRoutine(float intensity, float duration)
-        {
-            float elapsed = 0f;
-            while (elapsed < duration)
-            {
-                elapsed += Time.deltaTime;
-                float decay = 1f - (elapsed / duration);
-                float x = Random.Range(-1f, 1f) * intensity * decay;
-                float y = Random.Range(-1f, 1f) * intensity * decay;
-                transform.position = _originalPosition + new Vector3(x, y, 0f);
-                yield return null;
-            }
-            transform.position = _originalPosition;
-            _shakeCoroutine = null;
-        }
-
-        #endregion
     }
 }

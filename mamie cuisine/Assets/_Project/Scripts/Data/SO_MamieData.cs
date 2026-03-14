@@ -86,6 +86,9 @@ namespace MamieCuisine.Data
         [Tooltip("Post-kitchen dialogue for poor basket quality.")]
         public List<string> basketPoorDialogues = new List<string>();
 
+        [Tooltip("Pre-beverage dialogue (e.g., 'Maintenant prepare les jus !').")]
+        public List<string> preBeverageDialogues = new List<string>();
+
         [Header("Gallery (Couche 4)")]
         [Tooltip("Mamie's culinary specialty (e.g., 'Garba, Alloco').")]
         public string culinarySpecialty;
