@@ -1372,11 +1372,9 @@ namespace MamieCuisine.Gameplay
             LogDebug("Retrying kitchen with saved basket...");
             SetSectionActive(_resultsSection, false);
 
-            if (_kitchenManager != null)
-            {
-                _kitchenManager.ResetAndRestart();
-            }
-
+            // Don't call ResetAndRestart — StartKitchenPhase handles everything:
+            // ChangeState(Kitchen) → HUD shows, SetBasketData, ConfigureFromLevel,
+            // ActivateAndInitializeKitchen (waits 1 frame then InitializeKitchen).
             StartKitchenPhase();
         }
 

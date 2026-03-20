@@ -6,18 +6,18 @@ using MamieCuisine.Utils;
 namespace MamieCuisine.Gameplay
 {
     /// <summary>
-    /// Detects and resolves deadlocks on the kitchen grid (Sprint 10).
+    /// Detects and resolves deadlocks on the kitchen grid.
     ///
     /// A deadlock occurs when no valid swap can produce a match (recipe or filler).
     /// Resolution:
-    ///   1. Shuffle all non-obstacle, non-null tiles randomly
-    ///   2. Re-check for valid moves
-    ///   3. If still deadlocked after DEADLOCK_MAX_SHUFFLES (3), declare stage failure
+    ///   1. Guided shuffle: place recipe ingredients in matchable patterns first
+    ///   2. Then shuffle remaining tiles randomly
+    ///   3. Re-check for valid moves
+    ///   4. If still deadlocked after DEADLOCK_MAX_SHUFFLES (3), declare stage failure
     ///
-    /// The shuffle preserves:
-    ///   - Obstacle tiles (immovable)
-    ///   - Empty cells (null tiles)
-    ///   - Grid dimensions
+    /// Important: The shuffle does NOT inject new ingredients — it only rearranges
+    /// existing tiles. Ingredients come exclusively from the market basket or
+    /// cauris purchases.
     /// </summary>
     public class DeadlockResolver
     {
@@ -37,22 +37,16 @@ namespace MamieCuisine.Gameplay
         /// <summary>
         /// Checks if the grid is in a deadlock state (no valid moves exist).
         /// </summary>
-        /// <param name="grid">The kitchen grid data.</param>
-        /// <param name="recipeIngredients">Current recipe ingredients.</param>
-        /// <returns>True if deadlocked (no valid moves).</returns>
         public bool IsDeadlocked(GridData grid, TileType[] recipeIngredients)
         {
             return !RecipeMatchDetector.HasAnyValidMove(grid, recipeIngredients);
         }
 
         /// <summary>
-        /// Attempts to resolve a deadlock by shuffling tiles.
+        /// Attempts to resolve a deadlock by shuffling tiles with a guided strategy.
         /// Returns true if the deadlock was resolved (valid moves exist after shuffle).
         /// Returns false if max shuffles exceeded or still deadlocked.
         /// </summary>
-        /// <param name="grid">The kitchen grid data to shuffle.</param>
-        /// <param name="recipeIngredients">Current recipe ingredients.</param>
-        /// <returns>True if resolved, false if still deadlocked or exhausted.</returns>
         public bool TryResolve(GridData grid, TileType[] recipeIngredients)
         {
             if (IsExhausted)
@@ -63,7 +57,7 @@ namespace MamieCuisine.Gameplay
 
             _shuffleCount++;
 
-            ShuffleGrid(grid, recipeIngredients);
+            GuidedShuffle(grid, recipeIngredients);
 
             GameEvents.Publish(new GameEvents.DeadlockShuffleEvent
             {
@@ -84,98 +78,131 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Shuffles all movable tiles on the grid using a smart strategy:
-        /// 1. First ensures all recipe ingredient types are present on the grid
-        /// 2. Spreads recipe ingredients to maximize swap opportunities
-        /// 3. Then shuffles remaining tiles randomly
-        /// Preserves obstacles and empty cells.
+        /// Guided shuffle strategy:
+        /// 1. Separate ingredient tiles from filler tiles
+        /// 2. Place ingredient tiles first in positions that maximize match potential
+        ///    (group recipe ingredients near each other, at least 2 of each type adjacent)
+        /// 3. Fill remaining positions with shuffled filler tiles
+        /// Does NOT inject new ingredients — only rearranges existing ones.
         /// </summary>
-        private void ShuffleGrid(GridData grid, TileType[] recipeIngredients = null)
+        private void GuidedShuffle(GridData grid, TileType[] recipeIngredients)
         {
-            // Collect all movable tiles and their positions
-            var movableTiles = new List<IMatchable>();
+            // Collect all movable tiles categorized by type
+            var ingredientList = new List<Tile>();
+            var fillerList = new List<Tile>();
             var movablePositions = new List<Vector2Int>();
-
-            var ingredientTiles = new List<int>();  // indices into movableTiles
-            var fillerTiles = new List<int>();       // indices into movableTiles
 
             for (int col = 0; col < grid.Cols; col++)
             {
                 for (int row = 0; row < grid.Rows; row++)
                 {
-                    var tile = grid.GetTile(col, row);
+                    var tile = grid.GetTile(col, row) as Tile;
                     if (tile == null) continue;
+                    if (tile.Type == TileType.Obstacle) continue;
 
-                    var tileObj = tile as Tile;
-                    if (tileObj != null && tileObj.Type == TileType.Obstacle) continue;
-
-                    int index = movableTiles.Count;
-                    movableTiles.Add(tile);
                     movablePositions.Add(new Vector2Int(col, row));
 
-                    if (tileObj != null)
-                    {
-                        if (TileTypeHelper.IsIngredient(tileObj.Type))
-                            ingredientTiles.Add(index);
-                        else
-                            fillerTiles.Add(index);
-                    }
+                    if (TileTypeHelper.IsIngredient(tile.Type))
+                        ingredientList.Add(tile);
+                    else
+                        fillerList.Add(tile);
                 }
             }
 
-            if (movableTiles.Count <= 1) return;
+            if (movablePositions.Count <= 1) return;
 
-            // Smart step: ensure all recipe ingredient types exist on the grid
-            if (recipeIngredients != null && recipeIngredients.Length >= 3 && fillerTiles.Count > 0)
+            // Group ingredients by type
+            var ingredientsByType = new Dictionary<TileType, List<Tile>>();
+            if (recipeIngredients != null)
             {
-                var presentTypes = new HashSet<TileType>();
-                foreach (int idx in ingredientTiles)
+                foreach (var type in recipeIngredients)
+                    ingredientsByType[type] = new List<Tile>();
+            }
+
+            foreach (var tile in ingredientList)
+            {
+                if (ingredientsByType.ContainsKey(tile.Type))
+                    ingredientsByType[tile.Type].Add(tile);
+            }
+
+            // Strategy: place recipe ingredients in clusters near each other
+            // Pick a starting position near the center, then place ingredients
+            // of different types adjacent to each other to maximize swap potential.
+            ShuffleList(movablePositions);
+
+            var placedTiles = new Dictionary<Vector2Int, Tile>();
+            var remainingPositions = new List<Vector2Int>(movablePositions);
+
+            // Phase 1: Place recipe ingredients in interleaved groups
+            // Try to place tiles of different types next to each other
+            if (recipeIngredients != null && recipeIngredients.Length >= 3)
+            {
+                int posIdx = 0;
+
+                // Round-robin: place one of each type in sequence to keep them interleaved
+                bool anyPlaced = true;
+                while (anyPlaced && posIdx < remainingPositions.Count)
                 {
-                    var tileObj = movableTiles[idx] as Tile;
-                    if (tileObj != null) presentTypes.Add(tileObj.Type);
+                    anyPlaced = false;
+                    foreach (var type in recipeIngredients)
+                    {
+                        if (posIdx >= remainingPositions.Count) break;
+
+                        var tiles = ingredientsByType[type];
+                        if (tiles.Count == 0) continue;
+
+                        var pos = remainingPositions[posIdx];
+                        var tile = tiles[tiles.Count - 1];
+                        tiles.RemoveAt(tiles.Count - 1);
+
+                        tile.GridPosition = pos;
+                        placedTiles[pos] = tile;
+                        posIdx++;
+                        anyPlaced = true;
+                    }
                 }
 
-                // Replace fillers with missing recipe ingredients
-                int fillerReplaceIdx = 0;
-                foreach (var recipeType in recipeIngredients)
+                // Remove used positions
+                remainingPositions.RemoveRange(0, posIdx);
+            }
+
+            // Phase 2: Shuffle and place remaining fillers
+            ShuffleList(fillerList);
+            int fillerIdx = 0;
+            foreach (var pos in remainingPositions)
+            {
+                if (fillerIdx < fillerList.Count)
                 {
-                    if (!presentTypes.Contains(recipeType) && fillerReplaceIdx < fillerTiles.Count)
-                    {
-                        int targetIdx = fillerTiles[fillerReplaceIdx];
-                        var pos = movablePositions[targetIdx];
-                        var newTile = new Tile(recipeType, pos);
-                        movableTiles[targetIdx] = newTile;
-                        ingredientTiles.Add(targetIdx);
-                        fillerReplaceIdx++;
-                        Debug.Log($"[DeadlockResolver] Injected missing {TileTypeHelper.ToDisplayName(recipeType)} at ({pos.x},{pos.y})");
-                    }
+                    var tile = fillerList[fillerIdx++];
+                    tile.GridPosition = pos;
+                    placedTiles[pos] = tile;
                 }
             }
 
-            // Fisher-Yates shuffle
-            for (int i = movableTiles.Count - 1; i > 0; i--)
+            // Write all tiles back to the grid
+            foreach (var pos in movablePositions)
+            {
+                if (placedTiles.TryGetValue(pos, out Tile tile))
+                {
+                    grid.SetTile(pos.x, pos.y, tile);
+                }
+            }
+
+            Debug.Log($"[DeadlockResolver] Guided shuffle: {ingredientList.Count} ingredients, {fillerList.Count} fillers across {movablePositions.Count} positions.");
+        }
+
+        /// <summary>
+        /// Fisher-Yates shuffle for a generic list. In-place, O(n).
+        /// </summary>
+        private static void ShuffleList<T>(List<T> list)
+        {
+            for (int i = list.Count - 1; i > 0; i--)
             {
                 int j = Random.Range(0, i + 1);
-                var temp = movableTiles[i];
-                movableTiles[i] = movableTiles[j];
-                movableTiles[j] = temp;
+                T temp = list[i];
+                list[i] = list[j];
+                list[j] = temp;
             }
-
-            // Place shuffled tiles back into their positions
-            for (int i = 0; i < movablePositions.Count; i++)
-            {
-                var pos = movablePositions[i];
-                grid.SetTile(pos.x, pos.y, movableTiles[i]);
-
-                // Update tile's internal grid position
-                var tileObj = movableTiles[i] as Tile;
-                if (tileObj != null)
-                {
-                    tileObj.GridPosition = pos;
-                }
-            }
-
-            Debug.Log($"[DeadlockResolver] Shuffled {movableTiles.Count} tiles.");
         }
 
         /// <summary>

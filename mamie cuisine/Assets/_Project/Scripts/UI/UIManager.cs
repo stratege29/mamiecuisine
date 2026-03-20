@@ -46,7 +46,7 @@ namespace MamieCuisine.UI
             get
             {
                 if (_instance == null)
-                    _instance = FindObjectOfType<UIManager>();
+                    _instance = FindFirstObjectByType<UIManager>();
                 return _instance;
             }
         }

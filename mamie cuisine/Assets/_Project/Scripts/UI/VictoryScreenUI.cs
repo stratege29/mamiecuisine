@@ -45,7 +45,9 @@ namespace MamieCuisine.UI
         [SerializeField] private Button _nextLevelButton;
 
         [Header("Animation Settings")]
+        #pragma warning disable CS0414
         [SerializeField] private float _starActivateDelay = 0.2f;
+        #pragma warning restore CS0414
 
         #endregion
 

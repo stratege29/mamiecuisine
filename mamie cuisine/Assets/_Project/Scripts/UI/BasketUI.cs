@@ -9,234 +9,365 @@ using MamieCuisine.Data;
 namespace MamieCuisine.UI
 {
     /// <summary>
-    /// Displays the Market basket with ingredient progress bars.
-    /// Shows X/8 for each ingredient being collected.
-    /// Dynamically creates ingredient display rows as ingredients are collected.
+    /// Market basket displayed as a compact vertical side panel on the right.
+    /// Each ingredient row: [square icon 52px] [bold count number] — no name text, no slider.
+    /// Built programmatically at runtime — no prefab needed.
     /// </summary>
     public class BasketUI : MonoBehaviour
     {
         [Header("References")]
         [SerializeField] private Transform _ingredientContainer;
-        [SerializeField] private GameObject _ingredientRowPrefab; // Prefab with Text + Slider
         [SerializeField] private SO_TileSpriteConfig _tileSpriteConfig;
 
-        [Header("Settings")]
-        [SerializeField] private Color _normalColor = Color.white;
-        [SerializeField] private Color _cappedColor = Color.gray;
+        [Header("Visual Settings")]
+        [SerializeField] private Color _normalCountColor = Color.white;
+        [SerializeField] private Color _cappedCountColor = new Color(0.4f, 1f, 0.4f);
+        [SerializeField] private Color _panelBgColor = new Color(0f, 0f, 0f, 0.55f);
 
-        [Header("Full Indicator")]
-        [SerializeField] [Tooltip("GameObject shown when ingredient reaches 8/8")]
-        private GameObject _pleinIndicator;
+        [Header("Sizes")]
+        [SerializeField] private float _iconSize = 52f;
+        [SerializeField] private float _rowHeight = 60f;
+        [Tooltip("Font size of the collected count number.")]
+        [SerializeField] private float _countFontSize = 28f;
+        [Tooltip("Top offset (px) to clear the PANIER title above the ingredient list.")]
+        [SerializeField] private float _containerTopOffset = 46f;
 
-        [SerializeField] [Tooltip("Duration for fill animation")]
-        private float _fillAnimDuration = 0.3f;
+        [Header("Total Counter")]
+        [SerializeField] private TextMeshProUGUI _totalCountText;
 
         private BasketManager _basketManager;
         private Dictionary<string, IngredientRow> _ingredientRows;
+        private int _totalCount;
+        private const int GLOBAL_CAP = 24;
+        private const int INDIVIDUAL_CAP = 8;
 
         private class IngredientRow
         {
             public GameObject GameObject;
             public Image IconImage;
-            public TextMeshProUGUI NameText;
             public TextMeshProUGUI CountText;
-            public Slider ProgressSlider;
-            public Image FillImage;
+            public Image CappedBadge;
+        }
+
+        // Unity Reset callback — sets good defaults when you click Reset on the component.
+        private void Reset()
+        {
+            _iconSize           = 52f;
+            _rowHeight          = 60f;
+            _countFontSize      = 28f;
+            _containerTopOffset = 46f;
+            _normalCountColor   = Color.white;
+            _cappedCountColor   = new Color(0.4f, 1f, 0.4f);
+            _panelBgColor       = new Color(0f, 0f, 0f, 0.55f);
         }
 
         private void Awake()
         {
             _ingredientRows = new Dictionary<string, IngredientRow>();
+            EnsureIngredientContainer();
+            SetupContainerLayout();
+            SetupPanelBackground();
+        }
 
-            // Hide plein indicator initially
-            if (_pleinIndicator != null)
-                _pleinIndicator.SetActive(false);
+        #region Layout Setup
+
+        /// <summary>
+        /// Ensures _ingredientContainer exists as a direct child of this BasketUI.
+        /// If the reference is null or points to an object outside this panel,
+        /// creates a new child container automatically.
+        /// </summary>
+        private void EnsureIngredientContainer()
+        {
+            // Check: is the container assigned AND actually a child of this panel?
+            if (_ingredientContainer != null && _ingredientContainer.IsChildOf(transform))
+                return;
+
+            // Look for an existing child named "IngredientContainer"
+            var existing = transform.Find("IngredientContainer");
+            if (existing != null)
+            {
+                _ingredientContainer = existing;
+                Debug.Log("[BasketUI] Found existing IngredientContainer child");
+                return;
+            }
+
+            // Create a new container as a direct child
+            var containerGO = new GameObject("IngredientContainer");
+            containerGO.transform.SetParent(transform, false);
+            containerGO.AddComponent<RectTransform>();
+            _ingredientContainer = containerGO.transform;
+            Debug.Log("[BasketUI] Created IngredientContainer as child of BasketUI");
         }
 
         /// <summary>
-        /// Initializes the basket UI with a BasketManager reference.
+        /// Forces the ingredient container to stretch full width inside the panel,
+        /// pushed down by _containerTopOffset so it clears the PANIER title.
         /// </summary>
+        private void SetupContainerLayout()
+        {
+            if (_ingredientContainer == null) return;
+
+            var rect = _ingredientContainer.GetComponent<RectTransform>();
+            if (rect != null)
+            {
+                rect.anchorMin        = new Vector2(0f, 1f);
+                rect.anchorMax        = new Vector2(1f, 1f);
+                rect.pivot            = new Vector2(0.5f, 1f);
+                rect.offsetMin        = Vector2.zero;
+                rect.offsetMax        = Vector2.zero;
+                rect.anchoredPosition = new Vector2(0f, -_containerTopOffset);
+            }
+
+            var vlg = _ingredientContainer.GetComponent<VerticalLayoutGroup>();
+            if (vlg == null) vlg = _ingredientContainer.gameObject.AddComponent<VerticalLayoutGroup>();
+            vlg.childAlignment         = TextAnchor.UpperLeft;
+            vlg.spacing                = 6f;
+            vlg.padding                = new RectOffset(8, 8, 6, 6);
+            vlg.childControlWidth      = true;
+            vlg.childControlHeight     = false;
+            vlg.childForceExpandWidth  = true;
+            vlg.childForceExpandHeight = false;
+
+            var csf = _ingredientContainer.GetComponent<ContentSizeFitter>();
+            if (csf == null) csf = _ingredientContainer.gameObject.AddComponent<ContentSizeFitter>();
+            csf.verticalFit   = ContentSizeFitter.FitMode.PreferredSize;
+            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+        }
+
+        private void SetupPanelBackground()
+        {
+            var img = GetComponent<Image>();
+            if (img == null) img = gameObject.AddComponent<Image>();
+            img.color = _panelBgColor;
+            img.raycastTarget = false;
+        }
+
+        #endregion
+
+        #region Public API
+
         public void Initialize(BasketManager basketManager)
         {
-            Debug.Log("[BasketUI] Initialize called");
-
             if (basketManager == null)
             {
                 Debug.LogError("[BasketUI] Initialize called with null basketManager!");
                 return;
             }
 
-            if (_ingredientContainer == null)
-            {
-                Debug.LogError("[BasketUI] _ingredientContainer is null! Cannot create ingredient rows.");
-                return;
-            }
-
-            if (_ingredientRowPrefab == null)
-            {
-                Debug.LogError("[BasketUI] _ingredientRowPrefab is null! Cannot create ingredient rows.");
-                return;
-            }
-
             _basketManager = basketManager;
-
-            // Subscribe to basket events
             _basketManager.OnIngredientCollected += OnIngredientCollected;
             _basketManager.OnIngredientCapped += OnIngredientCapped;
 
-            // Clear any existing rows
+            ClearAllRows();
+            UpdateTotalCountText(0);
+            Debug.Log("[BasketUI] Initialized — compact side panel ready");
+        }
+
+        public void RefreshDisplay()
+        {
+            if (_basketManager == null) return;
             ClearAllRows();
 
-            Debug.Log("[BasketUI] Initialize complete - ready to display ingredients");
+            var allCounts = _basketManager.GetAllCounts();
+            foreach (var kvp in allCounts)
+            {
+                CreateIngredientRow(kvp.Key);
+                bool capped = _basketManager.IsIngredientCapped(kvp.Key);
+                UpdateIngredientRow(kvp.Key, kvp.Value, capped);
+                if (capped) OnIngredientCapped(kvp.Key);
+            }
+
+            _totalCount = _basketManager.GetTotalCount();
+            UpdateTotalCountText(_totalCount);
         }
 
-        /// <summary>
-        /// Called when an ingredient is collected.
-        /// Creates a row if it doesn't exist, then updates the display.
-        /// </summary>
+        public RectTransform GetIngredientIconTransform(string ingredientName)
+        {
+            if (!_ingredientRows.TryGetValue(ingredientName, out var row)) return null;
+            return row.IconImage?.rectTransform;
+        }
+
+        public RectTransform GetContainerTransform()
+            => _ingredientContainer as RectTransform;
+
+        #endregion
+
+        #region Event Handlers
+
         private void OnIngredientCollected(string ingredientName, int newCount, bool isCapped)
         {
-            Debug.Log($"[BasketUI] OnIngredientCollected: {ingredientName} = {newCount}/8 (capped: {isCapped})");
-
-            // Create row if it doesn't exist
             if (!_ingredientRows.ContainsKey(ingredientName))
-            {
-                Debug.Log($"[BasketUI] Creating new row for {ingredientName}");
                 CreateIngredientRow(ingredientName);
-            }
 
-            // Update the row
             UpdateIngredientRow(ingredientName, newCount, isCapped);
+
+            _totalCount = _basketManager?.GetTotalCount() ?? _totalCount + 1;
+            UpdateTotalCountText(_totalCount);
         }
 
-        /// <summary>
-        /// Called when an ingredient reaches its cap (8/8).
-        /// </summary>
         private void OnIngredientCapped(string ingredientName)
         {
-            if (_ingredientRows.TryGetValue(ingredientName, out IngredientRow row))
-            {
-                // Change color to indicate capped
-                if (row.FillImage != null)
-                    row.FillImage.color = _cappedColor;
+            if (!_ingredientRows.TryGetValue(ingredientName, out var row)) return;
 
-                // Show plein indicator with bounce animation
-                if (_pleinIndicator != null)
-                {
-                    _pleinIndicator.SetActive(true);
-                    StartCoroutine(AnimatePleinBounce());
-                }
-            }
+            if (row.CountText != null)
+                row.CountText.color = _cappedCountColor;
+            if (row.CappedBadge != null)
+                row.CappedBadge.gameObject.SetActive(true);
         }
 
+        #endregion
+
+        #region Row Creation
+
         /// <summary>
-        /// Creates a new ingredient display row.
+        /// Builds a compact horizontal row: [square icon] [bold count].
+        /// Icon stays square (flexibleHeight/Width = 0), count fills remaining space.
         /// </summary>
         private void CreateIngredientRow(string ingredientName)
         {
-            if (_ingredientRowPrefab == null || _ingredientContainer == null)
-            {
-                Debug.LogWarning("[BasketUI] Missing prefab or container reference");
-                return;
-            }
+            if (_ingredientContainer == null) return;
 
-            GameObject rowObj = Instantiate(_ingredientRowPrefab, _ingredientContainer);
-            rowObj.name = $"Ingredient_{ingredientName}";
-            rowObj.SetActive(true);
+            // ── Row root ──────────────────────────────────────────────────────
+            var rowGO = new GameObject($"Row_{ingredientName}");
+            rowGO.transform.SetParent(_ingredientContainer, false);
 
-            var row = new IngredientRow
-            {
-                GameObject = rowObj,
-                IconImage = rowObj.transform.Find("IngredientIcon")?.GetComponent<Image>(),
-                NameText = rowObj.transform.Find("NameText")?.GetComponent<TextMeshProUGUI>(),
-                CountText = rowObj.transform.Find("CountText")?.GetComponent<TextMeshProUGUI>(),
-                ProgressSlider = rowObj.GetComponentInChildren<Slider>(true),
-                FillImage = rowObj.GetComponentInChildren<Slider>(true)?.fillRect?.GetComponent<Image>()
-            };
+            var rowLE = rowGO.AddComponent<LayoutElement>();
+            rowLE.preferredHeight = _rowHeight;
+            rowLE.flexibleWidth   = 1f;
 
-            // Create icon programmatically if not found in prefab
-            if (row.IconImage == null)
-            {
-                var iconGO = new GameObject("IngredientIcon");
-                iconGO.transform.SetParent(rowObj.transform, false);
-                iconGO.transform.SetAsFirstSibling();
+            var hlg = rowGO.AddComponent<HorizontalLayoutGroup>();
+            hlg.childAlignment          = TextAnchor.MiddleCenter;
+            hlg.spacing                 = 8f;
+            hlg.padding                 = new RectOffset(4, 4, 4, 4);
+            hlg.childControlWidth       = true;
+            hlg.childControlHeight      = true;
+            hlg.childForceExpandWidth   = false;
+            hlg.childForceExpandHeight  = false; // keeps icon square
 
-                var iconRect = iconGO.AddComponent<RectTransform>();
-                iconRect.anchorMin = new Vector2(0, 0);
-                iconRect.anchorMax = new Vector2(0, 1);
-                iconRect.pivot = new Vector2(0, 0.5f);
-                iconRect.anchoredPosition = new Vector2(5, 0);
-                iconRect.sizeDelta = new Vector2(40, 0);
+            var row = new IngredientRow { GameObject = rowGO };
 
-                row.IconImage = iconGO.AddComponent<Image>();
-                row.IconImage.preserveAspect = true;
-                row.IconImage.raycastTarget = false;
-            }
+            // ── Icon square container ─────────────────────────────────────────
+            var iconContGO = new GameObject("IconContainer");
+            iconContGO.transform.SetParent(rowGO.transform, false);
 
-            // Set ingredient icon sprite or fallback color
+            var icLE = iconContGO.AddComponent<LayoutElement>();
+            icLE.preferredWidth  = _iconSize;
+            icLE.preferredHeight = _iconSize;
+            icLE.minWidth        = _iconSize;
+            icLE.minHeight       = _iconSize;
+            icLE.flexibleWidth   = 0f;
+            icLE.flexibleHeight  = 0f;
+
+            // Background square
             TileType tileType = TileTypeHelper.FromName(ingredientName);
-            string spriteKey = TileTypeHelper.GetRawSpriteKey(tileType);
-            Sprite sprite = spriteKey != null && _tileSpriteConfig != null
-                ? _tileSpriteConfig.GetSprite(spriteKey) : null;
+            string spriteKey  = TileTypeHelper.GetRawSpriteKey(tileType);
+            Sprite sprite     = (spriteKey != null && _tileSpriteConfig != null)
+                                ? _tileSpriteConfig.GetSprite(spriteKey) : null;
+
+            var bgImage = iconContGO.AddComponent<Image>();
+            bgImage.color         = sprite != null
+                                    ? new Color(1f, 1f, 1f, 0.15f)
+                                    : TileTypeHelper.GetColorForType(tileType);
+            bgImage.raycastTarget = false;
+
+            // Sprite inside the container (5% inset for visual padding)
+            var iconGO   = new GameObject("Icon");
+            iconGO.transform.SetParent(iconContGO.transform, false);
+            var iconRect = iconGO.AddComponent<RectTransform>();
+            iconRect.anchorMin = new Vector2(0.05f, 0.05f);
+            iconRect.anchorMax = new Vector2(0.95f, 0.95f);
+            iconRect.offsetMin = Vector2.zero;
+            iconRect.offsetMax = Vector2.zero;
+            row.IconImage = iconGO.AddComponent<Image>();
+            row.IconImage.preserveAspect = true;
+            row.IconImage.raycastTarget  = false;
 
             if (sprite != null)
             {
                 row.IconImage.sprite = sprite;
-                row.IconImage.color = Color.white;
+                row.IconImage.color  = Color.white;
             }
             else
             {
-                // Fallback: colored square matching the tile color
-                row.IconImage.sprite = null;
-                row.IconImage.color = TileTypeHelper.GetColorForType(tileType);
+                row.IconImage.color = Color.clear; // bg square colour shows through
             }
 
-            // Set ingredient name
-            if (row.NameText != null)
-                row.NameText.text = GetDisplayName(ingredientName);
+            // ── Capped badge ✓ (top-right of icon, hidden initially) ──────────
+            var badgeGO   = new GameObject("CappedBadge");
+            badgeGO.transform.SetParent(iconContGO.transform, false);
+            var badgeRect = badgeGO.AddComponent<RectTransform>();
+            badgeRect.anchorMin = new Vector2(0.55f, 0.55f);
+            badgeRect.anchorMax = new Vector2(1.1f,  1.1f);
+            badgeRect.offsetMin = Vector2.zero;
+            badgeRect.offsetMax = Vector2.zero;
+            row.CappedBadge = badgeGO.AddComponent<Image>();
+            row.CappedBadge.color = new Color(0.15f, 0.8f, 0.25f, 0.95f);
+            row.CappedBadge.raycastTarget = false;
+            badgeGO.SetActive(false);
 
-            // Configure slider
-            if (row.ProgressSlider != null)
-            {
-                row.ProgressSlider.minValue = 0;
-                row.ProgressSlider.maxValue = 8; // Individual cap
-                row.ProgressSlider.value = 0;
-            }
+            var badgeLblGO    = new GameObject("Lbl");
+            badgeLblGO.transform.SetParent(badgeGO.transform, false);
+            var badgeLblRect = badgeLblGO.AddComponent<RectTransform>();
+            badgeLblRect.anchorMin = Vector2.zero;
+            badgeLblRect.anchorMax = Vector2.one;
+            badgeLblRect.offsetMin = Vector2.zero;
+            badgeLblRect.offsetMax = Vector2.zero;
+            var badgeTMP = badgeLblGO.AddComponent<TextMeshProUGUI>();
+            badgeTMP.text      = "\u2713";
+            badgeTMP.alignment = TextAlignmentOptions.Center;
+            badgeTMP.fontSize  = 10f;
+            badgeTMP.fontStyle = FontStyles.Bold;
+            badgeTMP.color     = Color.white;
+            badgeTMP.raycastTarget = false;
 
-            // Set initial color
-            if (row.FillImage != null)
-                row.FillImage.color = _normalColor;
+            // ── Count text (fills remaining width) ────────────────────────────
+            var countGO = new GameObject("Count");
+            countGO.transform.SetParent(rowGO.transform, false);
 
+            var countLE = countGO.AddComponent<LayoutElement>();
+            countLE.preferredHeight = _iconSize;
+            countLE.flexibleWidth   = 1f;
+
+            row.CountText                    = countGO.AddComponent<TextMeshProUGUI>();
+            row.CountText.text               = "0";
+            row.CountText.alignment          = TextAlignmentOptions.MidlineLeft;
+            row.CountText.fontSize           = _countFontSize;
+            row.CountText.fontStyle          = FontStyles.Bold;
+            row.CountText.color              = _normalCountColor;
+            row.CountText.raycastTarget      = false;
+            row.CountText.overflowMode       = TextOverflowModes.Truncate;
+            row.CountText.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+
+            rowGO.SetActive(true);
             _ingredientRows[ingredientName] = row;
         }
 
-        /// <summary>
-        /// Updates an ingredient row with the new count.
-        /// </summary>
+        #endregion
+
+        #region Row Updates
+
         private void UpdateIngredientRow(string ingredientName, int count, bool isCapped)
         {
-            if (!_ingredientRows.TryGetValue(ingredientName, out IngredientRow row))
-                return;
+            if (!_ingredientRows.TryGetValue(ingredientName, out var row)) return;
 
-            // Update count text
             if (row.CountText != null)
-                row.CountText.text = $"{count}/8";
-
-            // Update slider with animation
-            if (row.ProgressSlider != null)
             {
-                float previousValue = row.ProgressSlider.value;
-                StartCoroutine(AnimateFill(row.ProgressSlider, previousValue, count));
+                row.CountText.text  = count.ToString();
+                row.CountText.color = isCapped ? _cappedCountColor : _normalCountColor;
             }
 
-            // Update color if capped
-            if (isCapped && row.FillImage != null)
-                row.FillImage.color = _cappedColor;
+            // Pulse the icon container on collect
+            var iconCont = row.IconImage?.transform.parent;
+            if (iconCont != null)
+                StartCoroutine(PulseIcon(iconCont));
         }
 
-        /// <summary>
-        /// Clears all ingredient rows.
-        /// </summary>
+        private void UpdateTotalCountText(int total)
+        {
+            if (_totalCountText != null)
+                _totalCountText.text = $"{total}/{GLOBAL_CAP}";
+        }
+
         private void ClearAllRows()
         {
             foreach (var row in _ingredientRows.Values)
@@ -244,58 +375,42 @@ namespace MamieCuisine.UI
                 if (row.GameObject != null)
                     Destroy(row.GameObject);
             }
-
             _ingredientRows.Clear();
+            _totalCount = 0;
         }
 
-        /// <summary>
-        /// Converts internal ingredient name to display-friendly name.
-        /// </summary>
-        private string GetDisplayName(string ingredientName)
+        #endregion
+
+        #region Animations
+
+        private IEnumerator PulseIcon(Transform t)
         {
-            // For prototype, just return the name as-is
-            // In final version, this would look up localized names
-            return ingredientName;
-        }
+            if (t == null) yield break;
 
-        /// <summary>
-        /// Manually refreshes the entire basket display.
-        /// Useful for initial setup or after loading.
-        /// </summary>
-        public void RefreshDisplay()
-        {
-            if (_basketManager == null) return;
+            float half = 0.09f;
+            float elapsed = 0f;
+            Vector3 from = Vector3.one;
+            Vector3 peak = Vector3.one * 1.25f;
 
-            ClearAllRows();
-
-            var allCounts = _basketManager.GetAllCounts();
-            foreach (var kvp in allCounts)
+            while (elapsed < half)
             {
-                CreateIngredientRow(kvp.Key);
-                bool isCapped = _basketManager.IsIngredientCapped(kvp.Key);
-                UpdateIngredientRow(kvp.Key, kvp.Value, isCapped);
+                elapsed += Time.deltaTime;
+                t.localScale = Vector3.Lerp(from, peak, elapsed / half);
+                yield return null;
             }
+
+            elapsed = 0f;
+            while (elapsed < half)
+            {
+                elapsed += Time.deltaTime;
+                t.localScale = Vector3.Lerp(peak, from, elapsed / half);
+                yield return null;
+            }
+
+            t.localScale = from;
         }
 
-        /// <summary>
-        /// Returns the RectTransform of an ingredient row's icon.
-        /// Used by IngredientFlyAnimator to determine fly-to target.
-        /// Returns null if the row doesn't exist yet.
-        /// </summary>
-        public RectTransform GetIngredientIconTransform(string ingredientName)
-        {
-            if (!_ingredientRows.TryGetValue(ingredientName, out IngredientRow row))
-                return null;
-            return row.IconImage?.rectTransform;
-        }
-
-        /// <summary>
-        /// Returns the RectTransform of the ingredient container (fallback target).
-        /// </summary>
-        public RectTransform GetContainerTransform()
-        {
-            return _ingredientContainer as RectTransform;
-        }
+        #endregion
 
         private void OnDestroy()
         {
@@ -304,50 +419,6 @@ namespace MamieCuisine.UI
                 _basketManager.OnIngredientCollected -= OnIngredientCollected;
                 _basketManager.OnIngredientCapped -= OnIngredientCapped;
             }
-        }
-
-        /// <summary>
-        /// Animates the fill of a slider from one value to another.
-        /// </summary>
-        private IEnumerator AnimateFill(Slider slider, float from, float to)
-        {
-            if (slider == null) yield break;
-
-            float elapsed = 0f;
-
-            while (elapsed < _fillAnimDuration)
-            {
-                elapsed += Time.deltaTime;
-                float t = elapsed / _fillAnimDuration;
-                slider.value = Mathf.Lerp(from, to, t);
-                yield return null;
-            }
-
-            slider.value = to;
-        }
-
-        /// <summary>
-        /// Animates the plein indicator with a bounce effect.
-        /// Scales from 1.3 to 1.0 over 0.5s then keeps it visible.
-        /// </summary>
-        private IEnumerator AnimatePleinBounce()
-        {
-            if (_pleinIndicator == null) yield break;
-
-            float duration = 0.5f;
-            float elapsed = 0f;
-            Vector3 startScale = Vector3.one * 1.3f;
-            Vector3 endScale = Vector3.one;
-
-            while (elapsed < duration)
-            {
-                elapsed += Time.deltaTime;
-                float t = elapsed / duration;
-                _pleinIndicator.transform.localScale = Vector3.Lerp(startScale, endScale, t);
-                yield return null;
-            }
-
-            _pleinIndicator.transform.localScale = endScale;
         }
     }
 }

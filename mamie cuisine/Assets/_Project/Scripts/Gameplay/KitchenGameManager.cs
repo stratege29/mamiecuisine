@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
+using MamieCuisine.Economy;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.Gameplay
@@ -79,6 +80,10 @@ namespace MamieCuisine.Gameplay
         [SerializeField] [Tooltip("Popup shown when fire extinguishes and player has Derniere Chance")]
         private GameObject _derniereChancePopup;
 
+        [Header("Ingredient Purchase")]
+        [SerializeField] [Tooltip("Popup shown when recipe ingredients are missing. Player can buy with cauris.")]
+        private GameObject _ingredientPurchasePopup;
+
         #endregion
 
         #region Private State
@@ -98,6 +103,9 @@ namespace MamieCuisine.Gameplay
         // Basket data (injected at runtime from Market, or built from test arrays)
         private Dictionary<TileType, int> _runtimeBasketData;
 
+        // Raw basket data from market (unfiltered, kept for re-filtering when recipe changes)
+        private Dictionary<string, int> _rawMarketBasketData;
+
         // Power-up and legendary effect (set by LevelFlowManager before init)
         private IPowerUp _equippedPowerUp;
         private ILegendaryEffect _equippedLegendary;
@@ -113,6 +121,11 @@ namespace MamieCuisine.Gameplay
         private bool _isProcessingCascade;
         private float _currentIngredientRarity;
         private int _cascadeDepth;
+
+        // Ingredient purchase tracking
+        private int _ingredientPurchaseCount;
+        private List<TileType> _pendingPurchaseMissingTypes;
+        private int _pendingPurchaseCost;
 
         #endregion
 
@@ -181,6 +194,11 @@ namespace MamieCuisine.Gameplay
                 _gridController.GridPopulator = (gridData) =>
                 {
                     var basket = _runtimeBasketData ?? BuildBasketContents();
+                    bool isRuntime = _runtimeBasketData != null;
+
+                    Debug.Log($"[KitchenGameManager] GridPopulator: isRuntime={isRuntime}, basket has {basket.Count} type(s)");
+                    foreach (var kvp in basket)
+                        Debug.Log($"  [GridPopulator] {kvp.Key}: {kvp.Value}");
 
                     // Validate basket - log missing ingredients (no injection, market performance matters)
                     BasketToKitchenConverter.ValidateBasketForRecipe(basket, recipe, out _);
@@ -217,22 +235,8 @@ namespace MamieCuisine.Gameplay
                 _equippedLegendary.Update(dt);
             }
 
-            // Adjust ingredient rarity based on fire zone (rubber-banding)
-            // When fire is low, boost ingredient spawn rate to help the player recover
-            if (_fireGauge.CurrentValue < GameConstants.FIRE_ZONE_LOW)
-            {
-                // Danger zone: boost ingredient rarity toward max to help recovery
-                float targetRarity = _ingredientRarityStart * 1.5f; // 50% above start value
-                _currentIngredientRarity = Mathf.MoveTowards(
-                    _currentIngredientRarity, targetRarity, 0.05f * dt);
-            }
-            else if (_currentIngredientRarity > _ingredientRarityMin)
-            {
-                // Normal: gradually decrease ingredient rarity over time
-                _currentIngredientRarity -= _ingredientRarityDecayRate * dt;
-                if (_currentIngredientRarity < _ingredientRarityMin)
-                    _currentIngredientRarity = _ingredientRarityMin;
-            }
+            // Note: ingredient rarity no longer applies since gravity spawns fillers only.
+            // Ingredients come exclusively from the market basket or cauris purchases.
         }
 
         private void OnDestroy()
@@ -274,6 +278,7 @@ namespace MamieCuisine.Gameplay
 
             _currentIngredientRarity = _ingredientRarityStart;
             _cascadeDepth = 0;
+            _ingredientPurchaseCount = 0;
 
             // Create Sprint 10 systems
             _scoringManager = new ScoringManager(_isMamieChallenge);
@@ -341,11 +346,26 @@ namespace MamieCuisine.Gameplay
                 _gridController.OnValidSwapComplete += OnSwapComplete;
             }
 
-            // Initialize recipe tracker UI
+            // Initialize recipe tracker UI (ingredient icons only, no counter)
             if (_recipeTrackerUIObject != null)
             {
                 _recipeTrackerUIObject.SendMessage("InitializeFromManager",
                     new object[] { _recipeIngredients, _dishName, _dishTargetCount },
+                    SendMessageOptions.DontRequireReceiver);
+            }
+
+            // Also initialize the RecipeTrackerUI in the KitchenHud_Canvas (header bar)
+            // so the ingredient icons there show the real recipe sprites.
+            var kitchenHudCanvas = GameObject.Find("KitchenHud_Canvas");
+            if (kitchenHudCanvas != null)
+            {
+                kitchenHudCanvas.BroadcastMessage("InitializeFromManager",
+                    new object[] { _recipeIngredients, _dishName, _dishTargetCount },
+                    SendMessageOptions.DontRequireReceiver);
+
+                // Update header objective text: "GARBA 0/5"
+                kitchenHudCanvas.BroadcastMessage("SetObjectiveFromManager",
+                    new object[] { _dishName, _dishTargetCount },
                     SendMessageOptions.DontRequireReceiver);
             }
 
@@ -438,15 +458,26 @@ namespace MamieCuisine.Gameplay
 
                 foundAnyMatch = true;
 
+                // Debug: log ingredient counts before destruction
+                if (recipeMatches.Count > 0)
+                {
+                    var counts = RecipeMatchDetector.CountRecipeIngredientsOnGrid(
+                        _gridController.GridData, _recipeIngredients);
+                    Debug.Log($"[KitchenGameManager] Cascade {_cascadeDepth}: {recipeMatches.Count} recipe match(es), " +
+                        $"{fillerMatches.Count} filler match(es). " +
+                        $"Ingredients on grid: {string.Join(", ", counts)} | Dishes: {_dishTracker.CurrentCount}/{_dishTracker.TargetCount}");
+                }
+
                 // 3. Process recipe matches (produce dishes, score, fire boost)
                 foreach (var recipeMatch in recipeMatches)
                 {
                     ProcessRecipeMatch(recipeMatch, _cascadeDepth > 1);
                 }
 
-                // 4. Process filler matches (activate effects, score)
+                // 4. Collect positions to destroy
                 var allPositionsToDestroy = new HashSet<Vector2Int>();
 
+                // Recipe match positions: ingredients consumed to produce a dish
                 foreach (var recipeMatch in recipeMatches)
                 {
                     for (int i = 0; i < recipeMatch.Positions.Length; i++)
@@ -455,6 +486,7 @@ namespace MamieCuisine.Gameplay
                     }
                 }
 
+                // Filler match positions
                 foreach (var fillerMatch in fillerMatches)
                 {
                     TileType fillerType = TileType.None;
@@ -467,7 +499,28 @@ namespace MamieCuisine.Gameplay
                     ProcessFillerMatch(fillerMatch, fillerType, allPositionsToDestroy);
                 }
 
-                // 5. Destroy all matched tiles
+                // 5. Protect ingredients: remove any ingredient position that was NOT
+                // part of a recipe match. Ingredients can only be consumed by recipe matches,
+                // never by filler blasts, Eau splash, or cascade collateral.
+                var recipeMatchPositions = new HashSet<Vector2Int>();
+                foreach (var recipeMatch in recipeMatches)
+                {
+                    for (int i = 0; i < recipeMatch.Positions.Length; i++)
+                        recipeMatchPositions.Add(recipeMatch.Positions[i]);
+                }
+
+                allPositionsToDestroy.RemoveWhere(pos =>
+                {
+                    if (recipeMatchPositions.Contains(pos)) return false; // recipe match → consume
+                    var tile = _gridController.GridData.GetTile(pos.x, pos.y) as Tile;
+                    if (tile != null && TileTypeHelper.IsIngredient(tile.Type))
+                    {
+                        return true; // ingredient NOT in recipe match → protect
+                    }
+                    return false; // filler → destroy
+                });
+
+                // 6. Destroy matched tiles
                 yield return DestroyPositions(allPositionsToDestroy);
 
                 // 6. Apply gravity and spawn new tiles
@@ -510,42 +563,93 @@ namespace MamieCuisine.Gameplay
 
             _isProcessingCascade = false;
 
-            // Deadlock detection (Sprint 10)
-            if (_isKitchenActive && !RecipeMatchDetector.HasAnyValidMove(
+            if (!_isKitchenActive) yield break;
+
+            // --- Deadlock detection (two layers) ---
+
+            // Layer 1: Full deadlock (no moves at all - neither recipe nor filler)
+            if (!RecipeMatchDetector.HasAnyValidMove(
                     _gridController.GridData, _recipeIngredients))
             {
-                Debug.Log("[KitchenGameManager] Deadlock detected! Attempting shuffle...");
+                Debug.Log("[KitchenGameManager] Full deadlock detected! Attempting shuffle...");
 
-                bool resolved = _deadlockResolver.TryResolve(_gridController.GridData, _recipeIngredients);
-
-                if (!resolved)
+                bool resolved = false;
+                while (!resolved && !_deadlockResolver.IsExhausted)
                 {
-                    if (_deadlockResolver.IsExhausted)
+                    resolved = _deadlockResolver.TryResolve(_gridController.GridData, _recipeIngredients);
+                }
+
+                if (resolved)
+                {
+                    Debug.Log("[KitchenGameManager] Deadlock resolved via shuffle.");
+                    _gridController.RefreshAllTileSprites();
+                }
+                else
+                {
+                    Debug.Log("[KitchenGameManager] Deadlock unresolvable after max shuffles.");
+                    EndKitchen(KitchenEndReason.NoMovesLeft);
+                    yield break;
+                }
+            }
+
+            // Layer 2: Recipe deadlock (filler moves exist, but no recipe match possible)
+            // This means the player can't produce any more dishes.
+            if (_isKitchenActive && !_dishTracker.IsComplete &&
+                !RecipeMatchDetector.HasAnyRecipeMove(
+                    _gridController.GridData, _recipeIngredients))
+            {
+                var missingTypes = RecipeMatchDetector.GetMissingRecipeTypes(
+                    _gridController.GridData, _recipeIngredients);
+
+                if (missingTypes.Count > 0)
+                {
+                    Debug.Log($"[KitchenGameManager] Recipe deadlock! Missing types: {string.Join(", ", missingTypes)}");
+
+                    // Check if purchase is still allowed and popup component exists
+                    bool hasPopupComponent = _ingredientPurchasePopup != null
+                        && HasComponentInChildren(_ingredientPurchasePopup, "IngredientPurchasePopupUI");
+                    bool canPurchase = _ingredientPurchaseCount < GameConstants.KITCHEN_MAX_INGREDIENT_PURCHASES
+                        && hasPopupComponent;
+
+                    if (canPurchase)
                     {
-                        Debug.Log("[KitchenGameManager] Deadlock unresolvable after max shuffles.");
-                        EndKitchen(KitchenEndReason.NoMovesLeft);
+                        // Pause fire and show purchase popup
+                        _fireGauge.PauseFire();
+                        _gridController.LockInput();
+
+                        int cost = GameConstants.KITCHEN_INGREDIENT_PURCHASE_COST;
+
+                        // Store context for the callback
+                        _pendingPurchaseMissingTypes = missingTypes;
+                        _pendingPurchaseCost = cost;
+
+                        // Move popup to scene root so it's not blocked by inactive parents
+                        _ingredientPurchasePopup.transform.SetParent(null);
+                        _ingredientPurchasePopup.SetActive(true);
+
+                        Debug.Log($"[KitchenGameManager] Showing IngredientPurchasePopup. " +
+                            $"Missing={string.Join(",", missingTypes)}, Cost={cost}");
+
+                        _ingredientPurchasePopup.BroadcastMessage("Configure",
+                            new System.Action<bool>(OnIngredientPurchaseCallback),
+                            SendMessageOptions.DontRequireReceiver);
+                        // Also send the display data
+                        _ingredientPurchasePopup.BroadcastMessage("SetPurchaseInfo",
+                            new object[] { missingTypes, cost },
+                            SendMessageOptions.DontRequireReceiver);
+
+                        // Control flow continues in OnIngredientPurchaseCallback
+                        yield break;
                     }
                     else
                     {
-                        // Try more shuffles
-                        while (!resolved && !_deadlockResolver.IsExhausted)
-                        {
-                            resolved = _deadlockResolver.TryResolve(_gridController.GridData, _recipeIngredients);
-                        }
-
-                        if (!resolved)
-                        {
-                            EndKitchen(KitchenEndReason.NoMovesLeft);
-                        }
+                        if (_ingredientPurchasePopup == null)
+                            Debug.LogWarning("[KitchenGameManager] Recipe deadlock but _ingredientPurchasePopup is NULL! Run 'Mamie Cuisine > Prefab Setup > Ingredient Purchase Popup' in Editor.");
+                        else if (!hasPopupComponent)
+                            Debug.LogWarning("[KitchenGameManager] Recipe deadlock but IngredientPurchasePopupUI component missing on popup GameObject!");
+                        else
+                            Debug.Log($"[KitchenGameManager] Max purchases ({GameConstants.KITCHEN_MAX_INGREDIENT_PURCHASES}) reached. Player must rely on filler matches.");
                     }
-                }
-
-                // If resolved, update grid view
-                if (resolved && _isKitchenActive)
-                {
-                    // The grid data has been shuffled; views need updating
-                    // In production, animate the shuffle. For now, just unlock input.
-                    Debug.Log("[KitchenGameManager] Deadlock resolved via shuffle.");
                 }
             }
 
@@ -673,6 +777,7 @@ namespace MamieCuisine.Gameplay
             var gridView = GetGridView();
             var poolManager = GetTilePoolManager();
             bool hasAnimations = false;
+            var viewsToRelease = new List<TileView>();
 
             foreach (var pos in positions)
             {
@@ -691,7 +796,7 @@ namespace MamieCuisine.Gameplay
 
                     gridData.ClearTile(pos.x, pos.y);
                     gridView.RemoveTileViewAt(pos);
-                    poolManager.ReleaseTile(view);
+                    viewsToRelease.Add(view);
                 }
                 else
                 {
@@ -702,6 +807,12 @@ namespace MamieCuisine.Gameplay
             if (hasAnimations)
             {
                 yield return new WaitForSeconds(GameConstants.MATCH_DISAPPEAR_DURATION);
+            }
+
+            // Return views to pool AFTER animation completes
+            foreach (var view in viewsToRelease)
+            {
+                poolManager.ReleaseTile(view);
             }
         }
 
@@ -721,16 +832,19 @@ namespace MamieCuisine.Gameplay
         {
             if (!_isKitchenActive) return;
 
-            // Check if Derniere Chance rescue is available
-            if (DerniereChanceManager.IsAvailable && _derniereChancePopup != null)
-            {
-                Debug.Log("[KitchenGameManager] Fire extinguished but Derniere Chance available. Showing rescue popup.");
+            // Only offer Derniere Chance if the player EQUIPPED it as their power-up
+            bool hasDerniereChanceEquipped = _equippedPowerUp != null
+                && _equippedPowerUp.PowerUpType == PowerUpType.DerniereChance
+                && _equippedPowerUp.RemainingUses > 0;
 
-                // Pause fire decay while popup is shown
+            if (hasDerniereChanceEquipped && _derniereChancePopup != null
+                && HasComponentInChildren(_derniereChancePopup, "DerniereChancePopupUI"))
+            {
+                Debug.Log("[KitchenGameManager] Fire extinguished but Derniere Chance equipped. Showing rescue popup.");
+
                 _fireGauge.PauseFire();
                 _gridController.LockInput();
 
-                // Show popup
                 _derniereChancePopup.SetActive(true);
                 _derniereChancePopup.BroadcastMessage("Configure",
                     new System.Action<bool>(OnDerniereChanceResult),
@@ -764,6 +878,92 @@ namespace MamieCuisine.Gameplay
             // Player declined or rescue failed - proceed with defeat
             Debug.Log("[KitchenGameManager] Derniere Chance declined. Kitchen failed.");
             EndKitchen(KitchenEndReason.FireExtinguished);
+        }
+
+        /// <summary>
+        /// Called when the player responds to the ingredient purchase popup.
+        /// If they buy, injects ingredients on the grid and resumes play.
+        /// If they decline, resumes play without ingredients (fire will likely run out).
+        /// </summary>
+        private void OnIngredientPurchaseCallback(bool bought)
+        {
+            if (_ingredientPurchasePopup != null)
+                _ingredientPurchasePopup.SetActive(false);
+
+            if (bought && _pendingPurchaseMissingTypes != null
+                && CaurisManager.Spend(_pendingPurchaseCost, "KitchenIngredientPurchase"))
+            {
+                _ingredientPurchaseCount++;
+
+                Debug.Log($"[KitchenGameManager] Player purchased ingredients for {_pendingPurchaseCost} cauris. " +
+                    $"Purchase {_ingredientPurchaseCount}/{GameConstants.KITCHEN_MAX_INGREDIENT_PURCHASES}");
+
+                // Inject purchased ingredients onto the grid
+                InjectPurchasedIngredients(_pendingPurchaseMissingTypes);
+
+                // Refresh visuals after injection
+                _gridController.RefreshAllTileSprites();
+            }
+            else
+            {
+                Debug.Log("[KitchenGameManager] Player declined ingredient purchase. Continuing without.");
+            }
+
+            // Clear pending state
+            _pendingPurchaseMissingTypes = null;
+            _pendingPurchaseCost = 0;
+
+            // Resume fire and unlock input
+            _fireGauge.ResumeFire();
+            if (_isKitchenActive)
+            {
+                _gridController.UnlockInput();
+            }
+        }
+
+        /// <summary>
+        /// Injects purchased ingredients onto the grid by replacing filler tiles.
+        /// Places KITCHEN_INGREDIENT_PURCHASE_COUNT tiles of each missing type.
+        /// Tries to place them in positions that create potential recipe matches.
+        /// </summary>
+        private void InjectPurchasedIngredients(List<TileType> missingTypes)
+        {
+            var grid = _gridController.GridData;
+            int countPerType = GameConstants.KITCHEN_INGREDIENT_PURCHASE_COUNT;
+
+            // Collect all filler positions
+            var fillerPositions = new List<Vector2Int>();
+            for (int col = 0; col < grid.Cols; col++)
+            {
+                for (int row = 0; row < grid.Rows; row++)
+                {
+                    var tile = grid.GetTile(col, row) as Tile;
+                    if (tile != null && TileTypeHelper.IsFiller(tile.Type))
+                        fillerPositions.Add(new Vector2Int(col, row));
+                }
+            }
+
+            // Shuffle filler positions for random placement
+            for (int i = fillerPositions.Count - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                var temp = fillerPositions[i];
+                fillerPositions[i] = fillerPositions[j];
+                fillerPositions[j] = temp;
+            }
+
+            int posIndex = 0;
+            foreach (var type in missingTypes)
+            {
+                for (int i = 0; i < countPerType && posIndex < fillerPositions.Count; i++)
+                {
+                    var pos = fillerPositions[posIndex++];
+                    var newTile = new Tile(type, pos);
+                    grid.SetTile(pos.x, pos.y, newTile);
+
+                    Debug.Log($"[KitchenGameManager] Injected {TileTypeHelper.ToDisplayName(type)} at ({pos.x},{pos.y})");
+                }
+            }
         }
 
         #endregion
@@ -1041,6 +1241,20 @@ namespace MamieCuisine.Gameplay
             _fireDecayMultiplier = fireDecayMult;
             _recipeIngredients = recipe;
 
+            // Re-filter basket data with the CORRECT recipe now that we have it.
+            // SetBasketData() may have been called before ConfigureFromLevel with
+            // the default recipe, so the filtering needs to be redone here.
+            if (_rawMarketBasketData != null)
+            {
+                _runtimeBasketData = BasketToKitchenConverter.ConvertBasketRecipeOnly(
+                    _rawMarketBasketData, _recipeIngredients);
+
+                Debug.Log($"[KitchenGameManager] Re-filtered basket for recipe [{string.Join(", ", _recipeIngredients)}]: " +
+                    $"{_runtimeBasketData.Count} ingredient type(s)");
+                foreach (var kvp in _runtimeBasketData)
+                    Debug.Log($"  {kvp.Key}: {kvp.Value}");
+            }
+
             // Update GridPopulator with the new recipe (Awake() only runs once,
             // so the delegate must be refreshed on each level transition).
             if (_gridController != null)
@@ -1084,20 +1298,20 @@ namespace MamieCuisine.Gameplay
 
         private GridView GetGridView()
         {
-            return _gridController.GetComponent<GridView>();
+            return _gridController.GridView;
         }
 
         private TilePoolManager GetTilePoolManager()
         {
-            return _gridController.GetComponent<TilePoolManager>();
+            return _gridController.PoolManager;
         }
 
         private GravitySystem GetGravitySystem()
         {
             return new GravitySystem(
                 _gridController.GridData,
-                GetGridView(),
-                GetTilePoolManager()
+                _gridController.GridView,
+                _gridController.PoolManager
             );
         }
 
@@ -1142,15 +1356,37 @@ namespace MamieCuisine.Gameplay
 
         /// <summary>
         /// Injects basket data from the Market phase at runtime.
+        /// Stores the raw data; recipe filtering is deferred to grid population time
+        /// (after ConfigureFromLevel sets the correct _recipeIngredients).
         /// </summary>
         public void SetBasketData(Dictionary<string, int> marketBasketData)
         {
-            _runtimeBasketData = BasketToKitchenConverter.ConvertBasket(marketBasketData);
+            _rawMarketBasketData = marketBasketData;
+            // Convert immediately with current recipe (may be default).
+            // Will be re-filtered in ConfigureFromLevel when the real recipe is set.
+            _runtimeBasketData = BasketToKitchenConverter.ConvertBasketRecipeOnly(
+                marketBasketData, _recipeIngredients);
         }
 
         private Dictionary<TileType, int> BuildBasketContents()
         {
             return BasketToKitchenConverter.FromParallelArrays(_testBasketIngredients, _testBasketCounts);
+        }
+
+        /// <summary>
+        /// Checks if a GameObject (or its children) has a MonoBehaviour with the given type name.
+        /// Used to avoid cross-assembly type references (Gameplay cannot reference UI assembly).
+        /// </summary>
+        private static bool HasComponentInChildren(GameObject go, string typeName)
+        {
+            if (go == null) return false;
+            var components = go.GetComponentsInChildren<MonoBehaviour>(true);
+            for (int i = 0; i < components.Length; i++)
+            {
+                if (components[i] != null && components[i].GetType().Name == typeName)
+                    return true;
+            }
+            return false;
         }
 
         private void CleanupSubscriptions()
@@ -1171,6 +1407,8 @@ namespace MamieCuisine.Gameplay
                 _gridController.SwapValidator = null;
                 _gridController.GridPopulator = null;
             }
+
+            _rawMarketBasketData = null;
         }
 
         #endregion

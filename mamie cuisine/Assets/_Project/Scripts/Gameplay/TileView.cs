@@ -45,13 +45,22 @@ namespace MamieCuisine.Gameplay
 
         /// <summary>
         /// Initializes the view with tile data. Sets color and scale.
+        /// Kills any stale DOTween animations first to prevent leftover
+        /// destroy-fade tweens from overwriting the new visual state.
         /// </summary>
         public void Initialize(Tile tileData, Color color, float cellSize)
         {
+            // Kill any surviving tweens from a previous lifecycle.
+            // Critical: AnimateDestroy's color fade lambda captures _spriteRenderer
+            // and can fire after re-init if not explicitly killed here.
+            KillAllTweens();
+            DOTween.Kill(transform, false);
+
             _tileData = tileData;
             EnsureSprite();
 
             _spriteRenderer.color = color;
+            _spriteRenderer.enabled = true;
 
             // Scale sprite to fit cell (default sprite is 1x1 unit)
             float spriteSize = _spriteRenderer.sprite.bounds.size.x;
@@ -201,12 +210,16 @@ namespace MamieCuisine.Gameplay
         public void OnReturnToPool()
         {
             KillAllTweens();
+            // Also kill any DOTween tweens targeting this transform directly
+            // (catches orphaned tweens not tracked by _moveTween/_scaleTween)
+            DOTween.Kill(transform, false);
             _tileData = null;
             transform.localScale = Vector3.zero; // hidden until re-initialized
             if (_spriteRenderer != null)
             {
                 _spriteRenderer.color = Color.white;
                 _spriteRenderer.sprite = GetDefaultSprite();
+                _spriteRenderer.enabled = true;
             }
         }
 
@@ -315,6 +328,10 @@ namespace MamieCuisine.Gameplay
             _selectionPulseTween?.Kill();
             _selectionPulseTween = null;
             DOTween.Kill(_spriteRenderer);
+            // Reset scale to base after killing scale tweens.
+            // Without this, killing mid-squash/stretch leaves the tile
+            // at an intermediate scale (e.g., 0.75x wide, 1.25x tall).
+            transform.localScale = _baseScale;
         }
 
         private void EnsureSprite()

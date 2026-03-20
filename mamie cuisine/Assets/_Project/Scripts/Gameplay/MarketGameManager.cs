@@ -707,20 +707,20 @@ namespace MamieCuisine.Gameplay
 
         private GridView GetGridView()
         {
-            return _gridController.GetComponent<GridView>();
+            return _gridController.GridView;
         }
 
         private TilePoolManager GetTilePoolManager()
         {
-            return _gridController.GetComponent<TilePoolManager>();
+            return _gridController.PoolManager;
         }
 
         private GravitySystem GetGravitySystem()
         {
             var gravity = new GravitySystem(
                 _gridController.GridData,
-                GetGridView(),
-                GetTilePoolManager()
+                _gridController.GridView,
+                _gridController.PoolManager
             );
 
             // Sprint 19: Build combined tile types for gravity spawning (recipe + parasites)

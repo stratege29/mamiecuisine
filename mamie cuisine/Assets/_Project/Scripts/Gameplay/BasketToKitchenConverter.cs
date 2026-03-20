@@ -36,6 +36,49 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
+        /// Converts basket data but keeps ONLY ingredients that belong to the recipe.
+        /// Filters out "parasite" ingredients collected at market that aren't in the recipe.
+        /// This ensures the kitchen grid only contains relevant ingredients.
+        /// </summary>
+        public static Dictionary<TileType, int> ConvertBasketRecipeOnly(
+            Dictionary<string, int> basketData, TileType[] recipeIngredients)
+        {
+            var result = new Dictionary<TileType, int>();
+
+            if (basketData == null || recipeIngredients == null) return result;
+
+            var recipeSet = new HashSet<TileType>(recipeIngredients);
+
+            foreach (var kvp in basketData)
+            {
+                if (Enum.TryParse<TileType>(kvp.Key, out TileType type) &&
+                    TileTypeHelper.IsIngredient(type) &&
+                    recipeSet.Contains(type) &&
+                    kvp.Value > 0)
+                {
+                    result[type] = kvp.Value;
+                }
+            }
+
+            int filtered = 0;
+            foreach (var kvp in basketData)
+            {
+                if (Enum.TryParse<TileType>(kvp.Key, out TileType type) &&
+                    TileTypeHelper.IsIngredient(type) &&
+                    !recipeSet.Contains(type) &&
+                    kvp.Value > 0)
+                {
+                    filtered += kvp.Value;
+                }
+            }
+
+            if (filtered > 0)
+                Debug.Log($"[BasketToKitchenConverter] Filtered out {filtered} non-recipe ingredient(s) from basket.");
+
+            return result;
+        }
+
+        /// <summary>
         /// Validates that the basket contains at least 1 unit of each recipe ingredient.
         /// Returns true if all recipe ingredients are present, false otherwise.
         /// </summary>

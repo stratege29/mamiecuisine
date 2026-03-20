@@ -15,12 +15,16 @@ namespace MamieCuisine.UI
         [SerializeField] private CanvasGroup _canvasGroup;
         [SerializeField] private RectTransform _toastRect;
         [SerializeField] private float _displayDuration = 2f;
+        #pragma warning disable CS0414
         [SerializeField] private float _slideSpeed = 800f;
+        #pragma warning restore CS0414
 
         private float _dismissTimer;
         private bool _isShowing;
+        #pragma warning disable CS0414
         private float _targetY;
         private float _hiddenY;
+        #pragma warning restore CS0414
 
         private void Awake()
         {

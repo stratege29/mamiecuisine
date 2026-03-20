@@ -459,6 +459,15 @@ namespace MamieCuisine.Utils
         /// <summary>Ingredient spawn rarity for kitchen/Mamie gravity refill (20% ingredients, 80% fillers).</summary>
         public const float KITCHEN_INGREDIENT_RARITY = 0.20f;
 
+        /// <summary>Cost in cauris to purchase one batch of missing ingredients during kitchen.</summary>
+        public const int KITCHEN_INGREDIENT_PURCHASE_COST = 80;
+
+        /// <summary>Number of ingredient tiles injected per purchase (per missing type).</summary>
+        public const int KITCHEN_INGREDIENT_PURCHASE_COUNT = 3;
+
+        /// <summary>Maximum number of ingredient purchases allowed per kitchen stage.</summary>
+        public const int KITCHEN_MAX_INGREDIENT_PURCHASES = 3;
+
         #endregion
 
         #region Beverage Stage

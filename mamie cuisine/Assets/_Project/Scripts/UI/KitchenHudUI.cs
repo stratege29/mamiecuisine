@@ -22,6 +22,10 @@ namespace MamieCuisine.UI
         [SerializeField] private ActiveBonusUI _activeBonusUI;
         [SerializeField] private PowerUpSlotsHUD _powerUpSlotsHUD;
 
+        [Header("Header Objective")]
+        [SerializeField] [Tooltip("GameObject with TMP or Text showing dish name + dish count (e.g. 'GARBA  2/5')")]
+        private GameObject _objectiveLabelGO;
+
         [Header("Score Display")]
         [SerializeField] private Text _scoreText;
         [SerializeField] private Text _multiplierText;
@@ -44,6 +48,8 @@ namespace MamieCuisine.UI
         private int _targetScore;
         private float _currentMultiplier = 1f;
         private bool _isVisible;
+        private string _dishName;
+        private int _dishTarget;
 
         #endregion
 
@@ -69,6 +75,7 @@ namespace MamieCuisine.UI
             GameEvents.Subscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
             GameEvents.Subscribe<GameEvents.ScoreChangedEvent>(OnScoreChanged);
             GameEvents.Subscribe<GameEvents.FireGaugeChangedEvent>(OnFireGaugeChanged);
+            GameEvents.Subscribe<GameEvents.DishProducedEvent>(OnDishProduced);
 
             if (_enableDebugLogs)
                 Debug.Log("[KitchenHudUI] Subscribed to events");
@@ -79,6 +86,7 @@ namespace MamieCuisine.UI
             GameEvents.Unsubscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
             GameEvents.Unsubscribe<GameEvents.ScoreChangedEvent>(OnScoreChanged);
             GameEvents.Unsubscribe<GameEvents.FireGaugeChangedEvent>(OnFireGaugeChanged);
+            GameEvents.Unsubscribe<GameEvents.DishProducedEvent>(OnDishProduced);
         }
 
         private void Update()
@@ -134,6 +142,7 @@ namespace MamieCuisine.UI
             _targetScore = 0;
             UpdateScoreDisplay();
             UpdateMultiplierDisplay();
+            UpdateObjectiveText(0);
 
             if (_enableDebugLogs)
                 Debug.Log("[KitchenHudUI] Kitchen HUD shown");
@@ -156,9 +165,37 @@ namespace MamieCuisine.UI
                 Debug.Log("[KitchenHudUI] Kitchen HUD hidden");
         }
 
+        /// <summary>
+        /// Sets the header objective text with dish name and target.
+        /// Called by KitchenGameManager after initialization.
+        /// </summary>
+        public void SetObjective(string dishName, int targetCount)
+        {
+            _dishName = dishName;
+            _dishTarget = targetCount;
+            UpdateObjectiveText(0);
+        }
+
+        /// <summary>
+        /// SendMessage-compatible entry point for SetObjective.
+        /// Receives object[] { string dishName, int targetCount }.
+        /// </summary>
+        public void SetObjectiveFromManager(object[] args)
+        {
+            if (args == null || args.Length < 2) return;
+            string dishName = args[0] as string;
+            int targetCount = (int)args[1];
+            SetObjective(dishName, targetCount);
+        }
+
         #endregion
 
         #region Event Handlers
+
+        private void OnDishProduced(GameEvents.DishProducedEvent evt)
+        {
+            UpdateObjectiveText(evt.TotalProduced);
+        }
 
         private void OnGameStateChanged(GameEvents.GameStateChangedEvent evt)
         {
@@ -225,6 +262,71 @@ namespace MamieCuisine.UI
                     : $"x{_currentMultiplier:F1}";
                 _multiplierText.text = multiplierStr;
             }
+        }
+
+        private void UpdateObjectiveText(int currentDishes)
+        {
+            if (string.IsNullOrEmpty(_dishName)) return;
+
+            string text = $"{_dishName.ToUpper()}  {currentDishes}/{_dishTarget}";
+
+            // Try assigned reference first
+            if (_objectiveLabelGO != null)
+            {
+                SetTextOnGameObject(_objectiveLabelGO, text);
+                return;
+            }
+
+            // Auto-find ObjectiveLabel in children
+            var found = FindChildRecursive(transform, "ObjectiveLabel");
+            if (found != null)
+            {
+                _objectiveLabelGO = found.gameObject;
+                SetTextOnGameObject(_objectiveLabelGO, text);
+            }
+        }
+
+        /// <summary>
+        /// Sets text on a GameObject that may have either TMP or legacy Text.
+        /// </summary>
+        private static void SetTextOnGameObject(GameObject go, string text)
+        {
+            // Try legacy Text first
+            var legacyText = go.GetComponent<Text>();
+            if (legacyText != null)
+            {
+                legacyText.text = text;
+                return;
+            }
+
+            // Try TMP via reflection (avoids assembly dependency)
+            var components = go.GetComponents<Component>();
+            foreach (var comp in components)
+            {
+                if (comp == null) continue;
+                var type = comp.GetType();
+                if (type.Name == "TextMeshProUGUI" || type.Name == "TMP_Text")
+                {
+                    var textProp = type.GetProperty("text");
+                    if (textProp != null)
+                    {
+                        textProp.SetValue(comp, text);
+                        return;
+                    }
+                }
+            }
+        }
+
+        private static Transform FindChildRecursive(Transform parent, string name)
+        {
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                var child = parent.GetChild(i);
+                if (child.name == name) return child;
+                var found = FindChildRecursive(child, name);
+                if (found != null) return found;
+            }
+            return null;
         }
 
         private void EnsurePowerUpSlotsHUD()

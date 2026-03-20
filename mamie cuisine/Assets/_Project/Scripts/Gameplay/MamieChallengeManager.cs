@@ -710,6 +710,7 @@ namespace MamieCuisine.Gameplay
             var gridView = GetGridView();
             var poolManager = GetTilePoolManager();
             bool hasAnimations = false;
+            var viewsToRelease = new List<TileView>();
 
             foreach (var pos in positions)
             {
@@ -728,7 +729,7 @@ namespace MamieCuisine.Gameplay
 
                     gridData.ClearTile(pos.x, pos.y);
                     gridView.RemoveTileViewAt(pos);
-                    poolManager.ReleaseTile(view);
+                    viewsToRelease.Add(view);
                 }
                 else
                 {
@@ -739,6 +740,12 @@ namespace MamieCuisine.Gameplay
             if (hasAnimations)
             {
                 yield return new WaitForSeconds(GameConstants.MATCH_DISAPPEAR_DURATION);
+            }
+
+            // Return views to pool AFTER animation completes
+            foreach (var view in viewsToRelease)
+            {
+                poolManager.ReleaseTile(view);
             }
         }
 
@@ -916,20 +923,20 @@ namespace MamieCuisine.Gameplay
 
         private GridView GetGridView()
         {
-            return _gridController.GetComponent<GridView>();
+            return _gridController.GridView;
         }
 
         private TilePoolManager GetTilePoolManager()
         {
-            return _gridController.GetComponent<TilePoolManager>();
+            return _gridController.PoolManager;
         }
 
         private GravitySystem GetGravitySystem()
         {
             return new GravitySystem(
                 _gridController.GridData,
-                GetGridView(),
-                GetTilePoolManager()
+                _gridController.GridView,
+                _gridController.PoolManager
             );
         }
 

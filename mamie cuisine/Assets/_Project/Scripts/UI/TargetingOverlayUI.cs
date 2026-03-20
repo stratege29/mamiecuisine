@@ -30,7 +30,7 @@ namespace MamieCuisine.UI
                 _cancelButton.onClick.AddListener(OnCancelClicked);
 
             // Auto-wire to GridController if available
-            _gridController = FindObjectOfType<GridController>();
+            _gridController = FindFirstObjectByType<GridController>();
 
             Hide();
         }

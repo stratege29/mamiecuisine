@@ -76,41 +76,6 @@ namespace MamieCuisine.UI
 
         #region Public API
 
-        /// <summary>
-        /// Wires all UI references without reflection (IL2CPP-safe).
-        /// Call immediately after AddComponent, before BindButtons.
-        /// </summary>
-        public void Wire(GameObject popupPanel, Text levelNumberText, Text dishNameText,
-            Text cityNameText, Text bestScoreText, Text costText, Button playButton, Button closeButton,
-            Image[] starImages)
-        {
-            _popupPanel = popupPanel;
-            _levelNumberText = levelNumberText;
-            _dishNameText = dishNameText;
-            _cityNameText = cityNameText;
-            _bestScoreText = bestScoreText;
-            _costText = costText;
-            _playButton = playButton;
-            _closeButton = closeButton;
-            _starImages = starImages;
-        }
-
-        /// <summary>
-        /// Registers button click listeners and hides popup. Call after Wire() when the
-        /// component is created at runtime.
-        /// </summary>
-        public void BindButtons()
-        {
-            if (_playButton != null)
-                _playButton.onClick.AddListener(OnPlayButtonClicked);
-
-            if (_closeButton != null)
-                _closeButton.onClick.AddListener(OnCloseButtonClicked);
-
-            if (_popupPanel != null)
-                _popupPanel.SetActive(false);
-        }
-
         public void Show(int levelNumber, string dishName, string cityName, int bestStars, int bestScore)
         {
             _currentLevelNumber = levelNumber;

@@ -152,6 +152,12 @@ namespace MamieCuisine.Gameplay
                     // Defer pool return until animation finishes
                     viewsToRelease.Add(view);
                 }
+                else
+                {
+                    // No view found but tile data exists — clear data to prevent
+                    // permanent invisible tiles that block gravity from filling the cell
+                    _gridData.ClearTile(tile.GridPosition.x, tile.GridPosition.y);
+                }
             }
 
             // Wait for all destroy animations to complete

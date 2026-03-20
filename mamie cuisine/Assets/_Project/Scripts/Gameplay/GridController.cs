@@ -21,6 +21,8 @@ namespace MamieCuisine.Gameplay
         [Header("Visual Settings")]
         [SerializeField] private float _cellSize = 0.8f;
         [SerializeField] private float _cellSpacing = 0.05f;
+        [Tooltip("Shifts grid LEFT on screen to free right-side space for the basket panel. 0 = centred.")]
+        [SerializeField] private float _cameraBasketOffset = 0.5f;
 
         [Header("Sprite Config")]
         [SerializeField] private SO_TileSpriteConfig _tileSpriteConfig;
@@ -51,6 +53,9 @@ namespace MamieCuisine.Gameplay
         private System.Action<Vector2Int[]> _onTargetingComplete;
 
         public GridData GridData => _gridData;
+        public GridView GridView => _gridView;
+        public TilePoolManager PoolManager => _poolManager;
+        public GravitySystem GravitySystem => _gravitySystem;
         public int Cols => _cols;
         public int Rows => _rows;
         public bool IsAnimating => _isAnimating;
@@ -104,8 +109,84 @@ namespace MamieCuisine.Gameplay
             GenerateAndRender();
         }
 
+#if UNITY_EDITOR
+        private void Update()
+        {
+            // Press D in editor to dump grid debug state
+            if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.dKey.wasPressedThisFrame)
+                DebugDumpGrid();
+        }
+
+        private void DebugDumpGrid()
+        {
+            if (_gridData == null || _gridView == null) return;
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine($"=== GRID DEBUG ({_gridData.Cols}x{_gridData.Rows}) ===");
+            int emptyData = 0, badView = 0, inactive = 0, ok = 0, posWrong = 0;
+
+            for (int r = _gridData.Rows - 1; r >= 0; r--)
+            {
+                sb.Append($"Row {r}: ");
+                for (int c = 0; c < _gridData.Cols; c++)
+                {
+                    if (!_gridData.IsCellActive(c, r)) { sb.Append("[XX] "); inactive++; continue; }
+                    var cell = _gridData.GetCell(c, r);
+                    if (cell == null || cell.IsEmpty) { sb.Append("[__] "); emptyData++; continue; }
+
+                    var tile = cell.CurrentTile as Tile;
+                    var pos = new Vector2Int(c, r);
+                    var view = _gridView.GetTileViewAt(pos);
+                    if (view == null) { sb.Append("[!NV] "); badView++; continue; }
+
+                    var sr = view.GetComponent<SpriteRenderer>();
+                    bool isActive = view.gameObject.activeSelf;
+                    float scale = view.transform.localScale.magnitude;
+                    float alpha = sr != null ? sr.color.a : -1;
+
+                    // Position check
+                    Vector3 expected = _gridView.GridToWorldPosition(pos);
+                    float posDelta = Vector3.Distance(view.transform.position, expected);
+
+                    if (!isActive || scale < 0.01f || alpha < 0.01f || posDelta > 0.1f)
+                    {
+                        string flags = "";
+                        if (!isActive) flags += "A";
+                        if (scale < 0.01f) flags += "S";
+                        if (alpha < 0.01f) flags += "a";
+                        if (posDelta > 0.1f) { flags += "P"; posWrong++; }
+                        sb.Append($"[?{flags} d={posDelta:F1}] ");
+                        badView++;
+                    }
+                    else
+                    {
+                        sb.Append("[ok] ");
+                        ok++;
+                    }
+                }
+                sb.AppendLine();
+            }
+            sb.AppendLine($"Summary: OK={ok} EmptyData={emptyData} BadView={badView} PosWrong={posWrong} Inactive={inactive}");
+            sb.AppendLine($"Pool: Active={_poolManager.ActiveCount} Available={_poolManager.AvailableCount}");
+
+            // Count ALL active TileView objects in scene (including orphans outside pool)
+            var allViews = Object.FindObjectsByType<TileView>(FindObjectsSortMode.None);
+            sb.AppendLine($"Scene TileViews (active): {allViews.Length} (pool active: {_poolManager.ActiveCount}, available: {_poolManager.AvailableCount})");
+            if (allViews.Length != _poolManager.ActiveCount)
+                sb.AppendLine($"*** ORPHAN VIEWS: {allViews.Length - _poolManager.ActiveCount} views exist outside the pool! ***");
+
+            Debug.Log(sb.ToString());
+        }
+#endif
+
         private void InitializeSystems()
         {
+            // Destroy ALL existing runtime components to start fresh.
+            // Prevents duplicate-component bugs where GetComponent returns
+            // the wrong (uninitialized) instance.
+            CleanupExistingComponents<SwipeInputManager>();
+            CleanupExistingComponents<GridView>();
+            CleanupExistingComponents<TilePoolManager>();
+
             // Pool manager
             _poolManager = gameObject.AddComponent<TilePoolManager>();
             _poolManager.Initialize(_tilePrefab);
@@ -132,6 +213,23 @@ namespace MamieCuisine.Gameplay
 
             // Adjust camera to fit grid
             AdjustCamera();
+        }
+
+        /// <summary>
+        /// Removes ALL existing components of type T so we can add a fresh one.
+        /// Uses DestroyImmediate to avoid stale references within the same frame
+        /// (Destroy is deferred, so old Update() loops still run with dead refs).
+        /// </summary>
+        private void CleanupExistingComponents<T>() where T : Component
+        {
+            var all = GetComponents<T>();
+            if (all.Length == 0) return;
+
+            if (all.Length > 1)
+                Debug.LogWarning($"[GridController] Found {all.Length} {typeof(T).Name} components — removing all to start fresh");
+
+            for (int i = all.Length - 1; i >= 0; i--)
+                DestroyImmediate(all[i]);
         }
 
         private void GenerateAndRender()
@@ -178,6 +276,13 @@ namespace MamieCuisine.Gameplay
             float sizeForWidth = (gridWidth / 2f) / screenRatio;
 
             cam.orthographicSize = Mathf.Max(sizeForHeight, sizeForWidth);
+
+            // Move camera right → grid appears shifted LEFT → frees right-side space for basket
+            if (_cameraBasketOffset > 0f)
+            {
+                var pos = cam.transform.position;
+                cam.transform.position = new Vector3(_cameraBasketOffset, pos.y, pos.z);
+            }
         }
 
         #region Swipe Handler
@@ -216,7 +321,7 @@ namespace MamieCuisine.Gameplay
 
             // Validate positions
             if (!_gridData.IsValidPosition(from) || !_gridData.IsValidPosition(to)) return;
-            if (_gridData.GetCell(from).IsEmpty) return;
+            if (_gridData.GetCell(from).IsEmpty || _gridData.GetCell(to).IsEmpty) return;
             if (!GridData.AreAdjacent(from, to)) return;
 
             StartCoroutine(PerformSwap(from, to));
@@ -237,7 +342,8 @@ namespace MamieCuisine.Gameplay
 
             // Validate positions (grid may have changed since queuing)
             if (_gridData.IsValidPosition(from) && _gridData.IsValidPosition(to) &&
-                !_gridData.GetCell(from).IsEmpty && GridData.AreAdjacent(from, to))
+                !_gridData.GetCell(from).IsEmpty && !_gridData.GetCell(to).IsEmpty &&
+                GridData.AreAdjacent(from, to))
             {
                 StartCoroutine(PerformSwap(from, to));
             }
@@ -254,6 +360,8 @@ namespace MamieCuisine.Gameplay
             bool wouldCreateMatch = SwapValidator != null
                 ? SwapValidator(_gridData, from, to)
                 : MatchDetector.WouldCreateMatch(_gridData, from, to);
+
+            Debug.Log($"[GridController] Swap ({from} → {to}): wouldCreateMatch={wouldCreateMatch}");
 
             // Get views
             var viewA = _gridView.GetTileViewAt(from);
@@ -294,6 +402,12 @@ namespace MamieCuisine.Gameplay
                 if (viewA != null) _gridView.SetTileViewAt(from, viewA);
                 if (viewB != null) _gridView.SetTileViewAt(to, viewB);
 
+                // Kill lingering squash/stretch scale tweens before revert animation
+                // PlaySwapSquashStretch lasts 0.45s but swap animation only 0.25s,
+                // so the scale tween is still running and can interfere with revert visuals.
+                if (viewA != null) viewA.KillAllTweens();
+                if (viewB != null) viewB.KillAllTweens();
+
                 // Bounce animation (shorter duration, same positions)
                 posA = _gridView.GridToWorldPosition(from);
                 posB = _gridView.GridToWorldPosition(to);
@@ -303,6 +417,10 @@ namespace MamieCuisine.Gameplay
 
                 while ((tweenA != null && tweenA.IsActive()) || (tweenB != null && tweenB.IsActive()))
                     yield return null;
+
+                // Snap to exact grid positions to prevent DOTween float drift
+                if (viewA != null) viewA.SetWorldPosition(posA);
+                if (viewB != null) viewB.SetWorldPosition(posB);
 
                 // Juice: shake feedback on invalid swap
                 if (viewA != null) viewA.PlayInvalidSwapShake();

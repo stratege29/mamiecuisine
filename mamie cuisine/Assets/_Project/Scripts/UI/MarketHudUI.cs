@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
 using MamieCuisine.Gameplay;
@@ -8,8 +9,8 @@ namespace MamieCuisine.UI
 {
     /// <summary>
     /// HUD orchestrator for the Market phase.
-    /// Uses CanvasGroup for visibility (NOT SetActive) so events stay subscribed
-    /// even when the HUD is hidden. The GameObject must remain active.
+    /// Layout: basket side-panel on the right, moves counter top-center, power-ups bottom.
+    /// Uses CanvasGroup for visibility so event subscriptions remain active when hidden.
     /// </summary>
     [RequireComponent(typeof(CanvasGroup))]
     public class MarketHudUI : MonoBehaviour
@@ -20,18 +21,22 @@ namespace MamieCuisine.UI
         [SerializeField] private BasketUI _basketUI;
         [SerializeField] private PowerUpSlotsHUD _powerUpSlotsHUD;
 
-        [Header("Moves Display")]
-        [SerializeField] private Text _budgetText;
-        [SerializeField] private Text _movesLabel;
+        [Header("Moves Display (new TMP)")]
+        [SerializeField] private TextMeshProUGUI _movesText;   // large count "21"
+        [SerializeField] private TextMeshProUGUI _movesLabel;  // small "COUPS"
+
+        [Header("Legacy — assign old budget objects to auto-hide them")]
+        [Tooltip("Drag any old BudgetText / BudgetUI / MovesText GameObjects here.")]
+        [SerializeField] private GameObject[] _legacyBudgetObjects;
 
         [Header("Controls")]
         [SerializeField] private Button _pauseButton;
 
-        [Header("Layout Settings")]
-        [SerializeField] private float _minScreenWidth = 720f;
-        [SerializeField] private float _maxScreenWidth = 1440f;
-        [SerializeField] private int _minFontSize = 24;
-        [SerializeField] private int _maxFontSize = 36;
+        [Header("Basket Panel Layout")]
+        [SerializeField] private float _basketPanelWidth  = 150f;
+        [SerializeField] private float _basketEdgeMargin  = 4f;
+        [SerializeField] private float _basketAnchorYMin  = 0.10f;
+        [SerializeField] private float _basketAnchorYMax  = 0.90f;
 
         [Header("Debug")]
         [SerializeField] private bool _enableDebugLogs;
@@ -58,7 +63,6 @@ namespace MamieCuisine.UI
             if (_pauseButton != null)
                 _pauseButton.onClick.AddListener(OnPauseButtonClicked);
 
-            // Ensure GO stays active so OnEnable fires and events get subscribed.
             gameObject.SetActive(true);
             Hide();
         }
@@ -67,9 +71,6 @@ namespace MamieCuisine.UI
         {
             GameEvents.Subscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
             GameEvents.Subscribe<GameEvents.MarketBudgetChangedEvent>(OnMarketBudgetChanged);
-
-            if (_enableDebugLogs)
-                Debug.Log("[MarketHudUI] Subscribed to events");
         }
 
         private void OnDisable()
@@ -80,7 +81,9 @@ namespace MamieCuisine.UI
 
         private void Start()
         {
-            CalculateLayout();
+            HideLegacyBudgetObjects();
+            SetupBasketSidePanel();
+            SetupMovesCounter();
         }
 
         private void OnDestroy()
@@ -110,15 +113,12 @@ namespace MamieCuisine.UI
                 _canvasGroup.blocksRaycasts = true;
             }
 
-            // Auto-discover or create PowerUpSlotsHUD
             EnsurePowerUpSlotsHUD();
             if (_powerUpSlotsHUD != null)
                 _powerUpSlotsHUD.gameObject.SetActive(true);
 
-            CalculateLayout();
-
             if (_enableDebugLogs)
-                Debug.Log("[MarketHudUI] Market HUD shown");
+                Debug.Log("[MarketHudUI] HUD shown");
         }
 
         public void Hide()
@@ -135,7 +135,7 @@ namespace MamieCuisine.UI
             }
 
             if (_enableDebugLogs)
-                Debug.Log("[MarketHudUI] Market HUD hidden");
+                Debug.Log("[MarketHudUI] HUD hidden");
         }
 
         #endregion
@@ -145,57 +145,120 @@ namespace MamieCuisine.UI
         private void OnGameStateChanged(GameEvents.GameStateChangedEvent evt)
         {
             if (evt.NewState == GameState.Market)
-            {
                 Show();
-            }
             else if (evt.PreviousState == GameState.Market)
-            {
                 Hide();
-            }
-
-            if (_enableDebugLogs)
-                Debug.Log($"[MarketHudUI] GameState changed: {evt.PreviousState} -> {evt.NewState}");
         }
 
         private void OnMarketBudgetChanged(GameEvents.MarketBudgetChangedEvent evt)
         {
-            _currentMoves = evt.RemainingBudget;
+            _currentMoves  = evt.RemainingBudget;
             _startingMoves = evt.StartingBudget;
             UpdateMovesDisplay();
-
-            if (_enableDebugLogs)
-                Debug.Log($"[MarketHudUI] Moves updated: {evt.RemainingBudget}/{evt.StartingBudget} ({evt.NormalizedRemaining:P0})");
         }
 
         private void OnPauseButtonClicked()
         {
             GameEvents.Publish(new GameEvents.PauseStateChangedEvent { IsPaused = true });
-
-            if (_enableDebugLogs)
-                Debug.Log("[MarketHudUI] Pause button clicked - game paused");
         }
 
         #endregion
 
-        #region Helper Methods
+        #region Layout Setup
 
-        private void CalculateLayout()
+        /// <summary>Hide all legacy budget GameObjects (array — supports any number).</summary>
+        private void HideLegacyBudgetObjects()
         {
-            float screenWidth = Screen.width;
-            float clampedWidth = Mathf.Clamp(screenWidth, _minScreenWidth, _maxScreenWidth);
-            float normalizedWidth = (clampedWidth - _minScreenWidth) / (_maxScreenWidth - _minScreenWidth);
-
-            if (_budgetText != null)
+            if (_legacyBudgetObjects == null) return;
+            foreach (var go in _legacyBudgetObjects)
             {
-                int fontSize = Mathf.RoundToInt(Mathf.Lerp(_minFontSize, _maxFontSize, normalizedWidth));
-                _budgetText.fontSize = fontSize;
+                if (go != null)
+                {
+                    go.SetActive(false);
+                    if (_enableDebugLogs)
+                        Debug.Log($"[MarketHudUI] Hidden legacy: {go.name}");
+                }
             }
+        }
+
+        /// <summary>
+        /// Anchors the basket panel to the right edge, narrow vertical strip.
+        /// </summary>
+        private void SetupBasketSidePanel()
+        {
+            if (_basketUI == null) return;
+
+            var rect = _basketUI.GetComponent<RectTransform>();
+            if (rect == null) return;
+
+            rect.anchorMin        = new Vector2(1f, _basketAnchorYMin);
+            rect.anchorMax        = new Vector2(1f, _basketAnchorYMax);
+            rect.pivot            = new Vector2(1f, 0.5f);
+            rect.anchoredPosition = new Vector2(-_basketEdgeMargin, 0f);
+            rect.sizeDelta        = new Vector2(_basketPanelWidth, 0f);
+
+            if (_enableDebugLogs)
+                Debug.Log($"[MarketHudUI] Basket panel: right side, {_basketPanelWidth}px wide");
+        }
+
+        /// <summary>
+        /// Builds a compact moves counter (large number + small "COUPS" label) at top-center
+        /// if _movesText is not already wired in the Inspector.
+        /// </summary>
+        private void SetupMovesCounter()
+        {
+            if (_movesText != null) return; // already wired
+
+            var containerGO = new GameObject("MovesCounter");
+            containerGO.transform.SetParent(transform, false);
+
+            var cRect = containerGO.AddComponent<RectTransform>();
+            cRect.anchorMin        = new Vector2(0.3f, 1f);
+            cRect.anchorMax        = new Vector2(0.7f, 1f);
+            cRect.pivot            = new Vector2(0.5f, 1f);
+            cRect.anchoredPosition = new Vector2(0f, -12f);
+            cRect.sizeDelta        = new Vector2(0f, 80f);
+
+            var vlg = containerGO.AddComponent<VerticalLayoutGroup>();
+            vlg.childAlignment       = TextAnchor.UpperCenter;
+            vlg.spacing              = 0f;
+            vlg.childControlWidth    = true;
+            vlg.childControlHeight   = false;
+            vlg.childForceExpandWidth = true;
+
+            // Big number
+            var numGO = new GameObject("MovesNumber");
+            numGO.transform.SetParent(containerGO.transform, false);
+            numGO.AddComponent<LayoutElement>().preferredHeight = 52f;
+            _movesText = numGO.AddComponent<TextMeshProUGUI>();
+            _movesText.text          = "—";
+            _movesText.alignment     = TextAlignmentOptions.Center;
+            _movesText.fontSize      = 44f;
+            _movesText.fontStyle     = FontStyles.Bold;
+            _movesText.color         = Color.white;
+            _movesText.raycastTarget = false;
+
+            // Small label
+            var lblGO = new GameObject("MovesLabel");
+            lblGO.transform.SetParent(containerGO.transform, false);
+            lblGO.AddComponent<LayoutElement>().preferredHeight = 20f;
+            _movesLabel = lblGO.AddComponent<TextMeshProUGUI>();
+            _movesLabel.text          = "COUPS";
+            _movesLabel.alignment     = TextAlignmentOptions.Center;
+            _movesLabel.fontSize      = 12f;
+            _movesLabel.color         = new Color(1f, 1f, 1f, 0.7f);
+            _movesLabel.raycastTarget = false;
         }
 
         private void UpdateMovesDisplay()
         {
-            if (_budgetText != null)
-                _budgetText.text = $"Coups: {_currentMoves}/{_startingMoves}";
+            if (_movesText != null)
+            {
+                _movesText.text  = _currentMoves.ToString();
+                _movesText.color = _currentMoves <= 5
+                    ? new Color(1f, 0.35f, 0.25f)
+                    : Color.white;
+            }
         }
 
         private void EnsurePowerUpSlotsHUD()
@@ -203,12 +266,7 @@ namespace MamieCuisine.UI
             if (_powerUpSlotsHUD != null) return;
 
             _powerUpSlotsHUD = GetComponentInChildren<PowerUpSlotsHUD>(true);
-            if (_powerUpSlotsHUD != null)
-            {
-                if (_enableDebugLogs)
-                    Debug.Log("[MarketHudUI] Found existing PowerUpSlotsHUD in children");
-                return;
-            }
+            if (_powerUpSlotsHUD != null) return;
 
             _powerUpSlotsHUD = PowerUpSlotsHUDFactory.Create(transform);
             Debug.Log("[MarketHudUI] Created PowerUpSlotsHUD at runtime");

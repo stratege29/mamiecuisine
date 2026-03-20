@@ -823,7 +823,10 @@ namespace MamieCuisine.Editor
             // ActiveBonusUI
             SetupActiveBonusUI(canvasObj, kitchenGameManager);
 
-            Debug.Log("[LevelPlay] KitchenCanvas created with FireGaugeUI, RecipeTrackerUI, ActiveBonusUI");
+            // IngredientPurchasePopup (recipe deadlock → buy with cauris)
+            SetupIngredientPurchasePopup(canvasObj, kitchenGameManager);
+
+            Debug.Log("[LevelPlay] KitchenCanvas created with FireGaugeUI, RecipeTrackerUI, ActiveBonusUI, IngredientPurchasePopup");
             return canvasObj;
         }
 
@@ -1155,6 +1158,170 @@ namespace MamieCuisine.Editor
             var activeBonusProp = managerSO.FindProperty("_activeBonusUIObject");
             if (activeBonusProp != null) activeBonusProp.objectReferenceValue = obj;
             managerSO.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// Creates the IngredientPurchasePopup (recipe deadlock popup) under the kitchen canvas.
+        /// Starts inactive. Shows when player has no recipe match possible and needs to buy ingredients.
+        /// </summary>
+        private static void SetupIngredientPurchasePopup(GameObject canvas, GameObject kitchenGameManager)
+        {
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+            var obj = new GameObject("IngredientPurchasePopup");
+            obj.AddComponent<RectTransform>();
+            obj.transform.SetParent(canvas.transform, false);
+
+            // Stretch-fill to cover the screen
+            var rootRT = obj.GetComponent<RectTransform>();
+            rootRT.anchorMin = Vector2.zero;
+            rootRT.anchorMax = Vector2.one;
+            rootRT.offsetMin = Vector2.zero;
+            rootRT.offsetMax = Vector2.zero;
+
+            // Dark overlay
+            var overlayImg = obj.AddComponent<Image>();
+            overlayImg.color = new Color(0f, 0f, 0f, 0.70f);
+
+            // Panel (centered card)
+            var panelGO = new GameObject("Panel", typeof(RectTransform));
+            panelGO.transform.SetParent(obj.transform, false);
+            var panelRT = panelGO.GetComponent<RectTransform>();
+            panelRT.anchorMin = new Vector2(0.08f, 0.30f);
+            panelRT.anchorMax = new Vector2(0.92f, 0.70f);
+            panelRT.offsetMin = Vector2.zero;
+            panelRT.offsetMax = Vector2.zero;
+            var panelImg = panelGO.AddComponent<Image>();
+            panelImg.color = new Color(0.18f, 0.12f, 0.06f, 0.96f);
+
+            // Title
+            var titleGO = new GameObject("Title", typeof(RectTransform));
+            titleGO.transform.SetParent(panelGO.transform, false);
+            var titleRT = titleGO.GetComponent<RectTransform>();
+            titleRT.anchorMin = new Vector2(0.05f, 0.80f);
+            titleRT.anchorMax = new Vector2(0.95f, 0.95f);
+            titleRT.offsetMin = Vector2.zero;
+            titleRT.offsetMax = Vector2.zero;
+            var titleText = titleGO.AddComponent<Text>();
+            titleText.text = "Ingredients manquants !";
+            titleText.font = font;
+            titleText.fontSize = 28;
+            titleText.fontStyle = FontStyle.Bold;
+            titleText.alignment = TextAnchor.MiddleCenter;
+            titleText.color = new Color(1f, 0.85f, 0.2f);
+            titleText.raycastTarget = false;
+
+            // Description
+            var descGO = new GameObject("Description", typeof(RectTransform));
+            descGO.transform.SetParent(panelGO.transform, false);
+            var descRT = descGO.GetComponent<RectTransform>();
+            descRT.anchorMin = new Vector2(0.08f, 0.45f);
+            descRT.anchorMax = new Vector2(0.92f, 0.78f);
+            descRT.offsetMin = Vector2.zero;
+            descRT.offsetMax = Vector2.zero;
+            var descText = descGO.AddComponent<Text>();
+            descText.text = "Il te manque : ...\nAchete 3 de chaque pour continuer !";
+            descText.font = font;
+            descText.fontSize = 20;
+            descText.alignment = TextAnchor.MiddleCenter;
+            descText.color = Color.white;
+            descText.raycastTarget = false;
+            descText.horizontalOverflow = HorizontalWrapMode.Wrap;
+
+            // Balance text
+            var balanceGO = new GameObject("BalanceText", typeof(RectTransform));
+            balanceGO.transform.SetParent(panelGO.transform, false);
+            var balanceRT = balanceGO.GetComponent<RectTransform>();
+            balanceRT.anchorMin = new Vector2(0.1f, 0.36f);
+            balanceRT.anchorMax = new Vector2(0.9f, 0.45f);
+            balanceRT.offsetMin = Vector2.zero;
+            balanceRT.offsetMax = Vector2.zero;
+            var balanceText = balanceGO.AddComponent<Text>();
+            balanceText.text = "Solde : 500 cauris";
+            balanceText.font = font;
+            balanceText.fontSize = 18;
+            balanceText.alignment = TextAnchor.MiddleCenter;
+            balanceText.color = new Color(1f, 0.82f, 0.2f);
+            balanceText.raycastTarget = false;
+
+            // Buy button
+            var buyBtnGO = new GameObject("BuyButton", typeof(RectTransform));
+            buyBtnGO.transform.SetParent(panelGO.transform, false);
+            var buyBtnRT = buyBtnGO.GetComponent<RectTransform>();
+            buyBtnRT.anchorMin = new Vector2(0.12f, 0.12f);
+            buyBtnRT.anchorMax = new Vector2(0.55f, 0.30f);
+            buyBtnRT.offsetMin = Vector2.zero;
+            buyBtnRT.offsetMax = Vector2.zero;
+            var buyBtnImg = buyBtnGO.AddComponent<Image>();
+            buyBtnImg.color = new Color(0.15f, 0.55f, 0.15f);
+            var buyBtn = buyBtnGO.AddComponent<Button>();
+            buyBtn.targetGraphic = buyBtnImg;
+
+            var buyTextGO = new GameObject("BuyBtnText", typeof(RectTransform));
+            buyTextGO.transform.SetParent(buyBtnGO.transform, false);
+            var buyTextRT = buyTextGO.GetComponent<RectTransform>();
+            buyTextRT.anchorMin = Vector2.zero;
+            buyTextRT.anchorMax = Vector2.one;
+            buyTextRT.offsetMin = Vector2.zero;
+            buyTextRT.offsetMax = Vector2.zero;
+            var buyBtnText = buyTextGO.AddComponent<Text>();
+            buyBtnText.text = "Acheter (80 cauris)";
+            buyBtnText.font = font;
+            buyBtnText.fontSize = 22;
+            buyBtnText.fontStyle = FontStyle.Bold;
+            buyBtnText.alignment = TextAnchor.MiddleCenter;
+            buyBtnText.color = Color.white;
+            buyBtnText.raycastTarget = false;
+
+            // Decline button
+            var decBtnGO = new GameObject("DeclineButton", typeof(RectTransform));
+            decBtnGO.transform.SetParent(panelGO.transform, false);
+            var decBtnRT = decBtnGO.GetComponent<RectTransform>();
+            decBtnRT.anchorMin = new Vector2(0.58f, 0.12f);
+            decBtnRT.anchorMax = new Vector2(0.88f, 0.30f);
+            decBtnRT.offsetMin = Vector2.zero;
+            decBtnRT.offsetMax = Vector2.zero;
+            var decBtnImg = decBtnGO.AddComponent<Image>();
+            decBtnImg.color = new Color(0.55f, 0.15f, 0.12f);
+            var decBtn = decBtnGO.AddComponent<Button>();
+            decBtn.targetGraphic = decBtnImg;
+
+            var decTextGO = new GameObject("DecBtnText", typeof(RectTransform));
+            decTextGO.transform.SetParent(decBtnGO.transform, false);
+            var decTextRT = decTextGO.GetComponent<RectTransform>();
+            decTextRT.anchorMin = Vector2.zero;
+            decTextRT.anchorMax = Vector2.one;
+            decTextRT.offsetMin = Vector2.zero;
+            decTextRT.offsetMax = Vector2.zero;
+            var decBtnText = decTextGO.AddComponent<Text>();
+            decBtnText.text = "Continuer sans";
+            decBtnText.font = font;
+            decBtnText.fontSize = 20;
+            decBtnText.alignment = TextAnchor.MiddleCenter;
+            decBtnText.color = Color.white;
+            decBtnText.raycastTarget = false;
+
+            // Attach IngredientPurchasePopupUI and wire serialized fields
+            var popupUI = obj.AddComponent<IngredientPurchasePopupUI>();
+            var so = new SerializedObject(popupUI);
+            so.FindProperty("_titleText").objectReferenceValue = titleText;
+            so.FindProperty("_descriptionText").objectReferenceValue = descText;
+            so.FindProperty("_balanceText").objectReferenceValue = balanceText;
+            so.FindProperty("_buyButton").objectReferenceValue = buyBtn;
+            so.FindProperty("_buyButtonText").objectReferenceValue = buyBtnText;
+            so.FindProperty("_declineButton").objectReferenceValue = decBtn;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            // Start inactive
+            obj.SetActive(false);
+
+            // Wire to KitchenGameManager
+            SerializedObject managerSO = new SerializedObject(kitchenGameManager.GetComponent<KitchenGameManager>());
+            var purchasePopupProp = managerSO.FindProperty("_ingredientPurchasePopup");
+            if (purchasePopupProp != null) purchasePopupProp.objectReferenceValue = obj;
+            managerSO.ApplyModifiedPropertiesWithoutUndo();
+
+            Debug.Log("[LevelPlay] IngredientPurchasePopup created and wired to KitchenGameManager.");
         }
 
         // =============================================

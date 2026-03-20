@@ -20,7 +20,9 @@ namespace MamieCuisine.UI
 
         [Header("Émotions")]
         [SerializeField] private bool _autoPlayIdle = true;
+        #pragma warning disable CS0414
         [SerializeField] private float _emotionTransitionSpeed = 2f;
+        #pragma warning restore CS0414
 
         [Header("Clignement")]
         [SerializeField] private bool _enableBlinking = true;

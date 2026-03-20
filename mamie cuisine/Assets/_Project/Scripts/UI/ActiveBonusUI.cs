@@ -47,10 +47,14 @@ namespace MamieCuisine.UI
 
         #region Private State
 
+        #pragma warning disable CS0414
         private bool _isMaggiVisible;
+        #pragma warning restore CS0414
         private bool _isPimentVisible;
         private float _pimentTotalDuration;
+        #pragma warning disable CS0414
         private bool _isLegendaryVisible;
+        #pragma warning restore CS0414
         private Coroutine _legendaryTimerCoroutine;
 
         #endregion

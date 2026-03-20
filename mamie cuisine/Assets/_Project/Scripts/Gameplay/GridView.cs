@@ -51,6 +51,12 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         public Vector3 GridToWorldPosition(int col, int row)
         {
+            if (_gridData == null)
+            {
+                Debug.LogError("[GridView] GridToWorldPosition called but _gridData is null! Was Initialize() called?");
+                return transform.position;
+            }
+
             float step = CellStep;
             float offsetX = ((_gridData.Cols - 1) * step) / 2f;
             float offsetY = ((_gridData.Rows - 1) * step) / 2f;
@@ -71,6 +77,12 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         public Vector2Int WorldToGridPosition(Vector3 worldPos)
         {
+            if (_gridData == null)
+            {
+                Debug.LogError("[GridView] WorldToGridPosition called but _gridData is null! Was Initialize() called?");
+                return Vector2Int.zero;
+            }
+
             float step = CellStep;
             float offsetX = ((_gridData.Cols - 1) * step) / 2f;
             float offsetY = ((_gridData.Rows - 1) * step) / 2f;

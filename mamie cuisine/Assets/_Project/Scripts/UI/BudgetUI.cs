@@ -22,7 +22,9 @@ namespace MamieCuisine.UI
         [SerializeField] private Color _criticalColor = Color.red;
         [SerializeField] private float _lowThreshold = 0.3f; // 30%
         [SerializeField] private float _criticalThreshold = 0.15f; // 15%
+        #pragma warning disable CS0414
         [SerializeField] private float _bonusDisplayDuration = 2f;
+        #pragma warning restore CS0414
 
         private BudgetManager _budgetManager;
         private float _bonusDisplayTimer;

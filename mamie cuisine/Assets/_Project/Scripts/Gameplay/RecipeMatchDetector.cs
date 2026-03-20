@@ -430,6 +430,105 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
+        /// Checks if any valid swap exists that creates a RECIPE match specifically.
+        /// Unlike HasAnyValidMove which also counts filler matches, this only considers
+        /// recipe matches (3 different recipe ingredients). Used to detect "recipe deadlocks"
+        /// where filler matches exist but no progress toward dish production is possible.
+        /// </summary>
+        public static bool HasAnyRecipeMove(GridData grid, TileType[] recipeIngredients)
+        {
+            if (grid == null || recipeIngredients == null || recipeIngredients.Length < 3)
+                return false;
+
+            for (int col = 0; col < grid.Cols; col++)
+            {
+                for (int row = 0; row < grid.Rows; row++)
+                {
+                    var pos = new Vector2Int(col, row);
+
+                    // Check swap right
+                    if (col < grid.Cols - 1)
+                    {
+                        var right = new Vector2Int(col + 1, row);
+                        if (WouldCreateRecipeMatch(grid, pos, right, recipeIngredients))
+                            return true;
+                    }
+
+                    // Check swap up
+                    if (row < grid.Rows - 1)
+                    {
+                        var up = new Vector2Int(col, row + 1);
+                        if (WouldCreateRecipeMatch(grid, pos, up, recipeIngredients))
+                            return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Checks if swapping tiles at posA and posB would create a recipe match only.
+        /// Does not check filler matches.
+        /// </summary>
+        private static bool WouldCreateRecipeMatch(GridData grid, Vector2Int posA, Vector2Int posB, TileType[] recipeIngredients)
+        {
+            grid.SwapTiles(posA, posB);
+
+            bool found = HasRecipeMatchAt(grid, posA, recipeIngredients)
+                      || HasRecipeMatchAt(grid, posB, recipeIngredients);
+
+            grid.SwapTiles(posA, posB);
+            return found;
+        }
+
+        /// <summary>
+        /// Counts how many tiles of each recipe ingredient type are currently on the grid.
+        /// Returns a dictionary mapping each recipe ingredient to its count on the grid.
+        /// Used to detect ingredient depletion and determine what needs purchasing.
+        /// </summary>
+        public static Dictionary<TileType, int> CountRecipeIngredientsOnGrid(GridData grid, TileType[] recipeIngredients)
+        {
+            var counts = new Dictionary<TileType, int>();
+            if (grid == null || recipeIngredients == null) return counts;
+
+            foreach (var type in recipeIngredients)
+                counts[type] = 0;
+
+            for (int col = 0; col < grid.Cols; col++)
+            {
+                for (int row = 0; row < grid.Rows; row++)
+                {
+                    var tile = grid.GetTile(col, row) as Tile;
+                    if (tile == null) continue;
+
+                    if (counts.ContainsKey(tile.Type))
+                        counts[tile.Type]++;
+                }
+            }
+
+            return counts;
+        }
+
+        /// <summary>
+        /// Returns the list of recipe ingredient types that have 0 tiles on the grid.
+        /// These are the types the player needs to purchase to continue.
+        /// </summary>
+        public static List<TileType> GetMissingRecipeTypes(GridData grid, TileType[] recipeIngredients)
+        {
+            var missing = new List<TileType>();
+            var counts = CountRecipeIngredientsOnGrid(grid, recipeIngredients);
+
+            foreach (var kvp in counts)
+            {
+                if (kvp.Value == 0)
+                    missing.Add(kvp.Key);
+            }
+
+            return missing;
+        }
+
+        /// <summary>
         /// Checks if a tile type is one of the recipe's required ingredients.
         /// </summary>
         private static bool IsInRecipe(TileType type, TileType[] recipeIngredients)

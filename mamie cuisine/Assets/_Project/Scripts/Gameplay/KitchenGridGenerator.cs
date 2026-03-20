@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using MamieCuisine.Utils;
 
@@ -74,6 +75,7 @@ namespace MamieCuisine.Gameplay
                 if (RecipeMatchDetector.HasAnyValidMove(grid, recipeIngredients))
                 {
                     Debug.Log($"[KitchenGridGenerator] Grid generated successfully on attempt {attempt + 1}.");
+                    LogGridIngredientCounts(grid, basketContents, recipeIngredients);
                     return;
                 }
 
@@ -88,33 +90,24 @@ namespace MamieCuisine.Gameplay
                 Debug.LogWarning("[KitchenGridGenerator] Could not guarantee a valid move after max retries. Force-seeding recipe ingredients.");
                 ForceRecipeIngredientSpread(grid, recipeIngredients);
             }
+
+            LogGridIngredientCounts(grid, basketContents, recipeIngredients);
         }
 
         /// <summary>
         /// Creates a single tile for kitchen gravity refill (spawning from the top).
-        /// Spawns either an ingredient or a filler based on ingredientRarity.
+        /// In Kitchen, gravity ALWAYS spawns fillers. Ingredients are not free —
+        /// they come only from the market basket. If the player runs out,
+        /// they must purchase more with cauris.
         /// </summary>
         /// <param name="col">Column position for the new tile.</param>
         /// <param name="row">Row position for the new tile.</param>
-        /// <param name="recipeIngredients">The 3 TileTypes required by the current recipe.</param>
-        /// <param name="ingredientRarity">Chance (0.1 to 0.3) of spawning a recipe ingredient vs filler.</param>
-        /// <returns>A new Tile for the given position.</returns>
+        /// <param name="recipeIngredients">Unused, kept for API compatibility.</param>
+        /// <param name="ingredientRarity">Unused, kept for API compatibility.</param>
+        /// <returns>A new filler Tile for the given position.</returns>
         public static Tile CreateKitchenSpawnTile(int col, int row, TileType[] recipeIngredients, float ingredientRarity)
         {
-            float rarity = Mathf.Clamp(ingredientRarity, 0.1f, 0.3f);
-            TileType type;
-
-            if (Random.value < rarity && recipeIngredients != null && recipeIngredients.Length > 0)
-            {
-                // Spawn a random recipe ingredient
-                type = recipeIngredients[Random.Range(0, recipeIngredients.Length)];
-            }
-            else
-            {
-                // Spawn a weighted filler
-                type = GetRandomFiller();
-            }
-
+            TileType type = GetRandomFiller();
             return new Tile(type, new Vector2Int(col, row));
         }
 
@@ -167,6 +160,9 @@ namespace MamieCuisine.Gameplay
 
             // Now fill the grid column by column, bottom to top (matching GridGenerator pattern)
             // This allows left/below match checking during placement
+            int placedIngredients = 0;
+            int fallbackToFiller = 0;
+
             for (int c = 0; c < grid.Cols; c++)
             {
                 for (int r = 0; r < grid.Rows; r++)
@@ -179,6 +175,11 @@ namespace MamieCuisine.Gameplay
                         var type = GetSafeIngredientType(grid, c, r, ingredientTiles, recipeIngredients);
                         var tile = new Tile(type, pos);
                         grid.SetTile(c, r, tile);
+
+                        if (TileTypeHelper.IsIngredient(type))
+                            placedIngredients++;
+                        else
+                            fallbackToFiller++;
                     }
                     else
                     {
@@ -188,6 +189,17 @@ namespace MamieCuisine.Gameplay
                         grid.SetTile(c, r, tile);
                     }
                 }
+            }
+
+            if (fallbackToFiller > 0)
+            {
+                Debug.LogWarning($"[KitchenGridGenerator] {fallbackToFiller} ingredient(s) fell back to filler! " +
+                    $"Placed {placedIngredients}/{ingredientTiles.Count + placedIngredients} ingredients. " +
+                    $"Remaining in list: {ingredientTiles.Count}");
+            }
+            else
+            {
+                Debug.Log($"[KitchenGridGenerator] All {placedIngredients} ingredients placed successfully.");
             }
         }
 
@@ -556,6 +568,56 @@ namespace MamieCuisine.Gameplay
             }
 
             Debug.LogError("[KitchenGridGenerator] CRITICAL: Could not force-seed recipe ingredients. Grid may be unwinnable.");
+        }
+
+        /// <summary>
+        /// Logs the actual ingredient counts on the grid vs what was requested from the basket.
+        /// Helps diagnose ingredient loss during grid generation.
+        /// </summary>
+        private static void LogGridIngredientCounts(GridData grid,
+            Dictionary<TileType, int> basketContents, TileType[] recipeIngredients)
+        {
+            var gridCounts = new Dictionary<TileType, int>();
+            int totalIngredients = 0;
+            int totalFillers = 0;
+
+            for (int c = 0; c < grid.Cols; c++)
+            {
+                for (int r = 0; r < grid.Rows; r++)
+                {
+                    var tile = grid.GetTile(c, r) as Tile;
+                    if (tile == null) continue;
+
+                    if (TileTypeHelper.IsIngredient(tile.Type))
+                    {
+                        if (!gridCounts.ContainsKey(tile.Type))
+                            gridCounts[tile.Type] = 0;
+                        gridCounts[tile.Type]++;
+                        totalIngredients++;
+                    }
+                    else
+                    {
+                        totalFillers++;
+                    }
+                }
+            }
+
+            var sb = new System.Text.StringBuilder();
+            sb.Append($"[KitchenGridGenerator] Grid {grid.Cols}x{grid.Rows} = {grid.Cols * grid.Rows} cells. ");
+            sb.Append($"Ingredients: {totalIngredients}, Fillers: {totalFillers}. ");
+            sb.Append("Per type:");
+
+            foreach (var kvp in basketContents)
+            {
+                int onGrid = gridCounts.ContainsKey(kvp.Key) ? gridCounts[kvp.Key] : 0;
+                string status = onGrid == kvp.Value ? "OK" : "MISMATCH";
+                sb.Append($" {kvp.Key}={onGrid}/{kvp.Value}({status})");
+            }
+
+            if (totalIngredients < basketContents.Values.Sum())
+                Debug.LogError(sb.ToString());
+            else
+                Debug.Log(sb.ToString());
         }
     }
 }

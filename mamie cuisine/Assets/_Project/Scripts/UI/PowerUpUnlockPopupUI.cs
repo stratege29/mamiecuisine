@@ -247,7 +247,7 @@ namespace MamieCuisine.UI
             return go;
         }
 
-        private static T FindFirstObjectByType<T>(FindObjectsInactive mode) where T : Object
+        private static new T FindFirstObjectByType<T>(FindObjectsInactive mode) where T : Object
         {
             var results = Object.FindObjectsByType<T>(mode, FindObjectsSortMode.None);
             return results.Length > 0 ? results[0] : null;

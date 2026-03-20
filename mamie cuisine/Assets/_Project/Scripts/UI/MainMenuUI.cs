@@ -123,7 +123,7 @@ namespace MamieCuisine.UI
             }
 
             // Find or cache settings screen reference
-            _settingsScreen = FindObjectOfType<SettingsScreenUI>(true);
+            _settingsScreen = FindFirstObjectByType<SettingsScreenUI>(FindObjectsInactive.Include);
 
             if (_enableDebugLogs)
             {
@@ -421,7 +421,7 @@ namespace MamieCuisine.UI
             if (_eventBanner == null) return;
 
             // Try to find EventManager via FindObjectOfType (avoids hard dependency)
-            var eventManager = FindObjectOfType<EventManager>();
+            var eventManager = FindFirstObjectByType<EventManager>();
             if (eventManager == null)
             {
                 _eventBanner.Hide();

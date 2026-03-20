@@ -81,13 +81,13 @@ namespace MamieCuisine.UI
         {
             _targetCount = targetCount;
 
-            // Set dish name
+            // Set dish name (kept for backwards compat, but header now shows this)
             if (_dishNameText != null)
                 _dishNameText.text = dishName;
 
-            // Set counter
+            // Hide counter in recipe panel — dish count is now shown in the header
             if (_dishCounterText != null)
-                _dishCounterText.text = $"0/{targetCount}";
+                _dishCounterText.gameObject.SetActive(false);
 
             // Set ingredient icon sprites (or fallback to color)
             if (recipeIngredients != null && recipeIngredients.Length >= 3)

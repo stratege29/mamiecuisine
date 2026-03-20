@@ -34,6 +34,11 @@ namespace MamieCuisine.UI
         private void Start()
         {
             _mainCamera = Camera.main;
+
+            // Auto-find BasketUI if not wired in Inspector
+            if (_basketUI == null)
+                _basketUI = FindAnyObjectByType<BasketUI>();
+
             InitializePool();
         }
 

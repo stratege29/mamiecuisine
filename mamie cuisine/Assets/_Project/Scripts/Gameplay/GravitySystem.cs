@@ -73,25 +73,33 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         public IEnumerator ApplyGravity()
         {
+            // Debug.Log("[GravitySystem] ApplyGravity START");
+            const int MAX_ITERATIONS = 30;
+            int iteration = 0;
             bool anyMoved = true;
 
             // Repeat until stable (cascading gravity)
-            while (anyMoved)
+            while (anyMoved && iteration < MAX_ITERATIONS)
             {
+                iteration++;
                 anyMoved = false;
                 var tweens = new List<Tween>();
                 var fallenViews = new List<TileView>();
 
-                // For each column, shift tiles down into empty spaces
-                // Caisses (blockers) are anchored: they don't fall, and tiles above them
-                // fall into the segment below the caisse, not through it.
+                // ── Phase 1: Compact tiles downward ──
                 for (int c = 0; c < _gridData.Cols; c++)
                 {
-                    int writeRow = 0; // next row to write to (from bottom)
+                    int writeRow = 0;
 
                     for (int r = 0; r < _gridData.Rows; r++)
                     {
-                        if (!_gridData.IsCellActive(c, r)) continue;
+                        if (!_gridData.IsCellActive(c, r))
+                        {
+                            // Inactive cells act as floors — reset writeRow above them
+                            writeRow = r + 1;
+                            continue;
+                        }
+
                         var cell = _gridData.GetCell(c, r);
                         if (cell == null || cell.IsEmpty) continue;
 
@@ -126,109 +134,245 @@ namespace MamieCuisine.Gameplay
                                 tweens.Add(view.AnimateMoveTo(targetWorld, duration));
                                 fallenViews.Add(view);
                             }
+                            else
+                            {
+                                // Data/view desync — create a repair view
+                                CreateRepairView(tile, newPos);
+                            }
 
                             anyMoved = true;
+                        }
+                        else
+                        {
+                            // Tile stays in place — verify it has a view
+                            var stayPos = new Vector2Int(c, r);
+                            if (_gridView.GetTileViewAt(stayPos) == null)
+                            {
+                                CreateRepairView(tile, stayPos);
+                            }
                         }
 
                         writeRow++;
                     }
                 }
 
-                // Wait for all fall tweens to complete
+                // Wait for all fall tweens to complete, then snap to exact positions
                 if (tweens.Count > 0)
                 {
                     yield return WaitForTweens(tweens);
-                    // Juice: bounce on landing
+                    // Snap all fallen views to their exact grid positions.
+                    // Tweens with SetAutoKill can complete mid-frame, leaving views
+                    // a fraction off their target. Force exact placement.
+                    SnapAllViewsToGridPositions();
                     foreach (var v in fallenViews) v.PlayLandBounce();
                 }
 
-                // Spawn new tiles for empty cells in each column segment.
-                // A "segment" is a contiguous run of active cells between blockers
-                // (caisses) or grid boundaries. We fill the top empty portion of
-                // each segment so that gaps below caisses are also refilled.
+                // ── Phase 2: Spawn new tiles into ALL empty cells ──
+                // Simple approach: scan every cell, fill every empty one.
+                // Group by column to calculate drop distances.
                 var spawnTweens = new List<Tween>();
                 var spawnedViews = new List<TileView>();
 
                 for (int c = 0; c < _gridData.Cols; c++)
                 {
-                    // Walk the column and identify segments separated by blockers / inactive cells.
-                    // For each segment, count contiguous empty rows at the top of that segment.
-                    int segStart = 0;
-                    while (segStart < _gridData.Rows)
+                    // Collect all empty positions in this column, per segment
+                    // A segment is bounded by blockers or inactive cells
+                    int emptyRunStart = -1;
+                    int emptyRunCount = 0;
+
+                    for (int r = _gridData.Rows - 1; r >= -1; r--)
                     {
-                        // Skip inactive cells
-                        if (!_gridData.IsCellActive(c, segStart)) { segStart++; continue; }
+                        bool isEmpty = false;
 
-                        // Skip blockers — they mark segment boundaries
-                        var startCell = _gridData.GetCell(c, segStart);
-                        if (startCell != null && !startCell.IsEmpty)
-                        {
-                            var startTile = startCell.CurrentTile as Tile;
-                            if (startTile != null && startTile.IsBlocker) { segStart++; continue; }
-                        }
-
-                        // Find the end of this segment (up to next blocker, inactive cell, or grid edge)
-                        int segEnd = segStart;
-                        while (segEnd < _gridData.Rows)
-                        {
-                            if (!_gridData.IsCellActive(c, segEnd)) break;
-                            var sc = _gridData.GetCell(c, segEnd);
-                            if (sc != null && !sc.IsEmpty)
-                            {
-                                var st = sc.CurrentTile as Tile;
-                                if (st != null && st.IsBlocker) break;
-                            }
-                            segEnd++;
-                        }
-                        // Segment covers rows [segStart, segEnd)
-
-                        // Count contiguous empty cells at the TOP of this segment
-                        int emptyCount = 0;
-                        for (int r = segEnd - 1; r >= segStart; r--)
+                        if (r >= 0 && _gridData.IsCellActive(c, r))
                         {
                             var cell = _gridData.GetCell(c, r);
-                            if (cell != null && cell.IsEmpty)
-                                emptyCount++;
-                            else
-                                break;
+                            isEmpty = (cell != null && cell.IsEmpty);
                         }
 
-                        // Spawn into each empty row (drop from above the segment top)
-                        for (int i = 0; i < emptyCount; i++)
+                        if (isEmpty)
                         {
-                            int row = (segEnd - emptyCount) + i;
-                            SpawnTileAt(c, row, emptyCount - i, spawnTweens, spawnedViews);
-                            anyMoved = true;
+                            if (emptyRunStart < 0) emptyRunStart = r;
+                            emptyRunCount++;
                         }
-
-                        segStart = segEnd;
+                        else
+                        {
+                            // End of an empty run — spawn tiles into it
+                            if (emptyRunCount > 0)
+                            {
+                                for (int i = 0; i < emptyRunCount; i++)
+                                {
+                                    int spawnRow = emptyRunStart - i;
+                                    int dropDist = i + 1;
+                                    SpawnTileAt(c, spawnRow, dropDist, spawnTweens, spawnedViews);
+                                    anyMoved = true;
+                                }
+                                emptyRunCount = 0;
+                                emptyRunStart = -1;
+                            }
+                        }
                     }
                 }
 
                 if (spawnTweens.Count > 0)
                 {
                     yield return WaitForTweens(spawnTweens);
-                    // Juice: bounce on landing for spawned tiles
+                    SnapAllViewsToGridPositions();
                     foreach (var v in spawnedViews) v.PlayLandBounce();
+                }
+            }
+
+            if (iteration >= MAX_ITERATIONS)
+            {
+                Debug.LogWarning($"[GravitySystem] Reached max iterations ({MAX_ITERATIONS}).");
+            }
+
+            // ── Safety net: force-fill any remaining empty cells ──
+            ForceFillEmptyCells();
+            // Debug.Log("[GravitySystem] ApplyGravity END");
+        }
+
+        /// <summary>
+        /// Absolute last resort: if any active cell is still empty after gravity,
+        /// spawn a tile directly (no animation). Logs a warning for each cell filled.
+        /// </summary>
+        private void ForceFillEmptyCells()
+        {
+            // Debug.Log("[GravitySystem] ForceFillEmptyCells START");
+            int issuesFound = 0;
+
+            for (int c = 0; c < _gridData.Cols; c++)
+            {
+                for (int r = 0; r < _gridData.Rows; r++)
+                {
+                    if (!_gridData.IsCellActive(c, r)) continue;
+                    var cell = _gridData.GetCell(c, r);
+
+                    if (cell == null || cell.IsEmpty)
+                    {
+                        // Cell is empty — force-spawn a tile
+                        Tile tile = CreateTile(c, r);
+                        _gridData.SetTile(c, r, tile);
+
+                        var view = _poolManager.GetTile();
+                        Color color = GetColorForType(tile.Type);
+                        view.Initialize(tile, color, _gridView.CellSize);
+                        _gridView.AssignSprite(view, tile.Type);
+
+                        var pos = new Vector2Int(c, r);
+                        view.SetWorldPosition(_gridView.GridToWorldPosition(pos));
+                        _gridView.SetTileViewAt(pos, view);
+
+                        Debug.LogWarning($"[GravitySystem] FORCE-FILLED empty cell at ({c},{r}) with {tile.Type}");
+                        issuesFound++;
+                        continue;
+                    }
+
+                    var tileData = cell.CurrentTile as Tile;
+                    if (tileData == null) continue;
+
+                    var viewPos = new Vector2Int(c, r);
+                    var tileView = _gridView.GetTileViewAt(viewPos);
+
+                    if (tileView == null)
+                    {
+                        CreateRepairView(tileData, viewPos);
+                        issuesFound++;
+                        continue;
+                    }
+
+                    // ── Comprehensive invisibility checks ──
+                    bool repaired = false;
+                    var sr = tileView.GetComponent<SpriteRenderer>();
+
+                    // Check 1: GameObject deactivated
+                    if (!tileView.gameObject.activeSelf)
+                    {
+                        Debug.LogWarning($"[GravitySystem] ({c},{r}) gameObject INACTIVE — reactivating");
+                        tileView.gameObject.SetActive(true);
+                        repaired = true;
+                    }
+
+                    // Check 2: Scale zero
+                    if (tileView.transform.localScale.sqrMagnitude < 0.001f)
+                    {
+                        Debug.LogWarning($"[GravitySystem] ({c},{r}) scale ZERO — repairing");
+                        repaired = true;
+                    }
+
+                    // Check 3: Alpha zero
+                    if (sr != null && sr.color.a < 0.01f)
+                    {
+                        Debug.LogWarning($"[GravitySystem] ({c},{r}) alpha ZERO ({sr.color.a}) — repairing");
+                        repaired = true;
+                    }
+
+                    // Check 4: SpriteRenderer disabled
+                    if (sr != null && !sr.enabled)
+                    {
+                        Debug.LogWarning($"[GravitySystem] ({c},{r}) SpriteRenderer DISABLED — enabling");
+                        sr.enabled = true;
+                        repaired = true;
+                    }
+
+                    // Check 5: Sprite null
+                    if (sr != null && sr.sprite == null)
+                    {
+                        Debug.LogWarning($"[GravitySystem] ({c},{r}) sprite NULL — repairing");
+                        repaired = true;
+                    }
+
+                    // Check 6: World position mismatch (threshold = 10% of cell size)
+                    Vector3 expectedPos = _gridView.GridToWorldPosition(viewPos);
+                    float posDelta = Vector3.Distance(tileView.transform.position, expectedPos);
+                    if (posDelta > _gridView.CellSize * 0.1f)
+                    {
+                        Debug.LogWarning($"[GravitySystem] ({c},{r}) position WRONG: delta={posDelta:F2} — snapping to correct position");
+                        repaired = true;
+                    }
+
+                    if (repaired)
+                    {
+                        tileView.KillAllTweens();
+                        DOTween.Kill(tileView.transform, false);
+                        tileView.gameObject.SetActive(true);
+                        Color color = GetColorForType(tileData.Type);
+                        tileView.Initialize(tileData, color, _gridView.CellSize);
+                        _gridView.AssignSprite(tileView, tileData.Type);
+                        tileView.SetWorldPosition(expectedPos);
+                        issuesFound++;
+                    }
+                }
+            }
+
+            if (issuesFound > 0)
+                Debug.LogWarning($"[GravitySystem] ForceFillEmptyCells fixed {issuesFound} issues");
+        }
+
+        /// <summary>
+        /// Forces every tracked view to its exact grid world position.
+        /// Fixes sub-pixel drift from DOTween auto-kill timing.
+        /// </summary>
+        private void SnapAllViewsToGridPositions()
+        {
+            for (int c = 0; c < _gridData.Cols; c++)
+            {
+                for (int r = 0; r < _gridData.Rows; r++)
+                {
+                    if (!_gridData.IsCellActive(c, r)) continue;
+                    var pos = new Vector2Int(c, r);
+                    var view = _gridView.GetTileViewAt(pos);
+                    if (view == null) continue;
+
+                    Vector3 expected = _gridView.GridToWorldPosition(pos);
+                    view.SetWorldPosition(expected);
                 }
             }
         }
 
         private void SpawnTileAt(int col, int row, int dropDistance, List<Tween> tweens, List<TileView> spawnedViews = null)
         {
-            Tile tile;
-            if (SpawnTileFunc != null)
-            {
-                tile = SpawnTileFunc(col, row);
-            }
-            else if (_recipeIngredients != null && _recipeIngredients.Length > 0)
-            {
-                tile = GridGenerator.CreateRandomTile(col, row, _recipeIngredients);
-            }
-            else
-            {
-                tile = GridGenerator.CreateRandomTile(col, row, _numTileTypes);
-            }
+            Tile tile = CreateTile(col, row);
             _gridData.SetTile(col, row, tile);
 
             var view = _poolManager.GetTile();
@@ -246,6 +390,39 @@ namespace MamieCuisine.Gameplay
             float duration = dropDistance / GameConstants.TILE_FALL_SPEED;
             tweens.Add(view.AnimateMoveTo(targetPos, duration));
             spawnedViews?.Add(view);
+        }
+
+        /// <summary>
+        /// Creates a tile using the configured spawn strategy.
+        /// </summary>
+        private Tile CreateTile(int col, int row)
+        {
+            if (SpawnTileFunc != null)
+            {
+                var tile = SpawnTileFunc(col, row);
+                if (tile != null) return tile;
+                // Fallback if SpawnTileFunc returns null
+                Debug.LogWarning($"[GravitySystem] SpawnTileFunc returned null at ({col},{row}), using fallback");
+            }
+
+            if (_recipeIngredients != null && _recipeIngredients.Length > 0)
+                return GridGenerator.CreateRandomTile(col, row, _recipeIngredients);
+
+            return GridGenerator.CreateRandomTile(col, row, _numTileTypes);
+        }
+
+        /// <summary>
+        /// Creates a view for a tile that has data but no view (desync repair).
+        /// </summary>
+        private void CreateRepairView(Tile tile, Vector2Int pos)
+        {
+            var repairView = _poolManager.GetTile();
+            Color color = GetColorForType(tile.Type);
+            repairView.Initialize(tile, color, _gridView.CellSize);
+            _gridView.AssignSprite(repairView, tile.Type);
+            repairView.SetWorldPosition(_gridView.GridToWorldPosition(pos));
+            _gridView.SetTileViewAt(pos, repairView);
+            Debug.LogWarning($"[GravitySystem] Repaired missing view at ({pos.x},{pos.y}) for {tile.Type}");
         }
 
         /// <summary>

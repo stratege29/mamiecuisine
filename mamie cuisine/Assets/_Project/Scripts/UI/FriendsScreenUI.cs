@@ -173,7 +173,7 @@ namespace MamieCuisine.UI
         private void OnAddFriendClicked()
         {
             // Find and show AddFriendPopupUI
-            var popup = FindObjectOfType<AddFriendPopupUI>(true);
+            var popup = FindFirstObjectByType<AddFriendPopupUI>(FindObjectsInactive.Include);
             if (popup != null) popup.Show();
         }
 
