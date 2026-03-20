@@ -191,6 +191,11 @@ namespace MamieCuisine.Editor
             // Find available Mamie assets
             SO_MamieData[] mamies = LoadMamieAssets();
 
+            // Wire dishes to existing levels 18-20 (created by earlier sprints without dish refs)
+            WireDishToExistingLevel(18, 18);
+            WireDishToExistingLevel(19, 19);
+            WireDishToExistingLevel(20, 20);
+
             // Zone 3 - Centre-Ouest (Levels 21-25) - Note: Dishes start at 16 but levels at 21
             CreateZone3Level(21, 16, 250f, 5, 50f, 1.2f, false, null);
             CreateZone3Level(22, 17, 250f, 5, 50f, 1.2f, false, null);
@@ -316,6 +321,35 @@ namespace MamieCuisine.Editor
         }
 
         #endregion
+
+        /// <summary>
+        /// Wires a dish reference to an existing level asset without overwriting other fields.
+        /// Used for levels created by earlier sprints that are missing dish references.
+        /// </summary>
+        private static void WireDishToExistingLevel(int levelNumber, int dishNumber)
+        {
+            string levelPath = $"{LEVEL_PATH}Level_{levelNumber:D3}.asset";
+            SO_LevelConfig level = AssetDatabase.LoadAssetAtPath<SO_LevelConfig>(levelPath);
+
+            if (level == null)
+            {
+                Debug.LogWarning($"[Sprint18] Level asset not found at {levelPath}, skipping dish wiring.");
+                return;
+            }
+
+            string dishPath = $"{DISH_PATH}Dish_{dishNumber:D2}.asset";
+            SO_DishData dish = AssetDatabase.LoadAssetAtPath<SO_DishData>(dishPath);
+
+            if (dish == null)
+            {
+                Debug.LogWarning($"[Sprint18] Dish asset not found at {dishPath}, skipping dish wiring for level {levelNumber}.");
+                return;
+            }
+
+            level.dish = dish;
+            EditorUtility.SetDirty(level);
+            levelsUpdated++;
+        }
 
         #region Helpers
 

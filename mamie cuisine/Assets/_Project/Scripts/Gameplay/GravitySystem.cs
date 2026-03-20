@@ -142,39 +142,66 @@ namespace MamieCuisine.Gameplay
                     foreach (var v in fallenViews) v.PlayLandBounce();
                 }
 
-                // Spawn new tiles for empty cells.
-                // Only spawn into contiguous empty runs that reach the top of a column segment.
-                // A "segment" is the portion of a column above a caisse (or from row 0 if no caisse).
+                // Spawn new tiles for empty cells in each column segment.
+                // A "segment" is a contiguous run of active cells between blockers
+                // (caisses) or grid boundaries. We fill the top empty portion of
+                // each segment so that gaps below caisses are also refilled.
                 var spawnTweens = new List<Tween>();
                 var spawnedViews = new List<TileView>();
 
                 for (int c = 0; c < _gridData.Cols; c++)
                 {
-                    // Find the topmost row of the column (or segment above last caisse)
-                    int segmentTop = _gridData.Rows - 1;
-
-                    // Count empty cells from the top of the segment downward
-                    int emptyCount = 0;
-                    for (int r = segmentTop; r >= 0; r--)
+                    // Walk the column and identify segments separated by blockers / inactive cells.
+                    // For each segment, count contiguous empty rows at the top of that segment.
+                    int segStart = 0;
+                    while (segStart < _gridData.Rows)
                     {
-                        if (!_gridData.IsCellActive(c, r)) break;
-                        var cell = _gridData.GetCell(c, r);
-                        if (cell != null && cell.IsEmpty)
-                        {
-                            emptyCount++;
-                        }
-                        else
-                        {
-                            // Stop: hit a non-empty cell (tile or caisse)
-                            break;
-                        }
-                    }
+                        // Skip inactive cells
+                        if (!_gridData.IsCellActive(c, segStart)) { segStart++; continue; }
 
-                    for (int i = 0; i < emptyCount; i++)
-                    {
-                        int row = segmentTop - emptyCount + 1 + i;
-                        SpawnTileAt(c, row, emptyCount - i, spawnTweens, spawnedViews);
-                        anyMoved = true;
+                        // Skip blockers — they mark segment boundaries
+                        var startCell = _gridData.GetCell(c, segStart);
+                        if (startCell != null && !startCell.IsEmpty)
+                        {
+                            var startTile = startCell.CurrentTile as Tile;
+                            if (startTile != null && startTile.IsBlocker) { segStart++; continue; }
+                        }
+
+                        // Find the end of this segment (up to next blocker, inactive cell, or grid edge)
+                        int segEnd = segStart;
+                        while (segEnd < _gridData.Rows)
+                        {
+                            if (!_gridData.IsCellActive(c, segEnd)) break;
+                            var sc = _gridData.GetCell(c, segEnd);
+                            if (sc != null && !sc.IsEmpty)
+                            {
+                                var st = sc.CurrentTile as Tile;
+                                if (st != null && st.IsBlocker) break;
+                            }
+                            segEnd++;
+                        }
+                        // Segment covers rows [segStart, segEnd)
+
+                        // Count contiguous empty cells at the TOP of this segment
+                        int emptyCount = 0;
+                        for (int r = segEnd - 1; r >= segStart; r--)
+                        {
+                            var cell = _gridData.GetCell(c, r);
+                            if (cell != null && cell.IsEmpty)
+                                emptyCount++;
+                            else
+                                break;
+                        }
+
+                        // Spawn into each empty row (drop from above the segment top)
+                        for (int i = 0; i < emptyCount; i++)
+                        {
+                            int row = (segEnd - emptyCount) + i;
+                            SpawnTileAt(c, row, emptyCount - i, spawnTweens, spawnedViews);
+                            anyMoved = true;
+                        }
+
+                        segStart = segEnd;
                     }
                 }
 

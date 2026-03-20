@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//Users/arnaudkossea/development/Mamie\\\\ cuisine/mamie\\\\ cuisine/Assets/_Project/Scripts/UI/**)",
+      "Bash(python3:*)",
+      "Read(//Users/arnaudkossea/development/Mamie\\\\ cuisine/mamie\\\\ cuisine/Assets/Scenes/**)"
+    ]
+  }
+}

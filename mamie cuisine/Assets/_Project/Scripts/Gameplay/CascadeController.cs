@@ -130,7 +130,10 @@ namespace MamieCuisine.Gameplay
             // Fire event for collection/scoring systems
             OnTilesDestroyed?.Invoke(matches, cascadeMultiplier);
 
-            // Animate destruction of all tiles simultaneously
+            // Animate destruction of all tiles simultaneously.
+            // Views are returned to the pool AFTER the animation completes
+            // to avoid killing tweens prematurely (OnReturnToPool calls KillAllTweens).
+            var viewsToRelease = new List<TileView>();
             bool hasAnimations = false;
 
             foreach (var tile in allTilesToDestroy)
@@ -142,14 +145,12 @@ namespace MamieCuisine.Gameplay
                     view.AnimateDestroy(DESTROY_ANIMATION_DURATION);
                     hasAnimations = true;
 
-                    // Remove from grid data
+                    // Remove from grid data and view mapping immediately
                     _gridData.ClearTile(tile.GridPosition.x, tile.GridPosition.y);
-
-                    // Remove view mapping
                     _gridView.RemoveTileViewAt(tile.GridPosition);
 
-                    // Return view to pool
-                    _poolManager.ReleaseTile(view);
+                    // Defer pool return until animation finishes
+                    viewsToRelease.Add(view);
                 }
             }
 
@@ -157,6 +158,12 @@ namespace MamieCuisine.Gameplay
             if (hasAnimations)
             {
                 yield return new WaitForSeconds(DESTROY_ANIMATION_DURATION);
+            }
+
+            // Now safe to return views to pool
+            foreach (var view in viewsToRelease)
+            {
+                _poolManager.ReleaseTile(view);
             }
         }
 
@@ -166,6 +173,7 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         public IEnumerator DestroyTilesAt(List<Vector2Int> positions)
         {
+            var viewsToRelease = new List<TileView>();
             bool hasAnimations = false;
 
             foreach (var pos in positions)
@@ -178,20 +186,23 @@ namespace MamieCuisine.Gameplay
                 var view = _gridView.GetTileViewAt(pos);
                 if (view != null)
                 {
-                    // Start destroy animation (fire-and-forget)
                     view.AnimateDestroy(DESTROY_ANIMATION_DURATION);
                     hasAnimations = true;
 
-                    // Remove from grid
                     _gridData.ClearTile(pos.x, pos.y);
                     _gridView.RemoveTileViewAt(pos);
-                    _poolManager.ReleaseTile(view);
+                    viewsToRelease.Add(view);
                 }
             }
 
             if (hasAnimations)
             {
                 yield return new WaitForSeconds(DESTROY_ANIMATION_DURATION);
+            }
+
+            foreach (var view in viewsToRelease)
+            {
+                _poolManager.ReleaseTile(view);
             }
 
             // Apply gravity after destruction
