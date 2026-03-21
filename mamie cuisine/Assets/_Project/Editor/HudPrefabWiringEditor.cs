@@ -1016,7 +1016,7 @@ namespace MamieCuisine.Editor
             }
 
             // ── LevelFlowManager ──
-            // Wire _victoryScreen, _defeatScreen, _resultsSection, _introSection,
+            // Wire _victoryScreen, _defeatScreen, _resultsSection,
             // and all section references that may have been broken.
             var flowType = FindType("LevelFlowManager");
             if (flowType != null)
@@ -1041,10 +1041,6 @@ namespace MamieCuisine.Editor
                         WireField(so, "_defeatScreen", defeatScreen);
 
                     // Sections
-                    var introSection = FindInScene("IntroScreen");
-                    if (introSection != null)
-                        WireField(so, "_introSection", introSection);
-
                     var marketSection = FindInScene("MarketSection");
                     if (marketSection != null)
                         WireField(so, "_marketSection", marketSection);

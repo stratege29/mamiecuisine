@@ -32,6 +32,11 @@ namespace MamieCuisine.Gameplay.Beverage
         [ContextMenu("Start Beverage Stage Now")]
         public void StartBeverageStageNow()
         {
+            // Deactivate other stage sections to avoid stale UI
+            DeactivateSection("MarketSection");
+            DeactivateSection("KitchenSection");
+            DeactivateSection("MamieSection");
+
             // Activate BeverageSection parent if inactive
             ActivateSection("BeverageSection");
             ActivateSection("BeverageHud_Canvas");
@@ -55,6 +60,20 @@ namespace MamieCuisine.Gameplay.Beverage
 
         private static void ActivateSection(string name)
         {
+            var go = FindSceneObject(name);
+            if (go != null && !go.activeSelf)
+                go.SetActive(true);
+        }
+
+        private static void DeactivateSection(string name)
+        {
+            var go = FindSceneObject(name);
+            if (go != null && go.activeSelf)
+                go.SetActive(false);
+        }
+
+        private static GameObject FindSceneObject(string name)
+        {
             var go = GameObject.Find(name);
             if (go == null)
             {
@@ -64,8 +83,7 @@ namespace MamieCuisine.Gameplay.Beverage
                     if (g.name == name && g.scene.IsValid()) { go = g; break; }
                 }
             }
-            if (go != null && !go.activeSelf)
-                go.SetActive(true);
+            return go;
         }
     }
 }

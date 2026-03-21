@@ -11,7 +11,7 @@ namespace MamieCuisine.Gameplay
     /// Kitchen grid composition:
     ///   - Basket ingredients: placed randomly from the basket contents collected at market
     ///   - Fillers: weighted random fill for remaining cells
-    ///     Charbon 20%, Maggi 20%, Piment 15%, Eau 15%, Ustensile 30%
+    ///     Charbon 25%, Maggi 25%, Eau 20%, Ustensile 30%
     ///
     /// Match prevention rules:
     ///   - No initial recipe matches (3 different recipe ingredients aligned)
@@ -25,17 +25,16 @@ namespace MamieCuisine.Gameplay
         private const int MAX_RETRIES = 50;
         private const int MAX_GRID_RETRIES = 50;
 
-        // Filler weights: Charbon 20%, Maggi 20%, Piment 15%, Eau 15%, Ustensile 30%
+        // Filler weights: Charbon 25%, Maggi 25%, Eau 20%, Ustensile 30%
         private static readonly TileType[] _fillerTypes =
         {
             TileType.Charbon,
             TileType.Maggi,
-            TileType.Piment,
             TileType.Eau,
             TileType.Ustensile
         };
 
-        private static readonly float[] _fillerWeights = { 0.20f, 0.20f, 0.15f, 0.15f, 0.30f };
+        private static readonly float[] _fillerWeights = { 0.25f, 0.25f, 0.20f, 0.30f };
 
         // Pre-computed cumulative weights to avoid allocation in hot path
         private static readonly float[] _fillerCumulativeWeights;

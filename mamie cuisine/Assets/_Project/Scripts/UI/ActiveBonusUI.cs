@@ -222,9 +222,10 @@ namespace MamieCuisine.UI
             }
             else
             {
-                // Instant effect (e.g., Adjovan)
+                // Instant effect (e.g., Adjovan) — show briefly then auto-hide
                 if (_legendaryTimerText != null)
                     _legendaryTimerText.text = "INSTANT!";
+                _legendaryTimerCoroutine = StartCoroutine(InstantLegendaryHideCoroutine());
             }
 
             Debug.Log($"[ActiveBonusUI] Legendary bonus shown: {legendaryName} ({duration}s)");
@@ -249,6 +250,15 @@ namespace MamieCuisine.UI
             }
 
             Debug.Log("[ActiveBonusUI] Legendary bonus hidden.");
+        }
+
+        /// <summary>
+        /// Coroutine that hides the legendary badge after a brief display for instant effects.
+        /// </summary>
+        private IEnumerator InstantLegendaryHideCoroutine()
+        {
+            yield return new WaitForSeconds(1.5f);
+            HideLegendaryBonus();
         }
 
         /// <summary>

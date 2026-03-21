@@ -120,13 +120,12 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         private static TileType GetRandomFiller()
         {
-            int index = Random.Range(0, 5);
+            int index = Random.Range(0, 4);
             return index switch
             {
                 0 => TileType.Charbon,
                 1 => TileType.Maggi,
-                2 => TileType.Piment,
-                3 => TileType.Eau,
+                2 => TileType.Eau,
                 _ => TileType.Ustensile
             };
         }

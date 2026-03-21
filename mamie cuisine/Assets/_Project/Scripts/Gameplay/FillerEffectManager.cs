@@ -215,7 +215,6 @@ namespace MamieCuisine.Gameplay
             {
                 TileType.Charbon => FillerEffectType.Charbon,
                 TileType.Maggi => FillerEffectType.Maggi,
-                TileType.Piment => FillerEffectType.Piment,
                 TileType.Eau => FillerEffectType.Eau,
                 TileType.Ustensile => FillerEffectType.Ustensile,
                 _ => FillerEffectType.None

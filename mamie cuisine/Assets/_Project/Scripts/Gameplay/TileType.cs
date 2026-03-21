@@ -4,9 +4,9 @@ using UnityEngine;
 namespace MamieCuisine.Gameplay
 {
     /// <summary>
-    /// All possible tile types: Ingredients (1-9 + 15-19 + 23-29 + 31-39),
-    /// Fillers (10-14), Specials (20-22), Obstacles (50), Legendary (60).
-    /// Sprint 13: expanded from 7 to 24 ingredient types for 20 levels.
+    /// All possible tile types: Ingredients (1-9, 12, 15-18, 24-29, 31-39, 41-45),
+    /// Fillers (10-11, 13-14), Specials (20-22), Obstacles (30, 50), Legendary (40).
+    /// Piment (12) promoted from filler to ingredient for dish recipes.
     /// </summary>
     public enum TileType
     {
@@ -25,19 +25,22 @@ namespace MamieCuisine.Gameplay
         Poulet = 8,
         Aubergine = 9,
 
-        // === Fillers (kitchen only, 10-14) ===
+        // === Fillers (kitchen only, 10-11, 13-14) ===
         Charbon = 10,
         Maggi = 11,
-        Piment = 12,
+        // Piment was here (12) — promoted to ingredient below
         Eau = 13,
         Ustensile = 14,
 
-        // === Ingredients (Sprint 13 - batch 2, values 15-19) ===
+        // === Ingredient (promoted from filler) ===
+        Piment = 12,
+
+        // === Ingredients (Sprint 13 - batch 2, values 15-18) ===
         Igname = 15,
         Riz = 16,
         GrainePalme = 17,
         Gombo = 18,
-        Epices = 19,
+        Epices = 19, // unused by current dishes, kept for backwards compatibility
 
         // === Special tiles (20-22) ===
         Elan = 20,
@@ -45,7 +48,7 @@ namespace MamieCuisine.Gameplay
         Explosion = 22,
 
         // === Ingredients (Sprint 13 - batch 3, values 23-29) ===
-        Huile = 23,
+        Huile = 23, // unused by current dishes, kept for backwards compatibility
         Thon = 24,
         Placali = 25,
         FarineMais = 26,
@@ -56,13 +59,28 @@ namespace MamieCuisine.Gameplay
         // === Obstacle (Mamie challenge "Sans Maggi") ===
         Obstacle = 30,
 
-        // === Ingredients (Sprint 13 - batch 4, values 31-39) ===
+        // === Ingredients (Sprint 13 - batch 4, values 31-33) ===
         Crabe = 31,
         Arachide = 32,
-        Sauce = 33,
+        Sauce = 33, // unused by current dishes, kept for backwards compatibility
+
+        // === Ingredients (new batch, values 34-39) ===
+        Manioc = 34,
+        FeuilleDah = 35,
+        Djoumble = 36,
+        Akpi = 37,
+        Escargots = 38,
+        Lait = 39,
 
         // === Legendary ingredient (Adjovan joker) ===
         Adjovan = 40,
+
+        // === Ingredients (new batch, values 41-45) ===
+        FeuillePatate = 41,
+        PommeDeTerre = 42,
+        FeuilleKplala = 43,
+        Chou = 44,
+        Carotte = 45,
 
         // === Caisse (Market obstacle - Sprint 19) ===
         Caisse = 50,
@@ -117,6 +135,7 @@ namespace MamieCuisine.Gameplay
             // Sprint 13 ingredients
             { TileType.Poulet, "Poulet" },
             { TileType.Aubergine, "Aubergine" },
+            { TileType.Piment, "Piment" },
             { TileType.Igname, "Igname" },
             { TileType.Riz, "Riz" },
             { TileType.GrainePalme, "GrainePalme" },
@@ -132,10 +151,21 @@ namespace MamieCuisine.Gameplay
             { TileType.Crabe, "Crabe" },
             { TileType.Arachide, "Arachide" },
             { TileType.Sauce, "Sauce" },
+            // New ingredients
+            { TileType.Manioc, "Manioc" },
+            { TileType.FeuilleDah, "FeuilleDah" },
+            { TileType.Djoumble, "Djoumble" },
+            { TileType.Akpi, "Akpi" },
+            { TileType.Escargots, "Escargots" },
+            { TileType.Lait, "Lait" },
+            { TileType.FeuillePatate, "FeuillePatate" },
+            { TileType.PommeDeTerre, "PommeDeTerre" },
+            { TileType.FeuilleKplala, "FeuilleKplala" },
+            { TileType.Chou, "Chou" },
+            { TileType.Carotte, "Carotte" },
             // Fillers
             { TileType.Charbon, "Charbon" },
             { TileType.Maggi, "Maggi" },
-            { TileType.Piment, "Piment" },
             { TileType.Eau, "Eau" },
             { TileType.Ustensile, "Ustensile" },
             // Specials
@@ -187,6 +217,7 @@ namespace MamieCuisine.Gameplay
             // Sprint 13
             { "Poulet", TileType.Poulet },
             { "Aubergine", TileType.Aubergine },
+            { "Piment", TileType.Piment },
             { "Igname", TileType.Igname },
             { "Riz", TileType.Riz },
             { "GrainePalme", TileType.GrainePalme },
@@ -202,10 +233,21 @@ namespace MamieCuisine.Gameplay
             { "Crabe", TileType.Crabe },
             { "Arachide", TileType.Arachide },
             { "Sauce", TileType.Sauce },
+            // New ingredients
+            { "Manioc", TileType.Manioc },
+            { "FeuilleDah", TileType.FeuilleDah },
+            { "Djoumble", TileType.Djoumble },
+            { "Akpi", TileType.Akpi },
+            { "Escargots", TileType.Escargots },
+            { "Lait", TileType.Lait },
+            { "FeuillePatate", TileType.FeuillePatate },
+            { "PommeDeTerre", TileType.PommeDeTerre },
+            { "FeuilleKplala", TileType.FeuilleKplala },
+            { "Chou", TileType.Chou },
+            { "Carotte", TileType.Carotte },
             // Non-ingredients
             { "Charbon", TileType.Charbon },
             { "Maggi", TileType.Maggi },
-            { "Piment", TileType.Piment },
             { "Eau", TileType.Eau },
             { "Ustensile", TileType.Ustensile },
             { "Elan", TileType.Elan },
@@ -246,15 +288,20 @@ namespace MamieCuisine.Gameplay
         /// <summary>All valid ingredient TileTypes used for grid population and recipe matching.</summary>
         private static readonly TileType[] _ingredientTypes =
         {
-            // Original 7
-            TileType.Tomate, TileType.Oignon, TileType.Ail,
-            TileType.Poisson, TileType.Viande, TileType.BananePlantain, TileType.Attieke,
-            // Sprint 13 expansions (17 new)
-            TileType.Poulet, TileType.Aubergine,
-            TileType.Igname, TileType.Riz, TileType.GrainePalme, TileType.Gombo, TileType.Epices,
-            TileType.Huile, TileType.Thon, TileType.Placali,
+            // Original 7 (minus Ail, now unused)
+            TileType.Tomate, TileType.Oignon, TileType.Poisson,
+            TileType.Viande, TileType.BananePlantain, TileType.Attieke,
+            // Sprint 13 (minus Epices, Huile, Sauce — now unused)
+            TileType.Poulet, TileType.Aubergine, TileType.Piment,
+            TileType.Igname, TileType.Riz, TileType.GrainePalme, TileType.Gombo,
+            TileType.Thon, TileType.Placali,
             TileType.FarineMais, TileType.Sucre, TileType.FarineMil, TileType.PoissonFume,
-            TileType.Crabe, TileType.Arachide, TileType.Sauce
+            TileType.Crabe, TileType.Arachide,
+            // New ingredients
+            TileType.Manioc, TileType.FeuilleDah, TileType.Djoumble,
+            TileType.Akpi, TileType.Escargots, TileType.Lait,
+            TileType.FeuillePatate, TileType.PommeDeTerre, TileType.FeuilleKplala,
+            TileType.Chou, TileType.Carotte
         };
 
         /// <summary>Set of all ingredient values for O(1) classification lookup.</summary>
@@ -281,8 +328,10 @@ namespace MamieCuisine.Gameplay
 
         public static bool IsFiller(TileType type)
         {
-            int v = (int)type;
-            return v >= 10 && v <= 14;
+            return type == TileType.Charbon
+                || type == TileType.Maggi
+                || type == TileType.Eau
+                || type == TileType.Ustensile;
         }
 
         public static bool IsSpecial(TileType type)
@@ -351,7 +400,7 @@ namespace MamieCuisine.Gameplay
 
         /// <summary>
         /// Returns a random ingredient limited to the first maxTypes types.
-        /// maxTypes=3 gives Tomate, Oignon, Ail.
+        /// maxTypes=3 gives Tomate, Oignon, Poisson.
         /// </summary>
         public static TileType GetRandomIngredient(int maxTypes)
         {
@@ -392,6 +441,7 @@ namespace MamieCuisine.Gameplay
                 // Sprint 13 ingredients
                 TileType.Poulet => new Color(0.961f, 0.871f, 0.702f),
                 TileType.Aubergine => new Color(0.467f, 0.188f, 0.561f),
+                TileType.Piment => new Color(1f, 0.271f, 0f),
                 TileType.Igname => new Color(0.871f, 0.722f, 0.529f),
                 TileType.Riz => new Color(0.980f, 0.980f, 0.941f),
                 TileType.GrainePalme => new Color(0.863f, 0.439f, 0.094f),
@@ -407,10 +457,21 @@ namespace MamieCuisine.Gameplay
                 TileType.Crabe => new Color(0.902f, 0.369f, 0.282f),
                 TileType.Arachide => new Color(0.757f, 0.604f, 0.420f),
                 TileType.Sauce => new Color(0.647f, 0.322f, 0.176f),
+                // New ingredients
+                TileType.Manioc => new Color(0.824f, 0.706f, 0.549f),
+                TileType.FeuilleDah => new Color(0.243f, 0.471f, 0.196f),
+                TileType.Djoumble => new Color(0.467f, 0.557f, 0.322f),
+                TileType.Akpi => new Color(0.796f, 0.690f, 0.502f),
+                TileType.Escargots => new Color(0.514f, 0.443f, 0.365f),
+                TileType.Lait => new Color(0.969f, 0.969f, 0.949f),
+                TileType.FeuillePatate => new Color(0.306f, 0.616f, 0.286f),
+                TileType.PommeDeTerre => new Color(0.847f, 0.745f, 0.455f),
+                TileType.FeuilleKplala => new Color(0.220f, 0.502f, 0.220f),
+                TileType.Chou => new Color(0.596f, 0.784f, 0.478f),
+                TileType.Carotte => new Color(0.933f, 0.565f, 0.169f),
                 // Fillers
                 TileType.Charbon => new Color(0.396f, 0.263f, 0.129f),
                 TileType.Maggi => new Color(1f, 0.843f, 0f),
-                TileType.Piment => new Color(1f, 0.271f, 0f),
                 TileType.Eau => new Color(0.529f, 0.808f, 0.922f),
                 TileType.Ustensile => new Color(0.753f, 0.753f, 0.753f),
                 // Specials

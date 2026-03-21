@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using System;
 using System.Collections.Generic;
 
@@ -28,10 +29,40 @@ namespace MamieCuisine.Data
         [SerializeField] private TileSpriteData viandeCooked;
         [SerializeField] private TileSpriteData bananePlantainCooked;
 
+        [Header("Piment (promoted from filler to ingredient)")]
+        [FormerlySerializedAs("piment")]
+        [SerializeField] private TileSpriteData pimentRaw;
+        [SerializeField] private TileSpriteData pimentCooked;
+
+        [Header("New Ingredients - Raw")]
+        [SerializeField] private TileSpriteData maniocRaw;
+        [SerializeField] private TileSpriteData feuilleDahRaw;
+        [SerializeField] private TileSpriteData djoumbleRaw;
+        [SerializeField] private TileSpriteData akpiRaw;
+        [SerializeField] private TileSpriteData escargotsRaw;
+        [SerializeField] private TileSpriteData laitRaw;
+        [SerializeField] private TileSpriteData feuillePatateRaw;
+        [SerializeField] private TileSpriteData pommeDeTermeRaw;
+        [SerializeField] private TileSpriteData feuilleKplalaRaw;
+        [SerializeField] private TileSpriteData chouRaw;
+        [SerializeField] private TileSpriteData carotteRaw;
+
+        [Header("New Ingredients - Cooked")]
+        [SerializeField] private TileSpriteData maniocCooked;
+        [SerializeField] private TileSpriteData feuilleDahCooked;
+        [SerializeField] private TileSpriteData djoumbleCooked;
+        [SerializeField] private TileSpriteData akpiCooked;
+        [SerializeField] private TileSpriteData escargotsCooked;
+        [SerializeField] private TileSpriteData laitCooked;
+        [SerializeField] private TileSpriteData feuillePatateCooked;
+        [SerializeField] private TileSpriteData pommeDeTermeCooked;
+        [SerializeField] private TileSpriteData feuilleKplalaCooked;
+        [SerializeField] private TileSpriteData chouCooked;
+        [SerializeField] private TileSpriteData carotteCooked;
+
         [Header("Fillers (Cuisine Only)")]
         [SerializeField] private TileSpriteData charbon;
         [SerializeField] private TileSpriteData maggi;
-        [SerializeField] private TileSpriteData piment;
         [SerializeField] private TileSpriteData eau;
         [SerializeField] private TileSpriteData ustensile;
 
@@ -60,6 +91,18 @@ namespace MamieCuisine.Data
                 { "Viande_Raw", viandeRaw },
                 { "BananePlantain_Raw", bananePlantainRaw },
                 { "Attieke_Raw", attiekeRaw },
+                { "Piment_Raw", pimentRaw },
+                { "Manioc_Raw", maniocRaw },
+                { "FeuilleDah_Raw", feuilleDahRaw },
+                { "Djoumble_Raw", djoumbleRaw },
+                { "Akpi_Raw", akpiRaw },
+                { "Escargots_Raw", escargotsRaw },
+                { "Lait_Raw", laitRaw },
+                { "FeuillePatate_Raw", feuillePatateRaw },
+                { "PommeDeTerre_Raw", pommeDeTermeRaw },
+                { "FeuilleKplala_Raw", feuilleKplalaRaw },
+                { "Chou_Raw", chouRaw },
+                { "Carotte_Raw", carotteRaw },
 
                 // Cooked ingredients
                 { "Tomate_Cooked", tomateCooked },
@@ -68,11 +111,22 @@ namespace MamieCuisine.Data
                 { "Poisson_Cooked", poissonCooked },
                 { "Viande_Cooked", viandeCooked },
                 { "BananePlantain_Cooked", bananePlantainCooked },
+                { "Piment_Cooked", pimentCooked },
+                { "Manioc_Cooked", maniocCooked },
+                { "FeuilleDah_Cooked", feuilleDahCooked },
+                { "Djoumble_Cooked", djoumbleCooked },
+                { "Akpi_Cooked", akpiCooked },
+                { "Escargots_Cooked", escargotsCooked },
+                { "Lait_Cooked", laitCooked },
+                { "FeuillePatate_Cooked", feuillePatateCooked },
+                { "PommeDeTerre_Cooked", pommeDeTermeCooked },
+                { "FeuilleKplala_Cooked", feuilleKplalaCooked },
+                { "Chou_Cooked", chouCooked },
+                { "Carotte_Cooked", carotteCooked },
 
                 // Fillers
                 { "Charbon", charbon },
                 { "Maggi", maggi },
-                { "Piment", piment },
                 { "Eau", eau },
                 { "Ustensile", ustensile },
 

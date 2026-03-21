@@ -96,15 +96,6 @@ namespace MamieCuisine.Editor
             // Ensure EventSystem
             SetupEventSystem();
 
-            // Intro screen
-            var (introScreen, introCreated) = FindOrCreate("IntroScreen", uiCanvas.transform);
-            if (introCreated)
-            {
-                SetupIntroScreen(uiCanvas, introScreen);
-                createdCount++;
-            }
-            else preservedCount++;
-
             // Results section
             var (resultsSection, resultsCreated) = FindOrCreate("ResultsSection", uiCanvas.transform);
             if (resultsCreated)
@@ -156,7 +147,7 @@ namespace MamieCuisine.Editor
 
             // Wire all LevelFlowManager references (always)
             WireLevelFlowManager(levelFlowManagerObj, marketSection, kitchenSection,
-                marketGameManager, kitchenGameManager, introScreen, resultsSection,
+                marketGameManager, kitchenGameManager, resultsSection,
                 victoryScreen, defeatScreen, mamieSection, mamieGameManager,
                 mamieDialogueUI);
 
@@ -240,10 +231,6 @@ namespace MamieCuisine.Editor
 
             SetupEventSystem();
 
-            var (introScreen, _) = FindOrCreate("IntroScreen", uiCanvas.transform);
-            SetupIntroScreen(uiCanvas, introScreen);
-            createdCount++;
-
             var (resultsSection, _) = FindOrCreate("ResultsSection", uiCanvas.transform);
             resultsSection.AddComponent<RectTransform>();
             var resultsRect = resultsSection.GetComponent<RectTransform>();
@@ -273,7 +260,7 @@ namespace MamieCuisine.Editor
             createdCount++;
 
             WireLevelFlowManager(levelFlowManagerObj, marketSection, kitchenSection,
-                marketGameManager, kitchenGameManager, introScreen, resultsSection,
+                marketGameManager, kitchenGameManager, resultsSection,
                 victoryScreen, defeatScreen, mamieSection, mamieGameManager,
                 mamieDialogueUI);
 
@@ -1528,193 +1515,6 @@ namespace MamieCuisine.Editor
         }
 
         // =============================================
-        // Intro Screen
-        // =============================================
-
-        private static void SetupIntroScreen(GameObject uiCanvas, GameObject screen)
-        {
-            screen.transform.SetParent(uiCanvas.transform, false);
-            screen.SetActive(false); // Hidden by default
-
-            // Background
-            var bgImage = screen.AddComponent<Image>();
-            bgImage.color = new Color(0, 0, 0, 0.9f);
-            var rectTransform = screen.GetComponent<RectTransform>();
-            rectTransform.anchorMin = Vector2.zero;
-            rectTransform.anchorMax = Vector2.one;
-            rectTransform.sizeDelta = Vector2.zero;
-
-            var introUI = screen.AddComponent<LevelIntroUI>();
-
-            // Dish Name Text
-            var dishNameObj = new GameObject("DishNameText");
-            dishNameObj.transform.SetParent(screen.transform, false);
-            var dishNameText = dishNameObj.AddComponent<TextMeshProUGUI>();
-            dishNameText.text = "Garba";
-            dishNameText.fontSize = 56;
-            dishNameText.fontStyle = FontStyles.Bold;
-            dishNameText.alignment = TextAlignmentOptions.Center;
-            dishNameText.color = new Color(1f, 0.843f, 0f); // Gold
-            var dishNameRect = dishNameObj.GetComponent<RectTransform>();
-            dishNameRect.anchorMin = new Vector2(0, 1);
-            dishNameRect.anchorMax = new Vector2(1, 1);
-            dishNameRect.pivot = new Vector2(0.5f, 1);
-            dishNameRect.anchoredPosition = new Vector2(0, -100);
-            dishNameRect.sizeDelta = new Vector2(0, 80);
-
-            // City Name Text
-            var cityNameObj = new GameObject("CityNameText");
-            cityNameObj.transform.SetParent(screen.transform, false);
-            var cityNameText = cityNameObj.AddComponent<TextMeshProUGUI>();
-            cityNameText.text = "Abidjan";
-            cityNameText.fontSize = 32;
-            cityNameText.alignment = TextAlignmentOptions.Center;
-            cityNameText.color = Color.white;
-            var cityNameRect = cityNameObj.GetComponent<RectTransform>();
-            cityNameRect.anchorMin = new Vector2(0, 1);
-            cityNameRect.anchorMax = new Vector2(1, 1);
-            cityNameRect.pivot = new Vector2(0.5f, 1);
-            cityNameRect.anchoredPosition = new Vector2(0, -190);
-            cityNameRect.sizeDelta = new Vector2(0, 50);
-
-            // Budget Text
-            var budgetObj = new GameObject("BudgetText");
-            budgetObj.transform.SetParent(screen.transform, false);
-            var budgetText = budgetObj.AddComponent<TextMeshProUGUI>();
-            budgetText.text = "Budget: 100 Cauris";
-            budgetText.fontSize = 28;
-            budgetText.alignment = TextAlignmentOptions.Center;
-            budgetText.color = Color.yellow;
-            var budgetRect = budgetObj.GetComponent<RectTransform>();
-            budgetRect.anchorMin = new Vector2(0, 1);
-            budgetRect.anchorMax = new Vector2(1, 1);
-            budgetRect.pivot = new Vector2(0.5f, 1);
-            budgetRect.anchoredPosition = new Vector2(0, -250);
-            budgetRect.sizeDelta = new Vector2(0, 40);
-
-            // Ingredients Container
-            var ingredientsContainerObj = new GameObject("IngredientsContainer");
-            ingredientsContainerObj.transform.SetParent(screen.transform, false);
-            var ingredientsContainerRect = ingredientsContainerObj.AddComponent<RectTransform>();
-            ingredientsContainerRect.anchorMin = new Vector2(0.15f, 0.45f);
-            ingredientsContainerRect.anchorMax = new Vector2(0.85f, 0.65f);
-            ingredientsContainerRect.sizeDelta = Vector2.zero;
-
-            // 3 Ingredient displays
-            string[] ingredientNames = { "Tomate", "Oignon", "Ail" };
-            Color[] ingredientColors = {
-                TileTypeHelper.GetColorForType(TileType.Tomate),
-                TileTypeHelper.GetColorForType(TileType.Oignon),
-                TileTypeHelper.GetColorForType(TileType.Ail)
-            };
-
-            Image[] introIcons = new Image[3];
-            TextMeshProUGUI[] introLabels = new TextMeshProUGUI[3];
-            for (int i = 0; i < 3; i++)
-            {
-                var ingredientObj = new GameObject($"Ingredient{i + 1}");
-                ingredientObj.transform.SetParent(ingredientsContainerObj.transform, false);
-
-                // Icon
-                var iconImage = ingredientObj.AddComponent<Image>();
-                iconImage.color = ingredientColors[i];
-                var iconRect = ingredientObj.GetComponent<RectTransform>();
-                iconRect.anchorMin = new Vector2(i * 0.33f + 0.05f, 0.4f);
-                iconRect.anchorMax = new Vector2(i * 0.33f + 0.05f, 0.4f);
-                iconRect.pivot = new Vector2(0.5f, 0.5f);
-                iconRect.anchoredPosition = Vector2.zero;
-                iconRect.sizeDelta = new Vector2(80, 80);
-                introIcons[i] = iconImage;
-
-                // Label
-                var labelObj = new GameObject("Label");
-                labelObj.transform.SetParent(ingredientObj.transform, false);
-                var labelText = labelObj.AddComponent<TextMeshProUGUI>();
-                labelText.text = ingredientNames[i];
-                labelText.fontSize = 20;
-                labelText.alignment = TextAlignmentOptions.Center;
-                labelText.color = Color.white;
-                var labelRect = labelObj.GetComponent<RectTransform>();
-                labelRect.anchorMin = new Vector2(0.5f, 0);
-                labelRect.anchorMax = new Vector2(0.5f, 0);
-                labelRect.pivot = new Vector2(0.5f, 1);
-                labelRect.anchoredPosition = new Vector2(0, -10);
-                labelRect.sizeDelta = new Vector2(120, 30);
-                introLabels[i] = labelText;
-            }
-
-            // Commencer Button
-            var buttonObj = new GameObject("CommencerButton");
-            buttonObj.transform.SetParent(screen.transform, false);
-            var button = buttonObj.AddComponent<Button>();
-            var buttonImage = buttonObj.AddComponent<Image>();
-            buttonImage.color = new Color(0.2f, 0.7f, 0.2f);
-            var buttonRect = buttonObj.GetComponent<RectTransform>();
-            buttonRect.anchorMin = new Vector2(0.25f, 0.1f);
-            buttonRect.anchorMax = new Vector2(0.75f, 0.2f);
-            buttonRect.sizeDelta = Vector2.zero;
-
-            var buttonTextObj = new GameObject("Text");
-            buttonTextObj.transform.SetParent(buttonObj.transform, false);
-            var buttonText = buttonTextObj.AddComponent<TextMeshProUGUI>();
-            buttonText.text = "COMMENCER";
-            buttonText.fontSize = 36;
-            buttonText.fontStyle = FontStyles.Bold;
-            buttonText.alignment = TextAlignmentOptions.Center;
-            buttonText.color = Color.white;
-            buttonText.raycastTarget = false;
-            var buttonTextRect = buttonTextObj.GetComponent<RectTransform>();
-            buttonTextRect.anchorMin = Vector2.zero;
-            buttonTextRect.anchorMax = Vector2.one;
-            buttonTextRect.sizeDelta = Vector2.zero;
-
-            // Wire LevelIntroUI
-            SerializedObject so = new SerializedObject(introUI);
-            var dishNameProp = so.FindProperty("_dishNameText");
-            if (dishNameProp != null) dishNameProp.objectReferenceValue = dishNameText;
-
-            var cityNameProp = so.FindProperty("_cityNameText");
-            if (cityNameProp != null) cityNameProp.objectReferenceValue = cityNameText;
-
-            var budgetProp = so.FindProperty("_budgetText");
-            if (budgetProp != null) budgetProp.objectReferenceValue = budgetText;
-
-            var iconsProp = so.FindProperty("_ingredientIcons");
-            if (iconsProp != null && iconsProp.isArray)
-            {
-                iconsProp.arraySize = 3;
-                for (int i = 0; i < 3; i++)
-                {
-                    iconsProp.GetArrayElementAtIndex(i).objectReferenceValue = introIcons[i];
-                }
-            }
-
-            var labelsProp = so.FindProperty("_ingredientLabels");
-            if (labelsProp != null && labelsProp.isArray)
-            {
-                labelsProp.arraySize = 3;
-                for (int i = 0; i < 3; i++)
-                {
-                    labelsProp.GetArrayElementAtIndex(i).objectReferenceValue = introLabels[i];
-                }
-            }
-
-            var buttonProp = so.FindProperty("_commencerButton");
-            if (buttonProp != null) buttonProp.objectReferenceValue = button;
-
-            // Wire TileSpriteConfig to LevelIntroUI
-            var introSpriteConfig = AssetDatabase.LoadAssetAtPath<SO_TileSpriteConfig>(
-                "Assets/_Project/ScriptableObjects/TileSpriteConfig.asset");
-            var introSpriteConfigProp = so.FindProperty("_tileSpriteConfig");
-            if (introSpriteConfigProp != null && introSpriteConfig != null)
-                introSpriteConfigProp.objectReferenceValue = introSpriteConfig;
-
-            so.ApplyModifiedPropertiesWithoutUndo();
-
-            Debug.Log("[LevelPlay] IntroScreen created (inactive)");
-        }
-
-        // =============================================
         // Victory Screen
         // =============================================
 
@@ -2030,7 +1830,6 @@ namespace MamieCuisine.Editor
             GameObject kitchenSection,
             GameObject marketGameManager,
             GameObject kitchenGameManager,
-            GameObject introScreen,
             GameObject resultsSection,
             GameObject victoryScreen,
             GameObject defeatScreen,
@@ -2040,9 +1839,6 @@ namespace MamieCuisine.Editor
         {
             var manager = levelFlowManager.GetComponent<LevelFlowManager>();
             SerializedObject so = new SerializedObject(manager);
-
-            var introSectionProp = so.FindProperty("_introSection");
-            if (introSectionProp != null) introSectionProp.objectReferenceValue = introScreen;
 
             var marketSectionProp = so.FindProperty("_marketSection");
             if (marketSectionProp != null) marketSectionProp.objectReferenceValue = marketSection;
@@ -2191,7 +1987,6 @@ namespace MamieCuisine.Editor
             SerializedObject so = new SerializedObject(flowManager);
 
             // Find sections by name in the scene hierarchy
-            wiredCount += WirePropertyByName(so, "_introSection", "IntroScreen");
             wiredCount += WirePropertyByName(so, "_marketSection", "MarketSection");
             wiredCount += WirePropertyByName(so, "_kitchenSection", "KitchenSection");
             wiredCount += WirePropertyByName(so, "_resultsSection", "ResultsSection");

@@ -1,6 +1,8 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Core;
+using MamieCuisine.Economy;
 using MamieCuisine.Utils;
 using MamieCuisine.Gameplay;
 
@@ -30,6 +32,10 @@ namespace MamieCuisine.UI
         [SerializeField] private Text _scoreText;
         [SerializeField] private Text _multiplierText;
 
+        [Header("Cauris Display")]
+        [SerializeField] private TextMeshProUGUI _caurisText;
+        [SerializeField] private TextMeshProUGUI _caurisLabel;
+
         [Header("Controls")]
         [SerializeField] private Button _pauseButton;
 
@@ -47,6 +53,7 @@ namespace MamieCuisine.UI
         private int _displayedScore;
         private int _targetScore;
         private float _currentMultiplier = 1f;
+        private int _lastCaurisBalance = -1;
         private bool _isVisible;
         private string _dishName;
         private int _dishTarget;
@@ -76,6 +83,7 @@ namespace MamieCuisine.UI
             GameEvents.Subscribe<GameEvents.ScoreChangedEvent>(OnScoreChanged);
             GameEvents.Subscribe<GameEvents.FireGaugeChangedEvent>(OnFireGaugeChanged);
             GameEvents.Subscribe<GameEvents.DishProducedEvent>(OnDishProduced);
+            GameEvents.Subscribe<GameEvents.CaurisChangedEvent>(OnCaurisChanged);
 
             if (_enableDebugLogs)
                 Debug.Log("[KitchenHudUI] Subscribed to events");
@@ -87,11 +95,23 @@ namespace MamieCuisine.UI
             GameEvents.Unsubscribe<GameEvents.ScoreChangedEvent>(OnScoreChanged);
             GameEvents.Unsubscribe<GameEvents.FireGaugeChangedEvent>(OnFireGaugeChanged);
             GameEvents.Unsubscribe<GameEvents.DishProducedEvent>(OnDishProduced);
+            GameEvents.Unsubscribe<GameEvents.CaurisChangedEvent>(OnCaurisChanged);
         }
 
         private void Update()
         {
             if (!_isVisible) return;
+
+            // Poll cauris balance
+            if (_caurisText != null)
+            {
+                int balance = CaurisManager.Balance;
+                if (balance != _lastCaurisBalance)
+                {
+                    _lastCaurisBalance = balance;
+                    _caurisText.text = balance.ToString();
+                }
+            }
 
             if (_displayedScore != _targetScore)
             {
@@ -143,6 +163,10 @@ namespace MamieCuisine.UI
             UpdateScoreDisplay();
             UpdateMultiplierDisplay();
             UpdateObjectiveText(0);
+
+            // Init cauris display
+            SetupCaurisCounter();
+            UpdateCaurisDisplay(CaurisManager.Balance);
 
             if (_enableDebugLogs)
                 Debug.Log("[KitchenHudUI] Kitchen HUD shown");
@@ -233,6 +257,11 @@ namespace MamieCuisine.UI
 
             if (_enableDebugLogs)
                 Debug.Log($"[KitchenHudUI] Fire gauge changed: {evt.FireZone} zone, x{evt.ScoreMultiplier} multiplier");
+        }
+
+        private void OnCaurisChanged(GameEvents.CaurisChangedEvent evt)
+        {
+            UpdateCaurisDisplay(evt.NewBalance);
         }
 
         private void OnPauseButtonClicked()
@@ -327,6 +356,87 @@ namespace MamieCuisine.UI
                 if (found != null) return found;
             }
             return null;
+        }
+
+        /// <summary>
+        /// Finds or builds a cauris counter.
+        /// </summary>
+        private void SetupCaurisCounter()
+        {
+            // Auto-find CaurisText in children (CaurisSection > CaurisText)
+            var allTMP = GetComponentsInChildren<TextMeshProUGUI>(true);
+            foreach (var tmp in allTMP)
+            {
+                if (tmp.gameObject.name == "CaurisText" &&
+                    tmp.transform.parent != null &&
+                    tmp.transform.parent.gameObject.name == "CaurisSection")
+                {
+                    _caurisText = tmp;
+                    break;
+                }
+            }
+            if (_caurisText == null)
+            {
+                foreach (var tmp in allTMP)
+                {
+                    if (tmp.gameObject.name == "CaurisText")
+                    {
+                        _caurisText = tmp;
+                        break;
+                    }
+                }
+            }
+
+            if (_caurisText != null) return; // found in scene
+
+            var containerGO = new GameObject("CaurisCounter");
+            containerGO.transform.SetParent(transform, false);
+
+            var cRect = containerGO.AddComponent<RectTransform>();
+            cRect.anchorMin        = new Vector2(0f, 1f);
+            cRect.anchorMax        = new Vector2(0f, 1f);
+            cRect.pivot            = new Vector2(0f, 1f);
+            cRect.anchoredPosition = new Vector2(12f, -12f);
+            cRect.sizeDelta        = new Vector2(120f, 56f);
+
+            var bgImage = containerGO.AddComponent<Image>();
+            bgImage.color = new Color(0f, 0f, 0f, 0.45f);
+            bgImage.raycastTarget = false;
+
+            var vlg = containerGO.AddComponent<VerticalLayoutGroup>();
+            vlg.childAlignment       = TextAnchor.UpperCenter;
+            vlg.spacing              = 0f;
+            vlg.childControlWidth    = true;
+            vlg.childControlHeight   = false;
+            vlg.childForceExpandWidth = true;
+            vlg.padding              = new RectOffset(8, 8, 4, 4);
+
+            var numGO = new GameObject("CaurisNumber");
+            numGO.transform.SetParent(containerGO.transform, false);
+            numGO.AddComponent<LayoutElement>().preferredHeight = 32f;
+            _caurisText = numGO.AddComponent<TextMeshProUGUI>();
+            _caurisText.text          = CaurisManager.Balance.ToString();
+            _caurisText.alignment     = TextAlignmentOptions.Center;
+            _caurisText.fontSize      = 28f;
+            _caurisText.fontStyle     = FontStyles.Bold;
+            _caurisText.color         = new Color(1f, 0.85f, 0.3f);
+            _caurisText.raycastTarget = false;
+
+            var lblGO = new GameObject("CaurisLabel");
+            lblGO.transform.SetParent(containerGO.transform, false);
+            lblGO.AddComponent<LayoutElement>().preferredHeight = 16f;
+            _caurisLabel = lblGO.AddComponent<TextMeshProUGUI>();
+            _caurisLabel.text          = "CAURIS";
+            _caurisLabel.alignment     = TextAlignmentOptions.Center;
+            _caurisLabel.fontSize      = 10f;
+            _caurisLabel.color         = new Color(1f, 1f, 1f, 0.7f);
+            _caurisLabel.raycastTarget = false;
+        }
+
+        private void UpdateCaurisDisplay(int balance)
+        {
+            if (_caurisText != null)
+                _caurisText.text = balance.ToString();
         }
 
         private void EnsurePowerUpSlotsHUD()

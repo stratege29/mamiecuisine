@@ -38,5 +38,8 @@ namespace MamieCuisine.Gameplay
 
         /// <summary>Callback invoked when the slot is tapped. Null for non-interactive slots.</summary>
         public System.Action OnTap;
+
+        /// <summary>Short description of effect shown on tap (e.g. "+5 moves applique!").</summary>
+        public string EffectDescription;
     }
 }

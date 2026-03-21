@@ -71,7 +71,6 @@ namespace MamieCuisine.Gameplay
         public enum FlowState
         {
             Idle,
-            Intro,
             PowerUpSelection,
             Market,
             MarketRecap,
@@ -89,7 +88,6 @@ namespace MamieCuisine.Gameplay
         [SerializeField] private SO_LevelConfig _levelConfig;
 
         [Header("Section Root GameObjects")]
-        [SerializeField] private GameObject _introSection;
         [SerializeField] private GameObject _marketSection;
         [SerializeField] private GameObject _kitchenSection;
         [SerializeField] private GameObject _beverageSection;
@@ -128,7 +126,6 @@ namespace MamieCuisine.Gameplay
         [SerializeField] private GameObject _insufficientCaurisPopup;
 
         [Header("Debug")]
-        [SerializeField] private bool _skipIntro;
         [SerializeField] private bool _enableDebugLogs = true;
         [SerializeField] [Tooltip("Auto-equip a power-up for testing (Editor/Dev only)")]
         private PowerUpType _debugAutoEquipPowerUp = PowerUpType.None;
@@ -145,6 +142,7 @@ namespace MamieCuisine.Gameplay
         private int _kitchenStars;
         private int _beverageScore;
         private int _beverageStars;
+        private int _beverageCaurisBonus;
 
         // Sprint 10: Level-wide score aggregation (weakest link rule)
         private LevelScoreManager _levelScoreManager;
@@ -191,7 +189,7 @@ namespace MamieCuisine.Gameplay
             FreeChestManager.EnsureInitialized();
 
             // Deactivate all sections at startup to ensure a clean slate
-            SetSectionActive(_introSection, false);
+
             SetSectionActive(_powerUpSelectionSection, false);
             SetSectionActive(_marketSection, false);
             SetSectionActive(_kitchenSection, false);
@@ -247,7 +245,7 @@ namespace MamieCuisine.Gameplay
             {
                 // Clean up any stale sections from a previous level session
                 UnsubscribeAll();
-                SetSectionActive(_introSection, false);
+    
                 SetSectionActive(_powerUpSelectionSection, false);
                 SetSectionActive(_marketSection, false);
                 SetSectionActive(_kitchenSection, false);
@@ -399,6 +397,7 @@ namespace MamieCuisine.Gameplay
             _kitchenStars = 0;
             _beverageScore = 0;
             _beverageStars = 0;
+            _beverageCaurisBonus = 0;
             _levelScoreManager = new LevelScoreManager();
             _equippedPowerUpType = PowerUpType.None;
             _equippedLegendaryType = LegendaryIngredientType.None;
@@ -411,17 +410,20 @@ namespace MamieCuisine.Gameplay
                 _voiceManager.SetCurrentMamie(_levelConfig.mamie);
             }
 
-            if (_skipIntro)
+            // Intro phase is now merged into the map popup (LevelInfoPopupUI).
+            // Debug auto-equip if configured (works even without selection UI)
+            if ((_debugAutoEquipPowerUp != PowerUpType.None || _debugAutoEquipLegendary != LegendaryIngredientType.None)
+                && _equippedPowerUp == null && _equippedLegendary == null)
             {
-                if (_powerUpSelectionSection != null)
-                    StartPowerUpSelectionPhase();
-                else
-                    StartMarketPhase();
+                LogDebug($"[DEBUG] Auto-equipping PowerUp={_debugAutoEquipPowerUp}, Legendary={_debugAutoEquipLegendary}");
+                ApplyDebugAutoEquip();
             }
+
+            // Power-up selection or skip to market
+            if (_powerUpSelectionSection != null)
+                StartPowerUpSelectionPhase();
             else
-            {
-                StartIntroPhase();
-            }
+                StartMarketPhase();
         }
 
         /// <summary>
@@ -434,7 +436,7 @@ namespace MamieCuisine.Gameplay
             UnsubscribeAll();
 
             // Deactivate all sections
-            SetSectionActive(_introSection, false);
+
             SetSectionActive(_powerUpSelectionSection, false);
             SetSectionActive(_marketSection, false);
             SetSectionActive(_kitchenSection, false);
@@ -489,44 +491,7 @@ namespace MamieCuisine.Gameplay
 
         #endregion
 
-        #region Intro Phase
-
-        private void StartIntroPhase()
-        {
-            _currentFlowState = FlowState.Intro;
-            LogDebug("Phase: Intro");
-
-            SetSectionActive(_introSection, true);
-
-            // Configure the intro UI via SendMessage (matches existing UI patterns)
-            if (_introSection != null)
-            {
-                _introSection.SendMessage("Configure", _levelConfig, SendMessageOptions.DontRequireReceiver);
-                _introSection.SendMessage("SetOnContinue",
-                    new System.Action(OnIntroContinue), SendMessageOptions.DontRequireReceiver);
-            }
-        }
-
-        /// <summary>
-        /// Called when the player dismisses the intro screen.
-        /// Sprint 12: Shows pre-market hostess screen, then routes to power-up selection or market.
-        /// </summary>
-        private void OnIntroContinue()
-        {
-            SetSectionActive(_introSection, false);
-
-            if (_mamieHostessUIObject != null && _levelConfig.mamie != null)
-            {
-                string dishName = _levelConfig.dish != null ? _levelConfig.dish.dishName : "un bon plat";
-                _mamieHostessUIObject.SendMessage("ShowPreMarketSM",
-                    new object[] { _levelConfig.mamie, dishName, new System.Action(OnPreMarketHostessComplete) },
-                    SendMessageOptions.DontRequireReceiver);
-            }
-            else
-            {
-                OnPreMarketHostessComplete();
-            }
-        }
+        #region Pre-Market
 
         private void OnPreMarketHostessComplete()
         {
@@ -671,8 +636,9 @@ namespace MamieCuisine.Gameplay
                 int caisseHealth = GetMarketCaisseHealth();
                 TileType[] parasites = GetParasiteIngredients(marketRecipe);
 
+                int caurisBudget = Mathf.RoundToInt(_levelConfig.marketBudget);
                 _marketManager.ConfigureFromLevel(moves, GetMarketTileTypes(), marketRecipe,
-                    parasites, caisseCount, caisseHealth);
+                    parasites, caisseCount, caisseHealth, caurisBudget);
 
                 // Pass equipped power-up if it targets Market stage
                 if (_equippedPowerUp != null)
@@ -1061,6 +1027,11 @@ namespace MamieCuisine.Gameplay
 
             if (evt.IsSuccess)
             {
+                // Earn beverage bonus cauris
+                _beverageCaurisBonus = GameConstants.CAURIS_BEVERAGE_BONUS;
+                CaurisManager.Earn(_beverageCaurisBonus,
+                    $"BeverageBonus:Level{_levelConfig.levelNumber}");
+
                 EnterVictory(_levelScoreManager.TotalScore, _levelScoreManager.LevelStars);
             }
             else
@@ -1193,7 +1164,7 @@ namespace MamieCuisine.Gameplay
             {
                 Score = score,
                 Stars = stars,
-                CaurisEarned = caurisEarned,
+                CaurisEarned = caurisEarned + _beverageCaurisBonus,
                 DishName = dishName,
                 LevelNumber = _levelConfig.levelNumber,
 
@@ -1518,16 +1489,23 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         private int GetMarketCaisseCount()
         {
+            int count;
+
             // marketCaisseCount is 0 by default → use zone default
             if (_levelConfig.marketCaisseCount > 0)
-                return _levelConfig.marketCaisseCount;
+                count = _levelConfig.marketCaisseCount;
+            else
+            {
+                int lvl = _levelConfig.levelNumber;
+                if (lvl <= 10) count = GameConstants.MARKET_CAISSES_ZONE_1;
+                else if (lvl <= 15) count = GameConstants.MARKET_CAISSES_ZONE_2;
+                else if (lvl <= 25) count = GameConstants.MARKET_CAISSES_ZONE_3;
+                else if (lvl <= 35) count = GameConstants.MARKET_CAISSES_ZONE_4;
+                else count = GameConstants.MARKET_CAISSES_ZONE_5;
+            }
 
-            int lvl = _levelConfig.levelNumber;
-            if (lvl <= 10) return GameConstants.MARKET_CAISSES_ZONE_1;
-            if (lvl <= 15) return GameConstants.MARKET_CAISSES_ZONE_2;
-            if (lvl <= 25) return GameConstants.MARKET_CAISSES_ZONE_3;
-            if (lvl <= 35) return GameConstants.MARKET_CAISSES_ZONE_4;
-            return GameConstants.MARKET_CAISSES_ZONE_5;
+            // Double caisse count for increased difficulty
+            return count * 2;
         }
 
         /// <summary>

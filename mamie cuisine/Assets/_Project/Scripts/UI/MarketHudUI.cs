@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using MamieCuisine.Core;
+using MamieCuisine.Economy;
 using MamieCuisine.Utils;
 using MamieCuisine.Gameplay;
 
@@ -24,6 +25,10 @@ namespace MamieCuisine.UI
         [Header("Moves Display (new TMP)")]
         [SerializeField] private TextMeshProUGUI _movesText;   // large count "21"
         [SerializeField] private TextMeshProUGUI _movesLabel;  // small "COUPS"
+
+        [Header("Cauris Display")]
+        [SerializeField] private TextMeshProUGUI _caurisText;
+        [SerializeField] private TextMeshProUGUI _caurisLabel;
 
         [Header("Legacy — assign old budget objects to auto-hide them")]
         [Tooltip("Drag any old BudgetText / BudgetUI / MovesText GameObjects here.")]
@@ -49,6 +54,7 @@ namespace MamieCuisine.UI
         private int _currentMoves;
         private int _startingMoves;
         private bool _isVisible;
+        private int _lastCaurisBalance = -1;
 
         #endregion
 
@@ -71,12 +77,14 @@ namespace MamieCuisine.UI
         {
             GameEvents.Subscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
             GameEvents.Subscribe<GameEvents.MarketBudgetChangedEvent>(OnMarketBudgetChanged);
+            GameEvents.Subscribe<GameEvents.CaurisChangedEvent>(OnCaurisChanged);
         }
 
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
             GameEvents.Unsubscribe<GameEvents.MarketBudgetChangedEvent>(OnMarketBudgetChanged);
+            GameEvents.Unsubscribe<GameEvents.CaurisChangedEvent>(OnCaurisChanged);
         }
 
         private void Start()
@@ -84,6 +92,19 @@ namespace MamieCuisine.UI
             HideLegacyBudgetObjects();
             SetupBasketSidePanel();
             SetupMovesCounter();
+            SetupCaurisCounter();
+        }
+
+        private void Update()
+        {
+            if (!_isVisible || _caurisText == null) return;
+
+            int balance = CaurisManager.Balance;
+            if (balance != _lastCaurisBalance)
+            {
+                _lastCaurisBalance = balance;
+                _caurisText.text = balance.ToString();
+            }
         }
 
         private void OnDestroy()
@@ -116,6 +137,9 @@ namespace MamieCuisine.UI
             EnsurePowerUpSlotsHUD();
             if (_powerUpSlotsHUD != null)
                 _powerUpSlotsHUD.gameObject.SetActive(true);
+
+            // Refresh cauris display with current balance
+            UpdateCaurisDisplay(CaurisManager.Balance);
 
             if (_enableDebugLogs)
                 Debug.Log("[MarketHudUI] HUD shown");
@@ -155,6 +179,13 @@ namespace MamieCuisine.UI
             _currentMoves  = evt.RemainingBudget;
             _startingMoves = evt.StartingBudget;
             UpdateMovesDisplay();
+            // Also refresh cauris (fires right after CaurisManager.Spend in OnSwapComplete)
+            UpdateCaurisDisplay(CaurisManager.Balance);
+        }
+
+        private void OnCaurisChanged(GameEvents.CaurisChangedEvent evt)
+        {
+            UpdateCaurisDisplay(evt.NewBalance);
         }
 
         private void OnPauseButtonClicked()
@@ -259,6 +290,101 @@ namespace MamieCuisine.UI
                     ? new Color(1f, 0.35f, 0.25f)
                     : Color.white;
             }
+        }
+
+        /// <summary>
+        /// Finds the CaurisText TMP in the HeaderBar > CaurisSection hierarchy.
+        /// Falls back to searching all children by name "CaurisText".
+        /// </summary>
+        private void SetupCaurisCounter()
+        {
+            // Always auto-find: the Inspector reference may point to wrong object
+            _caurisText = FindCaurisTextInChildren();
+
+            if (_caurisText != null)
+            {
+                _caurisText.text = CaurisManager.Balance.ToString();
+                _lastCaurisBalance = CaurisManager.Balance;
+                Debug.Log($"[MarketHudUI] Found CaurisText: {_caurisText.gameObject.name}, init balance={CaurisManager.Balance}");
+                return;
+            }
+
+            Debug.LogWarning("[MarketHudUI] CaurisText not found in children. Creating runtime counter.");
+
+            var containerGO = new GameObject("CaurisCounter");
+            containerGO.transform.SetParent(transform, false);
+
+            var cRect = containerGO.AddComponent<RectTransform>();
+            cRect.anchorMin        = new Vector2(0f, 1f);
+            cRect.anchorMax        = new Vector2(0f, 1f);
+            cRect.pivot            = new Vector2(0f, 1f);
+            cRect.anchoredPosition = new Vector2(12f, -12f);
+            cRect.sizeDelta        = new Vector2(120f, 56f);
+
+            var bgImage = containerGO.AddComponent<Image>();
+            bgImage.color = new Color(0f, 0f, 0f, 0.45f);
+            bgImage.raycastTarget = false;
+
+            var vlg = containerGO.AddComponent<VerticalLayoutGroup>();
+            vlg.childAlignment       = TextAnchor.UpperCenter;
+            vlg.spacing              = 0f;
+            vlg.childControlWidth    = true;
+            vlg.childControlHeight   = false;
+            vlg.childForceExpandWidth = true;
+            vlg.padding              = new RectOffset(8, 8, 4, 4);
+
+            var numGO = new GameObject("CaurisNumber");
+            numGO.transform.SetParent(containerGO.transform, false);
+            numGO.AddComponent<LayoutElement>().preferredHeight = 32f;
+            _caurisText = numGO.AddComponent<TextMeshProUGUI>();
+            _caurisText.text          = CaurisManager.Balance.ToString();
+            _caurisText.alignment     = TextAlignmentOptions.Center;
+            _caurisText.fontSize      = 28f;
+            _caurisText.fontStyle     = FontStyles.Bold;
+            _caurisText.color         = new Color(1f, 0.85f, 0.3f); // gold
+            _caurisText.raycastTarget = false;
+
+            // Label
+            var lblGO = new GameObject("CaurisLabel");
+            lblGO.transform.SetParent(containerGO.transform, false);
+            lblGO.AddComponent<LayoutElement>().preferredHeight = 16f;
+            _caurisLabel = lblGO.AddComponent<TextMeshProUGUI>();
+            _caurisLabel.text          = "CAURIS";
+            _caurisLabel.alignment     = TextAlignmentOptions.Center;
+            _caurisLabel.fontSize      = 10f;
+            _caurisLabel.color         = new Color(1f, 1f, 1f, 0.7f);
+            _caurisLabel.raycastTarget = false;
+        }
+
+        private void UpdateCaurisDisplay(int balance)
+        {
+            if (_caurisText != null)
+                _caurisText.text = balance.ToString();
+        }
+
+        /// <summary>
+        /// Searches for a TMP named "CaurisText" inside a "CaurisSection" in children.
+        /// </summary>
+        private TextMeshProUGUI FindCaurisTextInChildren()
+        {
+            // Search for CaurisSection > CaurisText in all descendants
+            var allTMP = GetComponentsInChildren<TextMeshProUGUI>(true);
+            foreach (var tmp in allTMP)
+            {
+                if (tmp.gameObject.name == "CaurisText" &&
+                    tmp.transform.parent != null &&
+                    tmp.transform.parent.gameObject.name == "CaurisSection")
+                {
+                    return tmp;
+                }
+            }
+            // Fallback: any TMP named CaurisText
+            foreach (var tmp in allTMP)
+            {
+                if (tmp.gameObject.name == "CaurisText")
+                    return tmp;
+            }
+            return null;
         }
 
         private void EnsurePowerUpSlotsHUD()

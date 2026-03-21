@@ -36,6 +36,15 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
+        /// Probability (0-1) that a spawned tile is a caisse instead of an ingredient.
+        /// Set by MarketGameManager based on initial caisse count / total cells.
+        /// </summary>
+        public float CaisseSpawnRatio { get; set; }
+
+        /// <summary>Health for newly spawned caisses.</summary>
+        public int CaisseSpawnHealth { get; set; } = 1;
+
+        /// <summary>
         /// Optional custom tile spawn function for gravity refill.
         /// When set, overrides the default ingredient-only spawning.
         /// Used by kitchen/Mamie phases to spawn a mix of ingredients and fillers
@@ -397,6 +406,12 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         private Tile CreateTile(int col, int row)
         {
+            // Chance to spawn a caisse instead of a regular tile
+            if (CaisseSpawnRatio > 0f && Random.value < CaisseSpawnRatio)
+            {
+                return Tile.CreateCaisse(new Vector2Int(col, row), CaisseSpawnHealth);
+            }
+
             if (SpawnTileFunc != null)
             {
                 var tile = SpawnTileFunc(col, row);

@@ -23,6 +23,9 @@ namespace MamieCuisine.Gameplay
                 for (int r = 0; r < grid.Rows; r++)
                 {
                     if (!grid.IsCellActive(c, r)) continue;
+                    // Skip cells occupied by blockers (caisses)
+                    var existing = grid.GetTile(c, r) as Tile;
+                    if (existing != null && existing.IsBlocker) continue;
                     var type = GetSafeType(grid, c, r, numTileTypes);
                     var tile = new Tile(type, new Vector2Int(c, r));
                     grid.SetTile(c, r, tile);
@@ -41,6 +44,9 @@ namespace MamieCuisine.Gameplay
                 for (int r = 0; r < grid.Rows; r++)
                 {
                     if (!grid.IsCellActive(c, r)) continue;
+                    // Skip cells occupied by blockers (caisses)
+                    var existing = grid.GetTile(c, r) as Tile;
+                    if (existing != null && existing.IsBlocker) continue;
                     var type = GetSafeType(grid, c, r, ingredientTypes);
                     var tile = new Tile(type, new Vector2Int(c, r));
                     grid.SetTile(c, r, tile);
@@ -80,33 +86,82 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Places caisse obstacles on the grid at random interior positions.
-        /// Caisses are not placed on edges (row 0, col 0, last row, last col)
-        /// and not adjacent to each other (orthogonally).
-        /// Should be called BEFORE FillGridWithParasites.
+        /// Places caisse obstacles on the grid in aligned clusters (horizontal or vertical lines).
+        /// Should be called BEFORE FillGrid/FillGridWithParasites on an empty grid.
         /// </summary>
         public static void PlaceCaisses(GridData grid, int count, int health)
         {
             if (count <= 0 || health <= 0) return;
 
             int placed = 0;
-            int maxAttempts = count * 20;
-            int attempts = 0;
+            int maxGroupAttempts = count * 10;
+            int groupAttempts = 0;
 
-            while (placed < count && attempts < maxAttempts)
+            while (placed < count && groupAttempts < maxGroupAttempts)
             {
-                attempts++;
+                groupAttempts++;
 
-                // Interior positions only (1 cell margin from edges)
+                int remaining = count - placed;
+                // Each line: 2-4 caisses (capped by remaining)
+                int lineLength = Mathf.Min(Random.Range(2, 5), remaining);
+
+                // Choose horizontal or vertical
+                bool horizontal = Random.value < 0.5f;
+
+                // Pick a random start position (interior, 1-cell margin from edges)
+                int startC, startR;
+                if (horizontal)
+                {
+                    startC = Random.Range(1, grid.Cols - lineLength);
+                    startR = Random.Range(1, grid.Rows - 1);
+                }
+                else
+                {
+                    startC = Random.Range(1, grid.Cols - 1);
+                    startR = Random.Range(1, grid.Rows - lineLength);
+                }
+
+                // Check all positions in the line are free and not adjacent to existing caisses
+                bool canPlace = true;
+                for (int i = 0; i < lineLength; i++)
+                {
+                    int c = horizontal ? startC + i : startC;
+                    int r = horizontal ? startR : startR + i;
+
+                    if (c < 1 || c >= grid.Cols - 1 || r < 1 || r >= grid.Rows - 1)
+                    { canPlace = false; break; }
+
+                    var existing = grid.GetTile(c, r) as Tile;
+                    if (existing != null && existing.Type != TileType.None)
+                    { canPlace = false; break; }
+
+                    if (HasAdjacentCaisseExcludingLine(grid, c, r, startC, startR, horizontal, lineLength))
+                    { canPlace = false; break; }
+                }
+
+                if (!canPlace) continue;
+
+                // Place the entire line
+                for (int i = 0; i < lineLength; i++)
+                {
+                    int c = horizontal ? startC + i : startC;
+                    int r = horizontal ? startR : startR + i;
+                    var caisse = Tile.CreateCaisse(new Vector2Int(c, r), health);
+                    grid.SetTile(c, r, caisse);
+                    placed++;
+                }
+            }
+
+            // Fallback: place remaining caisses individually if lines couldn't fit
+            int fallbackAttempts = 0;
+            while (placed < count && fallbackAttempts < count * 20)
+            {
+                fallbackAttempts++;
                 int c = Random.Range(1, grid.Cols - 1);
                 int r = Random.Range(1, grid.Rows - 1);
 
-                // Skip if already occupied
                 var existing = grid.GetTile(c, r) as Tile;
                 if (existing != null && existing.Type != TileType.None) continue;
-
-                // Check no adjacent caisse (orthogonal)
-                if (HasAdjacentCaisse(grid, c, r)) continue;
 
                 var caisse = Tile.CreateCaisse(new Vector2Int(c, r), health);
                 grid.SetTile(c, r, caisse);
@@ -114,10 +169,15 @@ namespace MamieCuisine.Gameplay
             }
 
             if (placed < count)
-                Debug.LogWarning($"[GridGenerator] Only placed {placed}/{count} caisses (grid too small or too many)");
+                Debug.LogWarning($"[GridGenerator] Only placed {placed}/{count} caisses (grid too small)");
         }
 
-        private static bool HasAdjacentCaisse(GridData grid, int col, int row)
+        /// <summary>
+        /// Checks if a position has an adjacent caisse, excluding positions that belong
+        /// to the line currently being placed.
+        /// </summary>
+        private static bool HasAdjacentCaisseExcludingLine(GridData grid, int col, int row,
+            int lineStartC, int lineStartR, bool horizontal, int lineLength)
         {
             int[][] offsets = { new[] { 0, 1 }, new[] { 0, -1 }, new[] { 1, 0 }, new[] { -1, 0 } };
             foreach (var o in offsets)
@@ -125,6 +185,11 @@ namespace MamieCuisine.Gameplay
                 int nc = col + o[0];
                 int nr = row + o[1];
                 if (nc < 0 || nc >= grid.Cols || nr < 0 || nr >= grid.Rows) continue;
+
+                // Skip if this neighbor is part of the current line
+                if (horizontal && nr == lineStartR && nc >= lineStartC && nc < lineStartC + lineLength) continue;
+                if (!horizontal && nc == lineStartC && nr >= lineStartR && nr < lineStartR + lineLength) continue;
+
                 var neighbor = grid.GetTile(nc, nr) as Tile;
                 if (neighbor != null && neighbor.IsCaisse) return true;
             }

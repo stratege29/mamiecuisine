@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -456,117 +457,216 @@ namespace MamieCuisine.Editor
 
         private static GameObject BuildLevelInfoPopup(Transform parent)
         {
+            // ── Dimmed overlay behind popup ──
+            var overlayGO = new GameObject("PopupOverlay");
+            overlayGO.transform.SetParent(parent, false);
+            var overlayRect = overlayGO.AddComponent<RectTransform>();
+            overlayRect.anchorMin = Vector2.zero;
+            overlayRect.anchorMax = Vector2.one;
+            overlayRect.offsetMin = Vector2.zero;
+            overlayRect.offsetMax = Vector2.zero;
+            var overlayImg = overlayGO.AddComponent<Image>();
+            overlayImg.color = new Color(0f, 0f, 0f, 0.5f);
+            overlayImg.raycastTarget = true;
+
+            // ── Popup container (taller to fit all content) ──
             var popupGO = new GameObject("LevelInfoPopup");
-            popupGO.transform.SetParent(parent, false);
+            popupGO.transform.SetParent(overlayGO.transform, false);
             var popupRect = popupGO.AddComponent<RectTransform>();
-            popupRect.anchorMin = new Vector2(0.08f, 0.25f);
-            popupRect.anchorMax = new Vector2(0.92f, 0.75f);
+            popupRect.anchorMin = new Vector2(0.05f, 0.10f);
+            popupRect.anchorMax = new Vector2(0.95f, 0.90f);
             popupRect.offsetMin = Vector2.zero;
             popupRect.offsetMax = Vector2.zero;
-
             var bg = popupGO.AddComponent<Image>();
             bg.color = COL_POPUP_BG;
 
-            // Level text
-            var levelText = MakeLegacyText(popupGO.transform, "LevelText",
-                "Niveau 1", 28, COL_DARK_BROWN,
-                new Vector2(0.1f, 0.82f), new Vector2(0.9f, 0.95f),
+            // ── Close button (top-right) ──
+            var closeGO = MakePanel(popupGO.transform, "CloseBtn", COL_CLOSE_BTN,
+                new Vector2(0.90f, 0.93f), new Vector2(0.98f, 0.99f),
                 Vector2.zero, Vector2.zero);
-            SetAnchorsStretched(levelText);
+            SetAnchorsStretched(closeGO);
+            var closeBtn = closeGO.AddComponent<Button>();
+            closeBtn.targetGraphic = closeGO.GetComponent<Image>();
+            var closeTextGO = MakeLegacyText(closeGO.transform, "X", "X", 22, COL_WHITE,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            StretchFill(closeTextGO);
 
-            // Dish name
-            var dishText = MakeLegacyText(popupGO.transform, "DishName",
-                "Garba", 40, new Color(0.2f, 0.15f, 0.05f),
-                new Vector2(0.1f, 0.62f), new Vector2(0.9f, 0.82f),
+            // ── Dish name banner (top, brown background) ──
+            var dishBannerGO = MakePanel(popupGO.transform, "DishBanner",
+                new Color(0.45f, 0.30f, 0.15f, 1f),
+                new Vector2(0.15f, 0.90f), new Vector2(0.85f, 0.98f),
                 Vector2.zero, Vector2.zero);
-            SetAnchorsStretched(dishText);
-            dishText.GetComponent<Text>().fontStyle = FontStyle.Bold;
+            SetAnchorsStretched(dishBannerGO);
+            var dishNameGO = MakeTMPText(dishBannerGO.transform, "DishName",
+                "Sauce Graine", 32, COL_WHITE);
 
-            // City name
-            var cityText = MakeLegacyText(popupGO.transform, "CityName",
-                "Cocody", 24, new Color(0.4f, 0.3f, 0.2f),
-                new Vector2(0.1f, 0.52f), new Vector2(0.9f, 0.62f),
+            // ── City name (below banner) ──
+            var cityBgGO = MakePanel(popupGO.transform, "CityBg",
+                new Color(0.95f, 0.93f, 0.88f, 1f),
+                new Vector2(0.25f, 0.85f), new Vector2(0.75f, 0.91f),
                 Vector2.zero, Vector2.zero);
-            SetAnchorsStretched(cityText);
+            SetAnchorsStretched(cityBgGO);
+            var cityNameGO = MakeTMPText(cityBgGO.transform, "CityName",
+                "Divo", 22, COL_DARK_BROWN);
 
-            // Score text
-            var scoreText = MakeLegacyText(popupGO.transform, "Score",
-                "Pas encore joue", 20, new Color(0.4f, 0.4f, 0.4f),
-                new Vector2(0.1f, 0.40f), new Vector2(0.9f, 0.52f),
+            // ── "INGREDIENTS PRINCIPAUX" label ──
+            var ingredLabelGO = MakeTMPText(popupGO.transform, "IngredientsLabel",
+                "INGREDIENTS PRINCIPAUX", 18, COL_DARK_BROWN,
+                new Vector2(0.05f, 0.78f), new Vector2(0.95f, 0.85f));
+
+            // ── 3 Ingredient slots (icon + label each) ──
+            var ingredContainerGO = MakePanel(popupGO.transform, "IngredientsContainer",
+                new Color(0.92f, 0.90f, 0.85f, 0.8f),
+                new Vector2(0.10f, 0.64f), new Vector2(0.90f, 0.79f),
                 Vector2.zero, Vector2.zero);
-            SetAnchorsStretched(scoreText);
+            SetAnchorsStretched(ingredContainerGO);
 
-            // Stars
+            Image[] ingredIcons = new Image[3];
+            GameObject[] ingredLabelGOs = new GameObject[3];
+            for (int i = 0; i < 3; i++)
+            {
+                float xStart = 0.02f + i * 0.33f;
+                float xEnd = xStart + 0.30f;
+
+                // Ingredient icon (square)
+                var iconGO = new GameObject($"IngredientIcon{i}");
+                iconGO.transform.SetParent(ingredContainerGO.transform, false);
+                var iconRect = iconGO.AddComponent<RectTransform>();
+                iconRect.anchorMin = new Vector2(xStart + 0.05f, 0.30f);
+                iconRect.anchorMax = new Vector2(xEnd - 0.05f, 0.95f);
+                iconRect.offsetMin = Vector2.zero;
+                iconRect.offsetMax = Vector2.zero;
+                ingredIcons[i] = iconGO.AddComponent<Image>();
+                ingredIcons[i].color = new Color(0.85f, 0.75f, 0.60f, 1f); // placeholder tan
+
+                // Ingredient label
+                ingredLabelGOs[i] = MakeTMPText(ingredContainerGO.transform, $"IngredientLabel{i}",
+                    $"Ingredient {i + 1}", 14, COL_DARK_BROWN,
+                    new Vector2(xStart, 0.0f), new Vector2(xEnd, 0.30f));
+            }
+
+            // ── Dish image (center) ──
+            var dishImgGO = new GameObject("DishImage");
+            dishImgGO.transform.SetParent(popupGO.transform, false);
+            var dishImgRect = dishImgGO.AddComponent<RectTransform>();
+            dishImgRect.anchorMin = new Vector2(0.25f, 0.38f);
+            dishImgRect.anchorMax = new Vector2(0.75f, 0.64f);
+            dishImgRect.offsetMin = Vector2.zero;
+            dishImgRect.offsetMax = Vector2.zero;
+            var dishImg = dishImgGO.AddComponent<Image>();
+            dishImg.color = new Color(0.9f, 0.8f, 0.6f, 1f); // placeholder
+
+            // ── Mamie portrait + speech (bottom-left) ──
+            var mamieContainerGO = new GameObject("MamieContainer");
+            mamieContainerGO.transform.SetParent(popupGO.transform, false);
+            var mamieContRect = mamieContainerGO.AddComponent<RectTransform>();
+            mamieContRect.anchorMin = new Vector2(0.03f, 0.22f);
+            mamieContRect.anchorMax = new Vector2(0.50f, 0.40f);
+            mamieContRect.offsetMin = Vector2.zero;
+            mamieContRect.offsetMax = Vector2.zero;
+
+            // Portrait
+            var portraitGO = new GameObject("MamiePortrait");
+            portraitGO.transform.SetParent(mamieContainerGO.transform, false);
+            var portraitRect = portraitGO.AddComponent<RectTransform>();
+            portraitRect.anchorMin = new Vector2(0f, 0f);
+            portraitRect.anchorMax = new Vector2(0.30f, 1f);
+            portraitRect.offsetMin = Vector2.zero;
+            portraitRect.offsetMax = Vector2.zero;
+            var portraitImg = portraitGO.AddComponent<Image>();
+            portraitImg.color = new Color(0.8f, 0.7f, 0.5f, 1f); // placeholder
+
+            // Speech text
+            var speechGO = MakeTMPText(mamieContainerGO.transform, "MamieSpeech",
+                "Mamie Cuisine:\n\"Collecte tout pour\nle chef-d'oeuvre!\"", 13, COL_DARK_BROWN,
+                new Vector2(0.32f, 0f), new Vector2(1f, 1f));
+
+            // ── Budget marche (bottom-right) ──
+            var budgetContGO = MakePanel(popupGO.transform, "BudgetContainer",
+                new Color(1f, 0.92f, 0.65f, 1f),
+                new Vector2(0.55f, 0.25f), new Vector2(0.95f, 0.38f),
+                Vector2.zero, Vector2.zero);
+            SetAnchorsStretched(budgetContGO);
+
+            var budgetLabelGO = MakeTMPText(budgetContGO.transform, "BudgetLabel",
+                "BUDGET MARCHE", 14, COL_DARK_BROWN,
+                new Vector2(0.05f, 0.50f), new Vector2(0.95f, 0.95f));
+
+            var budgetValueGO = MakeTMPText(budgetContGO.transform, "BudgetValue",
+                "500 Cauris", 18, COL_DARK_BROWN,
+                new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.55f));
+
+            // ── Stars (3, centered) ──
             Image[] popupStars = new Image[3];
             for (int i = 0; i < 3; i++)
             {
                 var starGO = new GameObject($"Star{i}");
                 starGO.transform.SetParent(popupGO.transform, false);
                 var starRect = starGO.AddComponent<RectTransform>();
-                starRect.anchorMin = new Vector2(0.3f + i * 0.12f, 0.28f);
-                starRect.anchorMax = new Vector2(0.42f + i * 0.12f, 0.40f);
+                starRect.anchorMin = new Vector2(0.28f + i * 0.14f, 0.13f);
+                starRect.anchorMax = new Vector2(0.40f + i * 0.14f, 0.24f);
                 starRect.offsetMin = Vector2.zero;
                 starRect.offsetMax = Vector2.zero;
                 popupStars[i] = starGO.AddComponent<Image>();
                 popupStars[i].color = COL_STAR;
             }
 
-            // Play button
+            // ── "Commencer" button (bottom) ──
             var playGO = MakePanel(popupGO.transform, "PlayBtn", COL_PLAY_BTN,
-                new Vector2(0.2f, 0.05f), new Vector2(0.8f, 0.22f),
+                new Vector2(0.20f, 0.02f), new Vector2(0.80f, 0.12f),
                 Vector2.zero, Vector2.zero);
-            var playRect = playGO.GetComponent<RectTransform>();
-            playRect.offsetMin = Vector2.zero;
-            playRect.offsetMax = Vector2.zero;
+            SetAnchorsStretched(playGO);
             var playBtn = playGO.AddComponent<Button>();
             playBtn.targetGraphic = playGO.GetComponent<Image>();
-
             var playTextGO = MakeLegacyText(playGO.transform, "Text",
-                "JOUER !", 32, COL_WHITE,
-                Vector2.zero, Vector2.one,
-                Vector2.zero, Vector2.zero);
-            var playTextRect = playTextGO.GetComponent<RectTransform>();
-            playTextRect.anchorMin = Vector2.zero;
-            playTextRect.anchorMax = Vector2.one;
-            playTextRect.offsetMin = Vector2.zero;
-            playTextRect.offsetMax = Vector2.zero;
+                "Commencer", 32, COL_WHITE,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            StretchFill(playTextGO);
             playTextGO.GetComponent<Text>().fontStyle = FontStyle.Bold;
 
-            // Close button
-            var closeGO = MakePanel(popupGO.transform, "CloseBtn", COL_CLOSE_BTN,
-                new Vector2(0.88f, 0.88f), new Vector2(0.98f, 0.98f),
-                Vector2.zero, Vector2.zero);
-            var closeRect = closeGO.GetComponent<RectTransform>();
-            closeRect.offsetMin = Vector2.zero;
-            closeRect.offsetMax = Vector2.zero;
-            var closeBtn = closeGO.AddComponent<Button>();
-            closeBtn.targetGraphic = closeGO.GetComponent<Image>();
-
-            var closeTextGO = MakeLegacyText(closeGO.transform, "X",
-                "X", 22, COL_WHITE,
-                Vector2.zero, Vector2.one,
-                Vector2.zero, Vector2.zero);
-            var closeTextRect = closeTextGO.GetComponent<RectTransform>();
-            closeTextRect.anchorMin = Vector2.zero;
-            closeTextRect.anchorMax = Vector2.one;
-            closeTextRect.offsetMin = Vector2.zero;
-            closeTextRect.offsetMax = Vector2.zero;
-
-            // Add LevelInfoPopupUI component and wire
+            // ── Wire LevelInfoPopupUI component ──
             var popupUIType = FindType("LevelInfoPopupUI");
             if (popupUIType != null)
             {
-                var popupUI = popupGO.AddComponent(popupUIType);
+                var popupUI = overlayGO.AddComponent(popupUIType);
                 var so = new SerializedObject(popupUI);
-                WireField(so, "_popupPanel", popupGO);
-                WireField(so, "_levelNumberText", levelText.GetComponent<Text>());
-                WireField(so, "_dishNameText", dishText.GetComponent<Text>());
-                WireField(so, "_cityNameText", cityText.GetComponent<Text>());
-                WireField(so, "_bestScoreText", scoreText.GetComponent<Text>());
+
+                WireField(so, "_popupPanel", overlayGO);
+
+                // TMP texts
+                WireTMPField(so, "_dishNameText", dishNameGO);
+                WireTMPField(so, "_cityNameText", cityNameGO);
+                WireTMPField(so, "_budgetText", budgetValueGO);
+                WireTMPField(so, "_mamieSpeechText", speechGO);
+
+                // Images
+                WireField(so, "_dishImage", dishImg);
+                WireField(so, "_mamiePortrait", portraitImg);
+
+                // Buttons
                 WireField(so, "_playButton", playBtn);
                 WireField(so, "_closeButton", closeBtn);
 
-                // Wire star images array
+                // Ingredient icons array
+                var iconsProp = so.FindProperty("_ingredientIcons");
+                if (iconsProp != null)
+                {
+                    iconsProp.arraySize = 3;
+                    for (int i = 0; i < 3; i++)
+                        iconsProp.GetArrayElementAtIndex(i).objectReferenceValue = ingredIcons[i];
+                }
+
+                // Ingredient labels array (TMP)
+                var labelsProp = so.FindProperty("_ingredientLabels");
+                if (labelsProp != null)
+                {
+                    labelsProp.arraySize = 3;
+                    for (int i = 0; i < 3; i++)
+                        labelsProp.GetArrayElementAtIndex(i).objectReferenceValue =
+                            ingredLabelGOs[i].GetComponent<TextMeshProUGUI>();
+                }
+
+                // Star images array
                 var starsProp = so.FindProperty("_starImages");
                 if (starsProp != null)
                 {
@@ -575,13 +675,21 @@ namespace MamieCuisine.Editor
                         starsProp.GetArrayElementAtIndex(i).objectReferenceValue = popupStars[i];
                 }
 
+                // Wire TileSpriteConfig for ingredient sprites
+                var spriteConfigAsset = AssetDatabase.LoadAssetAtPath<ScriptableObject>(
+                    "Assets/_Project/ScriptableObjects/TileSpriteConfig.asset");
+                if (spriteConfigAsset != null)
+                    WireField(so, "_tileSpriteConfig", spriteConfigAsset);
+                else
+                    Debug.LogWarning("[MapPrefabWiring] TileSpriteConfig.asset not found at Assets/_Project/ScriptableObjects/");
+
                 so.ApplyModifiedProperties();
                 EditorUtility.SetDirty(popupUI);
             }
 
-            popupGO.SetActive(false);
+            overlayGO.SetActive(false);
 
-            return popupGO;
+            return overlayGO;
         }
 
         // ================================================================
@@ -645,6 +753,57 @@ namespace MamieCuisine.Editor
             var rect = go.GetComponent<RectTransform>();
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
+        }
+
+        private static void StretchFill(GameObject go)
+        {
+            var rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+
+        /// <summary>
+        /// Creates a TextMeshProUGUI text element.
+        /// </summary>
+        private static GameObject MakeTMPText(Transform parent, string name, string text,
+            int fontSize, Color color,
+            Vector2? anchorMin = null, Vector2? anchorMax = null)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rect = go.AddComponent<RectTransform>();
+
+            if (anchorMin.HasValue && anchorMax.HasValue)
+            {
+                rect.anchorMin = anchorMin.Value;
+                rect.anchorMax = anchorMax.Value;
+            }
+            else
+            {
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+            }
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+
+            var tmp = go.AddComponent<TextMeshProUGUI>();
+            tmp.text = text;
+            tmp.fontSize = fontSize;
+            tmp.color = color;
+            tmp.raycastTarget = false;
+            tmp.alignment = TextAlignmentOptions.Center;
+
+            return go;
+        }
+
+        private static void WireTMPField(SerializedObject so, string fieldName, GameObject tmpGO)
+        {
+            if (tmpGO == null) return;
+            var comp = tmpGO.GetComponent<TextMeshProUGUI>();
+            if (comp != null)
+                WireField(so, fieldName, comp);
         }
 
         // ================================================================

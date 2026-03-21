@@ -541,7 +541,6 @@ namespace MamieCuisine.Editor
             int wired = 0;
 
             // ── Section Root GameObjects (find by GO name) ──────────────
-            wired += WireGoByName(so, "_introSection",    "IntroScreen");
             wired += WireGoByName(so, "_marketSection",   "MarketSection");
             wired += WireGoByName(so, "_kitchenSection",  "KitchenSection");
             wired += WireGoByName(so, "_beverageSection", "BeverageSection");

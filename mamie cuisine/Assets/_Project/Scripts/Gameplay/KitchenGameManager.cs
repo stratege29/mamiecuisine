@@ -291,26 +291,12 @@ namespace MamieCuisine.Gameplay
             _fireGauge.DecayMultiplier = _fireDecayMultiplier;
             _fireGauge.OnFireExtinguished += OnFireExtinguished;
 
-            // Apply passive power-up (e.g. AllumeFeu sets fire to 66)
-            if (_equippedPowerUp != null && _equippedPowerUp.IsPassive)
-            {
-                var context = BuildPowerUpContext();
-                _equippedPowerUp.Apply(context);
-                Debug.Log($"[KitchenGameManager] Applied passive power-up: {_equippedPowerUp.DisplayName}");
-            }
+            // All power-ups are now player-activated via slot tap (no auto-apply)
 
-            // Activate legendary effect (e.g. Adjovan places wildcard, Kankankan locks fire)
+            // Legendary effect is now player-activated via slot tap (not auto-activated)
             if (_equippedLegendary != null)
             {
-                var context = BuildPowerUpContext();
-                _equippedLegendary.Activate(context);
-                Debug.Log($"[KitchenGameManager] Activated legendary: {_equippedLegendary.DisplayName}");
-
-                GameEvents.Publish(new GameEvents.LegendaryActivatedEvent
-                {
-                    LegendaryType = _equippedLegendary.LegendaryType.ToString(),
-                    Duration = _equippedLegendary.Duration
-                });
+                Debug.Log($"[KitchenGameManager] Legendary ready: {_equippedLegendary.DisplayName} (tap slot to activate)");
             }
 
             // Create filler effects manager
@@ -952,6 +938,7 @@ namespace MamieCuisine.Gameplay
                 fillerPositions[j] = temp;
             }
 
+            var gridView = GetGridView();
             int posIndex = 0;
             foreach (var type in missingTypes)
             {
@@ -960,6 +947,18 @@ namespace MamieCuisine.Gameplay
                     var pos = fillerPositions[posIndex++];
                     var newTile = new Tile(type, pos);
                     grid.SetTile(pos.x, pos.y, newTile);
+
+                    // Update the visual tile view to match the new data
+                    if (gridView != null)
+                    {
+                        var view = gridView.GetTileViewAt(pos);
+                        if (view != null)
+                        {
+                            var color = TileTypeHelper.GetColorForType(type);
+                            view.Initialize(newTile, color, gridView.CellSize);
+                            gridView.AssignSprite(view, type);
+                        }
+                    }
 
                     Debug.Log($"[KitchenGameManager] Injected {TileTypeHelper.ToDisplayName(type)} at ({pos.x},{pos.y})");
                 }
@@ -1106,6 +1105,63 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
+        /// Called when the player taps the legendary slot during kitchen gameplay.
+        /// Activates the legendary effect (one-time use).
+        /// </summary>
+        private void OnActiveLegendaryClicked()
+        {
+            if (_equippedLegendary == null || !_isKitchenActive) return;
+
+            // Already activated — ignore
+            if (_equippedLegendary.IsActive) return;
+
+            var context = BuildPowerUpContext();
+            _equippedLegendary.Activate(context);
+
+            Debug.Log($"[KitchenGameManager] Legendary activated by player: {_equippedLegendary.DisplayName}");
+
+            GameEvents.Publish(new GameEvents.LegendaryActivatedEvent
+            {
+                LegendaryType = _equippedLegendary.LegendaryType.ToString(),
+                Duration = _equippedLegendary.Duration
+            });
+
+            // Update slot to show depleted/passive state
+            if (_activeBonusUIObject != null)
+            {
+                _activeBonusUIObject.SendMessage("UpdateSlotUses",
+                    new int[] { 1, 0 }, // slot index 1, 0 remaining uses
+                    SendMessageOptions.DontRequireReceiver);
+            }
+        }
+
+        private static string GetPowerUpDescription(Data.PowerUpType type)
+        {
+            return type switch
+            {
+                Data.PowerUpType.AllumeFeu => "Feu en zone verte!",
+                Data.PowerUpType.Melangeur => "Melange toutes les tuiles",
+                Data.PowerUpType.OeilDeMamie => "Montre le meilleur coup",
+                Data.PowerUpType.Pilon => "Detruit 1 tuile au choix",
+                Data.PowerUpType.MainDeMamie => "Echange 2 tuiles",
+                Data.PowerUpType.Sablier => "+15 feu!",
+                Data.PowerUpType.DerniereChance => "Seconde chance si defaite",
+                _ => $"{Data.PowerUpTypeHelper.GetDisplayName(type)} actif!"
+            };
+        }
+
+        private static string GetLegendaryDescription(Data.LegendaryIngredientType type)
+        {
+            return type switch
+            {
+                Data.LegendaryIngredientType.Adjovan => "Joker! Remplace un ingredient",
+                Data.LegendaryIngredientType.Kankankan => "Feu bloque au max 20s!",
+                Data.LegendaryIngredientType.SelDuVillage => "Double les plats 15s!",
+                _ => "Effet legendaire!"
+            };
+        }
+
+        /// <summary>
         /// Builds the 4-slot configuration for the PowerUpSlotsHUD.
         /// Slot 0 = equipped power-up, Slot 1 = equipped legendary, Slots 2-3 = empty.
         /// </summary>
@@ -1122,20 +1178,22 @@ namespace MamieCuisine.Gameplay
                     Icon = Data.PowerUpTypeHelper.GetIcon(_equippedPowerUp.PowerUpType),
                     MaxUses = _equippedPowerUp.IsPassive ? 0 : _equippedPowerUp.RemainingUses,
                     IsActive = !_equippedPowerUp.IsPassive,
-                    OnTap = OnActivePowerUpClicked
+                    OnTap = OnActivePowerUpClicked,
+                    EffectDescription = GetPowerUpDescription(_equippedPowerUp.PowerUpType)
                 };
             }
 
-            // Slot 1: equipped legendary
+            // Slot 1: equipped legendary (player-activated)
             if (_equippedLegendary != null)
             {
                 config.Slots[1] = new SlotData
                 {
                     Name = _equippedLegendary.DisplayName,
                     Icon = Data.PowerUpTypeHelper.GetIcon(_equippedLegendary.LegendaryType),
-                    MaxUses = 0,
-                    IsActive = false,
-                    OnTap = null
+                    MaxUses = _equippedLegendary.IsActive ? 0 : 1,
+                    IsActive = !_equippedLegendary.IsActive,
+                    OnTap = OnActiveLegendaryClicked,
+                    EffectDescription = GetLegendaryDescription(_equippedLegendary.LegendaryType)
                 };
             }
 
@@ -1325,7 +1383,7 @@ namespace MamieCuisine.Gameplay
             var allTransforms = FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             foreach (var rt in allTransforms)
             {
-                if (rt.name != "PowerUpSlotsHUD") continue;
+                if (rt.name != "PowerUpSlotsHUD" && rt.name != "PowerUpSlotsBar") continue;
 
                 // Walk up the hierarchy to check if it belongs to the correct HUD canvas
                 Transform parent = rt.parent;

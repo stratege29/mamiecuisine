@@ -1,7 +1,14 @@
 {
   "permissions": {
     "allow": [
-      "Read(//Users/arnaudkossea/development/**)"
+      "Read(//Users/arnaudkossea/development/**)",
+      "Bash(/tmp/final_report.txt:*)",
+      "Read(//tmp/**)",
+      "Bash(find '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project' -type f \\\\\\(-name *.asset -o -name *.json -o -name *.txt -o -name *.csv \\\\\\))",
+      "Read(//dev/**)",
+      "Bash(tail -1 echo --- grep -B 10 \"^--- !u!224 &1570938781\" '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/Scenes/LevelPlay.unity')",
+      "Bash(tail -1 echo --- grep -B 10 \"^--- !u!224 &434691318\" '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/Scenes/LevelPlay.unity')",
+      "Read(//Users/arnaudkossea/development/Mamie cuisine/**)"
     ]
   }
 }

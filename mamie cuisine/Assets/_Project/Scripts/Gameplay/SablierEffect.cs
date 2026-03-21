@@ -5,48 +5,40 @@ using MamieCuisine.Utils;
 namespace MamieCuisine.Gameplay
 {
     /// <summary>
-    /// Sablier power-up: boosts the kitchen fire gauge at stage start.
-    /// Passive effect applied at kitchen stage start.
-    /// Cost: 35 cauris. Effect: +15 fire gauge at kitchen start.
-    /// Similar to AllumeFeu but adds a boost instead of setting a fixed value.
+    /// Sablier power-up: boosts the kitchen fire gauge.
+    /// Active power-up with 1 use. Player taps to activate.
+    /// Cost: 35 cauris. Effect: +15 fire gauge.
     /// </summary>
     public class SablierEffect : IPowerUp
     {
+        private int _remainingUses = 1;
+
         public PowerUpType PowerUpType => PowerUpType.Sablier;
         public string DisplayName => PowerUpTypeHelper.GetDisplayName(PowerUpType.Sablier);
-        public bool IsPassive => true;
-        public int RemainingUses => 0;
+        public bool IsPassive => false;
+        public int RemainingUses => _remainingUses;
         public bool RequiresTargeting => false;
         public int TargetCount => 0;
 
-        /// <summary>
-        /// Boosts the fire gauge by SABLIER_FIRE_BOOST (15) at kitchen start.
-        /// </summary>
-        public void Apply(PowerUpContext context)
-        {
-            if (context.FireGauge == null)
-            {
-                Debug.LogWarning("[SablierEffect] FireGaugeManager is null, cannot apply.");
-                return;
-            }
-
-            context.FireGauge.AddBoost(GameConstants.SABLIER_FIRE_BOOST);
-            Debug.Log($"[SablierEffect] Applied: +{GameConstants.SABLIER_FIRE_BOOST} fire gauge");
-        }
+        public void Apply(PowerUpContext context) { }
 
         public bool Activate(PowerUpContext context)
         {
-            return false;
+            if (_remainingUses <= 0) return false;
+
+            if (context.FireGauge == null)
+            {
+                Debug.LogWarning("[SablierEffect] FireGaugeManager is null, cannot apply.");
+                return false;
+            }
+
+            context.FireGauge.AddBoost(GameConstants.SABLIER_FIRE_BOOST);
+            _remainingUses--;
+            Debug.Log($"[SablierEffect] Activated: +{GameConstants.SABLIER_FIRE_BOOST} fire. Remaining: {_remainingUses}");
+            return true;
         }
 
-        public bool ActivateWithTargets(PowerUpContext context, Vector2Int[] targets)
-        {
-            return false;
-        }
-
-        public void OnStageEnd()
-        {
-            // No cleanup needed
-        }
+        public bool ActivateWithTargets(PowerUpContext context, Vector2Int[] targets) => false;
+        public void OnStageEnd() { }
     }
 }

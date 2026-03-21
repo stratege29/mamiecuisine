@@ -173,6 +173,17 @@ namespace MamieCuisine.Gameplay
 
         public void AssignSprite(TileView view, TileType type)
         {
+            // Caisse placeholder: black square with "C"
+            if (TileTypeHelper.IsCaisse(type))
+            {
+                view.SetSprite(GetCaisseSprite());
+                view.SetColor(Color.white);
+                float caisseSize = GetCaisseSprite().bounds.size.x;
+                float caisseScale = (_cellSize * 0.85f) / caisseSize;
+                view.SetScale(caisseScale);
+                return;
+            }
+
             if (_spriteConfig == null) return;
 
             string key = TileTypeHelper.GetSpriteKey(type, _isKitchenMode);
@@ -191,6 +202,52 @@ namespace MamieCuisine.Gameplay
                 float scale = (_cellSize * 0.85f) / spriteSize;
                 view.SetScale(scale);
             }
+        }
+
+        private static Sprite _caisseSprite;
+
+        /// <summary>
+        /// Creates a black square sprite with a white "C" baked in.
+        /// Cached statically so it's only created once.
+        /// </summary>
+        private static Sprite GetCaisseSprite()
+        {
+            if (_caisseSprite != null) return _caisseSprite;
+
+            const int size = 64;
+            var tex = new Texture2D(size, size);
+            var pixels = new Color[size * size];
+
+            // Fill black background
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = Color.black;
+
+            // Draw a simple white "C" character (pixel art style)
+            int left = 16, right = 48, top = 50, bottom = 14;
+            int thickness = 6;
+            for (int x = 0; x < size; x++)
+            {
+                for (int y = 0; y < size; y++)
+                {
+                    bool draw = false;
+                    // Top horizontal bar
+                    if (x >= left && x <= right && y >= top - thickness && y < top) draw = true;
+                    // Bottom horizontal bar
+                    if (x >= left && x <= right && y >= bottom && y < bottom + thickness) draw = true;
+                    // Left vertical bar
+                    if (x >= left && x < left + thickness && y >= bottom && y <= top) draw = true;
+
+                    if (draw) pixels[y * size + x] = Color.white;
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.filterMode = FilterMode.Point;
+            tex.Apply();
+
+            _caisseSprite = Sprite.Create(tex, new Rect(0, 0, size, size), Vector2.one * 0.5f, size);
+            _caisseSprite.name = "CaissePlaceholder";
+            return _caisseSprite;
         }
 
         private static Color GetColorForType(TileType type)

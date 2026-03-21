@@ -369,9 +369,8 @@ namespace MamieCuisine.Gameplay.Beverage
         }
 
         /// <summary>
-        /// Positions this GO at the canvas ContainerSection center in world space,
-        /// and scales cellSize so the grid fits inside the container's pixel width.
-        /// Falls back to camera fit if ContainerSection is not found.
+        /// Centers the grid in the camera view and adjusts camera size to fit,
+        /// matching the same layout approach used by Kitchen and Market stages.
         /// </summary>
         private void AlignToContainerCanvas(int gridCols)
         {
@@ -384,40 +383,24 @@ namespace MamieCuisine.Gameplay.Beverage
             cam.clearFlags      = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.04f, 0.04f, 0.08f, 1f);
 
-            var containerObj = GameObject.Find("ContainerSection");
-            if (containerObj != null)
-            {
-                var rt = containerObj.GetComponent<RectTransform>();
-                if (rt != null)
-                {
-                    Vector3[] corners = new Vector3[4];
-                    rt.GetWorldCorners(corners);
+            // Center the grid at the camera origin (same as kitchen/market)
+            transform.position = Vector3.zero;
 
-                    Vector3 pixelCenter = (corners[0] + corners[2]) / 2f;
-                    float depth = Mathf.Abs(cam.transform.position.z);
-                    Vector3 worldCenter = cam.ScreenToWorldPoint(
-                        new Vector3(pixelCenter.x, pixelCenter.y, depth));
-                    worldCenter.z = 0f;
-                    transform.position = worldCenter;
+            // Adjust camera orthographic size to fit the grid with padding
+            float gridHeight = _gridView.TotalHeight + 2f;
+            float gridWidth  = _gridView.TotalWidth  + 2f;
+            float screenRatio = cam.aspect;
 
-                    float containerPixelW = Vector3.Distance(corners[0], corners[3]);
-                    float worldPerPixel = (cam.orthographicSize * 2f * cam.aspect) / Screen.width;
-                    float containerWorldW = containerPixelW * worldPerPixel;
-                    float newCell = (containerWorldW / gridCols) * 0.88f;
-                    _gridView.SetCellSize(Mathf.Max(newCell, 0.10f), newCell * 0.05f);
-                    _gridView.Initialize(_beverageManager.Grid, _poolManager);
+            float sizeForHeight = gridHeight / 2f;
+            float sizeForWidth  = (gridWidth / 2f) / screenRatio;
 
-                    Debug.Log($"[BeverageGridController] Aligned to ContainerSection — " +
-                              $"pos={worldCenter}, cellSize={newCell:F3}");
-                    return;
-                }
-            }
+            cam.orthographicSize = Mathf.Max(sizeForHeight, sizeForWidth);
 
-            // Fallback: just fit the camera
-            float h = _gridView.TotalHeight / 2f + 0.8f;
-            float w = _gridView.TotalWidth  / 2f / cam.aspect + 0.8f;
-            if (cam.orthographicSize < Mathf.Max(h, w))
-                cam.orthographicSize = Mathf.Max(h, w);
+            // Center the camera on the grid
+            cam.transform.position = new Vector3(0f, cam.transform.position.y, cam.transform.position.z);
+
+            Debug.Log($"[BeverageGridController] Grid centered — " +
+                      $"camSize={cam.orthographicSize:F2}, gridW={_gridView.TotalWidth:F2}, gridH={_gridView.TotalHeight:F2}");
         }
     }
 }

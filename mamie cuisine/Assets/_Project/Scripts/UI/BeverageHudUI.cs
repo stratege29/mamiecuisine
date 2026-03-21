@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using MamieCuisine.Core;
+using MamieCuisine.Economy;
 
 namespace MamieCuisine.UI
 {
@@ -35,6 +36,9 @@ namespace MamieCuisine.UI
         [Header("Timer")]
         [SerializeField] private TextMeshProUGUI _timerText;
 
+        [Header("Cauris")]
+        [SerializeField] private TextMeshProUGUI _caurisText;
+
         private CanvasGroup _canvasGroup;
         private float _displayedScore;
         private float _targetScore;
@@ -60,6 +64,7 @@ namespace MamieCuisine.UI
             GameEvents.Subscribe<GameEvents.StageStartedEvent>(OnStageStarted);
             GameEvents.Subscribe<GameEvents.StageEndedEvent>(OnStageEnded);
             GameEvents.Subscribe<GameEvents.BeverageScoreChangedEvent>(OnBeverageScoreChanged);
+            GameEvents.Subscribe<GameEvents.CaurisChangedEvent>(OnCaurisChanged);
         }
 
         private void OnDisable()
@@ -70,11 +75,19 @@ namespace MamieCuisine.UI
             GameEvents.Unsubscribe<GameEvents.StageStartedEvent>(OnStageStarted);
             GameEvents.Unsubscribe<GameEvents.StageEndedEvent>(OnStageEnded);
             GameEvents.Unsubscribe<GameEvents.BeverageScoreChangedEvent>(OnBeverageScoreChanged);
+            GameEvents.Unsubscribe<GameEvents.CaurisChangedEvent>(OnCaurisChanged);
         }
 
         private void Update()
         {
             if (!_isActive) return;
+
+            // Poll cauris balance
+            if (_caurisText != null)
+            {
+                int balance = CaurisManager.Balance;
+                _caurisText.text = balance.ToString();
+            }
 
             _elapsedTime += Time.deltaTime;
             if (_timerText != null)
@@ -100,12 +113,16 @@ namespace MamieCuisine.UI
 
             ClearIngredientCounters();
             ForceRecipeContainerToLeft();
+            HideOtherStageHUDs();
             Show();
 
             if (_frozenIndicator != null)
                 _frozenIndicator.SetActive(false);
             if (_dangerOverlay != null)
                 _dangerOverlay.gameObject.SetActive(false);
+
+            // Init cauris display with current balance
+            RefreshCaurisDisplay();
         }
 
         private void OnStageEnded(GameEvents.StageEndedEvent evt)
@@ -176,6 +193,34 @@ namespace MamieCuisine.UI
         private void OnBeverageScoreChanged(GameEvents.BeverageScoreChangedEvent evt)
         {
             _targetScore = evt.NewScore;
+        }
+
+        private void OnCaurisChanged(GameEvents.CaurisChangedEvent evt)
+        {
+            if (_caurisText != null)
+                _caurisText.text = evt.NewBalance.ToString();
+        }
+
+        private void RefreshCaurisDisplay()
+        {
+            // Auto-find CaurisText if not found or pointing to wrong object
+            if (_caurisText == null || _caurisText.gameObject.name != "CaurisText")
+            {
+                var allTMP = GetComponentsInChildren<TextMeshProUGUI>(true);
+                foreach (var tmp in allTMP)
+                {
+                    if (tmp.gameObject.name == "CaurisText" &&
+                        tmp.transform.parent != null &&
+                        tmp.transform.parent.gameObject.name == "CaurisSection")
+                    {
+                        _caurisText = tmp;
+                        break;
+                    }
+                }
+            }
+
+            if (_caurisText != null)
+                _caurisText.text = CaurisManager.Balance.ToString();
         }
 
         private void OnLiquidLevelChanged(GameEvents.LiquidLevelChangedEvent evt)
@@ -258,6 +303,29 @@ namespace MamieCuisine.UI
             return (nameText, countText);
         }
 
+        /// <summary>
+        /// Hides HUD elements from other stages (Market, Kitchen, MoveCounter)
+        /// that may still be visible, especially when launching via debug starter.
+        /// </summary>
+        private void HideOtherStageHUDs()
+        {
+            // Hide MarketHudUI via CanvasGroup
+            var marketHuds = FindObjectsByType<MarketHudUI>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var mh in marketHuds)
+            {
+                var cg = mh.GetComponent<CanvasGroup>();
+                if (cg != null) { cg.alpha = 0f; cg.blocksRaycasts = false; }
+            }
+
+            // Hide MoveCounterUI panel
+            string[] staleNames = { "MoveCounterPanel", "MoveCounter", "MarketHud_Canvas" };
+            foreach (var name in staleNames)
+            {
+                var go = GameObject.Find(name);
+                if (go != null) go.SetActive(false);
+            }
+        }
+
         private void ClearIngredientCounters()
         {
             if (_counterContainer != null)
@@ -276,7 +344,36 @@ namespace MamieCuisine.UI
             {
                 _canvasGroup.alpha = 1f;
                 _canvasGroup.interactable = true;
-                _canvasGroup.blocksRaycasts = true;
+                _canvasGroup.blocksRaycasts = false; // Don't block world-space swipe input
+            }
+
+            // Disable raycastTarget on all background Images so SwipeInputManager
+            // can detect swipes through the HUD overlay onto world-space tiles.
+            DisableBackgroundRaycasts();
+        }
+
+        /// <summary>
+        /// Disables raycastTarget on all Image components in this canvas
+        /// so that pointer events pass through to the world-space grid tiles.
+        /// </summary>
+        private void DisableBackgroundRaycasts()
+        {
+            foreach (var img in GetComponentsInChildren<Image>(true))
+            {
+                img.raycastTarget = false;
+            }
+
+            // Also disable GraphicRaycaster on this canvas and any BeverageBg canvas
+            var gr = GetComponent<UnityEngine.UI.GraphicRaycaster>();
+            if (gr != null) gr.enabled = false;
+
+            var bgCanvas = GameObject.Find("BeverageBg_Canvas");
+            if (bgCanvas != null)
+            {
+                var bgGr = bgCanvas.GetComponent<UnityEngine.UI.GraphicRaycaster>();
+                if (bgGr != null) bgGr.enabled = false;
+                foreach (var img in bgCanvas.GetComponentsInChildren<Image>(true))
+                    img.raycastTarget = false;
             }
         }
 

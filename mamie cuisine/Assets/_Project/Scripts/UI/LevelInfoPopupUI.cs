@@ -1,28 +1,61 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Core;
+using MamieCuisine.Data;
 using MamieCuisine.Gameplay;
 
 namespace MamieCuisine.UI
 {
     /// <summary>
-    /// Popup shown when tapping a level node on the map.
-    /// Displays level info (dish, city, stars, score) and a Play button.
+    /// Enriched popup shown when tapping a level node on the map.
+    /// Replaces both the old LevelInfoPopupUI and LevelIntroUI into a single screen.
+    ///
+    /// Layout (matching mockup):
+    ///   - Dish name banner (top)
+    ///   - City name
+    ///   - "INGREDIENTS PRINCIPAUX" with 3 ingredient icons + labels
+    ///   - Dish image (center)
+    ///   - Mamie portrait + speech bubble (bottom-left)
+    ///   - Budget marche (bottom-right)
+    ///   - 3 stars
+    ///   - "Commencer" button
+    ///   - Close button (top-right)
     /// </summary>
     public class LevelInfoPopupUI : MonoBehaviour
     {
         #region Serialized Fields
 
-        [Header("UI References")]
+        [Header("Popup Root")]
         [SerializeField] private GameObject _popupPanel;
-        [SerializeField] private Text _levelNumberText;
-        [SerializeField] private Text _dishNameText;
-        [SerializeField] private Text _cityNameText;
-        [SerializeField] private Text _bestScoreText;
-        [SerializeField] private Text _costText;
+
+        [Header("Level & Dish Info")]
+        [SerializeField] private TextMeshProUGUI _dishNameText;
+        [SerializeField] private TextMeshProUGUI _cityNameText;
+
+        [Header("Ingredients (3)")]
+        [SerializeField] private Image[] _ingredientIcons = new Image[3];
+        [SerializeField] private TextMeshProUGUI[] _ingredientLabels = new TextMeshProUGUI[3];
+
+        [Header("Dish Image")]
+        [SerializeField] private Image _dishImage;
+
+        [Header("Mamie")]
+        [SerializeField] private Image _mamiePortrait;
+        [SerializeField] private TextMeshProUGUI _mamieSpeechText;
+
+        [Header("Budget")]
+        [SerializeField] private TextMeshProUGUI _budgetText;
+
+        [Header("Stars")]
         [SerializeField] private Image[] _starImages = new Image[3];
+
+        [Header("Buttons")]
         [SerializeField] private Button _playButton;
         [SerializeField] private Button _closeButton;
+
+        [Header("Sprite Config")]
+        [SerializeField] private SO_TileSpriteConfig _tileSpriteConfig;
 
         [Header("Visual Settings")]
         [SerializeField] private Color _starActiveColor = new Color(1f, 0.84f, 0f, 1f);
@@ -44,79 +77,148 @@ namespace MamieCuisine.UI
         private void Awake()
         {
             if (_playButton != null)
-            {
                 _playButton.onClick.AddListener(OnPlayButtonClicked);
-            }
 
             if (_closeButton != null)
-            {
                 _closeButton.onClick.AddListener(OnCloseButtonClicked);
-            }
 
             if (_popupPanel != null)
-            {
                 _popupPanel.SetActive(false);
-            }
         }
 
         private void OnDestroy()
         {
             if (_playButton != null)
-            {
                 _playButton.onClick.RemoveListener(OnPlayButtonClicked);
-            }
 
             if (_closeButton != null)
-            {
                 _closeButton.onClick.RemoveListener(OnCloseButtonClicked);
-            }
         }
 
         #endregion
 
         #region Public API
 
+        /// <summary>
+        /// Shows the enriched popup for a given level, pulling all data from SO_LevelConfig.
+        /// </summary>
         public void Show(int levelNumber, string dishName, string cityName, int bestStars, int bestScore)
         {
             _currentLevelNumber = levelNumber;
 
-            if (_levelNumberText != null)
-                _levelNumberText.text = $"Niveau {levelNumber}";
+            // Fetch full level config for ingredients, budget, mamie
+            SO_LevelConfig config = null;
+            if (LevelManager.HasInstance)
+                config = LevelManager.Instance.GetLevelConfig(levelNumber);
 
+            // -- Dish name --
             if (_dishNameText != null)
-                _dishNameText.text = dishName;
+                _dishNameText.text = config != null && config.dish != null
+                    ? config.dish.dishName
+                    : dishName;
 
+            // -- City name --
             if (_cityNameText != null)
-                _cityNameText.text = cityName;
+                _cityNameText.text = config != null && config.dish != null
+                    ? config.dish.cityName
+                    : cityName;
 
-            if (_bestScoreText != null)
-                _bestScoreText.text = bestScore > 0 ? $"Meilleur score: {bestScore}" : "Pas encore joue";
+            // -- Ingredients --
+            PopulateIngredients(config);
 
+            // -- Mamie portrait & speech --
+            PopulateMamie(config);
+
+            // -- Budget --
+            if (_budgetText != null)
+            {
+                int budget = config != null ? Mathf.RoundToInt(config.marketBudget) : 0;
+                _budgetText.text = $"{budget} Cauris";
+            }
+
+            // -- Stars --
             UpdateStarDisplay(bestStars);
 
-            // Check if player can afford this level
-            UpdatePlayButtonState(levelNumber);
+            // -- Play button affordability --
+            UpdatePlayButtonState(config);
 
+            // -- Show --
             if (_popupPanel != null)
                 _popupPanel.SetActive(true);
 
             if (_enableDebugLogs)
-            {
                 Debug.Log($"[LevelInfoPopupUI] Showing level {levelNumber}: {dishName} ({cityName})");
-            }
         }
 
         public void Hide()
         {
             if (_popupPanel != null)
-            {
                 _popupPanel.SetActive(false);
-            }
         }
 
         #endregion
 
         #region Private Methods
+
+        private void PopulateIngredients(SO_LevelConfig config)
+        {
+            if (config == null || config.dish == null) return;
+
+            var ingredients = config.dish.requiredIngredients;
+            if (ingredients == null) return;
+
+            for (int i = 0; i < Mathf.Min(3, ingredients.Count); i++)
+            {
+                if (i >= _ingredientIcons.Length || i >= _ingredientLabels.Length)
+                    continue;
+
+                TileType type = TileTypeHelper.FromName(ingredients[i]);
+
+                // Icon sprite
+                if (_ingredientIcons[i] != null)
+                {
+                    bool spriteAssigned = false;
+                    if (_tileSpriteConfig != null)
+                    {
+                        string key = TileTypeHelper.GetSpriteKey(type, false);
+                        Sprite sprite = key != null ? _tileSpriteConfig.GetSprite(key) : null;
+                        if (sprite != null)
+                        {
+                            _ingredientIcons[i].sprite = sprite;
+                            _ingredientIcons[i].color = Color.white;
+                            spriteAssigned = true;
+                        }
+                    }
+                    if (!spriteAssigned)
+                        _ingredientIcons[i].color = TileTypeHelper.GetColorForType(type);
+                }
+
+                // Label
+                if (_ingredientLabels[i] != null)
+                    _ingredientLabels[i].text = TileTypeHelper.ToDisplayName(type);
+            }
+        }
+
+        private void PopulateMamie(SO_LevelConfig config)
+        {
+            if (config == null || config.mamie == null) return;
+
+            // Portrait
+            if (_mamiePortrait != null && config.mamie.portrait != null)
+            {
+                _mamiePortrait.sprite = config.mamie.portrait;
+                _mamiePortrait.color = Color.white;
+            }
+
+            // Speech bubble - use first pre-market dialogue or fallback
+            if (_mamieSpeechText != null)
+            {
+                if (config.mamie.preMarketDialogues != null && config.mamie.preMarketDialogues.Count > 0)
+                    _mamieSpeechText.text = $"Mamie {config.mamie.mamieName}:\n\"{config.mamie.preMarketDialogues[0]}\"";
+                else
+                    _mamieSpeechText.text = $"Mamie {config.mamie.mamieName}:\n\"Collecte tout pour le chef-d'oeuvre!\"";
+            }
+        }
 
         private void UpdateStarDisplay(int starCount)
         {
@@ -132,48 +234,13 @@ namespace MamieCuisine.UI
             }
         }
 
-        /// <summary>
-        /// Checks if the player can afford the level and updates the Play button state.
-        /// Disables the button and shows cost info if insufficient cauris.
-        /// </summary>
-        private void UpdatePlayButtonState(int levelNumber)
+        private void UpdatePlayButtonState(SO_LevelConfig config)
         {
-            // Get level config to check cost
-            if (!LevelManager.HasInstance)
-            {
-                Debug.LogWarning("[LevelInfoPopupUI] LevelManager not found. Cannot check cauris.");
-                return;
-            }
-
-            var config = LevelManager.Instance.GetLevelConfig(levelNumber);
-            if (config == null)
-            {
-                Debug.LogWarning($"[LevelInfoPopupUI] No config for level {levelNumber}");
-                return;
-            }
+            if (config == null) return;
 
             int cost = Mathf.RoundToInt(config.marketBudget);
-            int balance = GameSessionService.CaurisBalance;
             bool canAfford = GameSessionService.CanAffordLevel(cost);
 
-            // Update cost text
-            if (_costText != null)
-            {
-                if (canAfford)
-                {
-                    _costText.text = $"Cout: {cost} cauris";
-                    _costText.color = Color.white;
-                }
-                else
-                {
-                    _costText.text = $"Cout: {cost} cauris (vous avez {balance})";
-                    _costText.color = Color.red;
-                }
-            }
-
-            // Enable/disable Play button
-            // In dev builds, LevelFlowManager auto-resets cauris when insufficient,
-            // so keep the button enabled to match that bypass.
             if (_playButton != null)
             {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -182,30 +249,19 @@ namespace MamieCuisine.UI
                 _playButton.interactable = canAfford;
 #endif
             }
-
-            if (_enableDebugLogs && !canAfford)
-            {
-                Debug.Log($"[LevelInfoPopupUI] Play button: cost={cost}, balance={balance}, canAfford={canAfford}");
-            }
         }
 
         private void OnPlayButtonClicked()
         {
-            Debug.Log($"[LevelInfoPopupUI] Play clicked for level {_currentLevelNumber}");
+            Debug.Log($"[LevelInfoPopupUI] Commencer clicked for level {_currentLevelNumber}");
 
-            // Set the selected level and trigger level flow via GameState transition.
-            // LevelFlowManager listens for Loading state and calls ResolveAndStartLevel().
             LevelManager.SelectedLevelNumber = _currentLevelNumber;
             Hide();
 
             if (GameManager.Instance != null)
-            {
                 GameManager.Instance.ChangeState(GameState.Loading);
-            }
             else
-            {
                 Debug.LogError("[LevelInfoPopupUI] GameManager not found! Cannot start level.");
-            }
         }
 
         private void OnCloseButtonClicked()

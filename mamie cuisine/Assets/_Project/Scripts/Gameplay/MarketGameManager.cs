@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
+using MamieCuisine.Economy;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.Gameplay
@@ -52,6 +53,11 @@ namespace MamieCuisine.Gameplay
         private bool _isMarketActive;
         private bool _isProcessingCascade;
 
+        // Per-move cauris spending
+        private int _caurisBudget;
+        private int _caurisSpentTotal;
+        private int _maxMovesForCauris;
+
         public bool IsMarketActive => _isMarketActive;
         public BasketManager BasketManager => _basketManager;
         public BudgetManager BudgetManager => _budgetManager;
@@ -79,7 +85,8 @@ namespace MamieCuisine.Gameplay
         /// Call this before InitializeMarket() when _autoInitialize is false.
         /// </summary>
         public void ConfigureFromLevel(float moves, int tileTypes, TileType[] recipeIngredients = null,
-            TileType[] parasiteIngredients = null, int caisseCount = 0, int caisseHealth = 1)
+            TileType[] parasiteIngredients = null, int caisseCount = 0, int caisseHealth = 1,
+            int caurisBudget = 0)
         {
             // Disable auto-initialize so Start() doesn't run InitializeMarket()
             // before LevelFlowManager has finished configuring everything.
@@ -92,6 +99,12 @@ namespace MamieCuisine.Gameplay
             _caisseCount = caisseCount;
             _caisseHealth = Mathf.Max(1, caisseHealth);
 
+            // Per-move cauris spending setup
+            _caurisBudget = caurisBudget;
+            _caurisSpentTotal = 0;
+            _maxMovesForCauris = Mathf.RoundToInt(moves);
+            Debug.Log($"[MarketGameManager] ConfigureFromLevel: caurisBudget={_caurisBudget}, maxMoves={_maxMovesForCauris}, caurisPerMove≈{(_maxMovesForCauris > 0 ? _caurisBudget / _maxMovesForCauris : 0)}");
+
             // Set up grid populator to use recipe + parasite ingredients.
             if (_gridController != null && _recipeIngredients != null && _recipeIngredients.Length > 0)
             {
@@ -102,7 +115,14 @@ namespace MamieCuisine.Gameplay
 
                 _gridController.GridPopulator = (gridData) =>
                 {
-                    // Fill grid with recipe + parasite types
+                    // Place caisses FIRST on empty grid (PlaceCaisses skips occupied cells)
+                    if (caisses > 0)
+                    {
+                        GridGenerator.PlaceCaisses(gridData, caisses, health);
+                    }
+
+                    // Then fill remaining cells with recipe + parasite types
+                    // (FillGrid/FillGridWithParasites skip cells occupied by blockers)
                     if (parasites != null && parasites.Length > 0)
                     {
                         GridGenerator.FillGridWithParasites(gridData, recipe, parasites,
@@ -111,12 +131,6 @@ namespace MamieCuisine.Gameplay
                     else
                     {
                         GridGenerator.FillGrid(gridData, recipe);
-                    }
-
-                    // Place caisses after filling
-                    if (caisses > 0)
-                    {
-                        GridGenerator.PlaceCaisses(gridData, caisses, health);
                     }
                 };
             }
@@ -142,19 +156,7 @@ namespace MamieCuisine.Gameplay
             // Initialize budget (now move-based)
             _budgetManager.Initialize(_startingBudget);
 
-            // Apply passive power-up (e.g. Pousse-pousse adds moves, Panier d'avance pre-collects)
-            if (_equippedPowerUp != null && _equippedPowerUp.IsPassive)
-            {
-                var context = new PowerUpContext
-                {
-                    GridController = _gridController,
-                    GridData = _gridController != null ? _gridController.GridData : null,
-                    BudgetManager = _budgetManager,
-                    BasketManager = _basketManager
-                };
-                _equippedPowerUp.Apply(context);
-                Debug.Log($"[MarketGameManager] Applied passive power-up: {_equippedPowerUp.DisplayName}");
-            }
+            // All power-ups are now player-activated via slot tap (no auto-apply)
 
             // Configure power-up slots HUD (4 slots at bottom of grid)
             if (_activeBonusUIObject == null)
@@ -255,6 +257,24 @@ namespace MamieCuisine.Gameplay
 
             // Sprint 19: Consume one move per valid swap
             _budgetManager.ConsumeMove();
+
+            // Spend cauris proportionally to moves consumed
+            if (_caurisBudget > 0 && _maxMovesForCauris > 0)
+            {
+                int movesConsumed = _maxMovesForCauris - _budgetManager.GetBudgetInt();
+                int expectedTotal = (_caurisBudget * movesConsumed) / _maxMovesForCauris;
+                int toSpend = expectedTotal - _caurisSpentTotal;
+                if (toSpend > 0)
+                {
+                    CaurisManager.Spend(toSpend, "MarketMove");
+                    _caurisSpentTotal += toSpend;
+                    Debug.Log($"[MarketGameManager] Cauris spent: -{toSpend} (total spent: {_caurisSpentTotal}/{_caurisBudget})");
+                }
+            }
+            else
+            {
+                Debug.LogWarning($"[MarketGameManager] Per-move spending SKIPPED: caurisBudget={_caurisBudget}, maxMoves={_maxMovesForCauris}");
+            }
 
             // Publish budget change event for HUD
             GameEvents.Publish(new GameEvents.MarketBudgetChangedEvent
@@ -548,7 +568,7 @@ namespace MamieCuisine.Gameplay
             var allTransforms = FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             foreach (var rt in allTransforms)
             {
-                if (rt.name != "PowerUpSlotsHUD") continue;
+                if (rt.name != "PowerUpSlotsHUD" && rt.name != "PowerUpSlotsBar") continue;
 
                 Transform parent = rt.parent;
                 while (parent != null)
@@ -597,11 +617,25 @@ namespace MamieCuisine.Gameplay
                     Icon = Data.PowerUpTypeHelper.GetIcon(_equippedPowerUp.PowerUpType),
                     MaxUses = _equippedPowerUp.IsPassive ? 0 : _equippedPowerUp.RemainingUses,
                     IsActive = !_equippedPowerUp.IsPassive,
-                    OnTap = OnActivePowerUpClicked
+                    OnTap = OnActivePowerUpClicked,
+                    EffectDescription = GetPowerUpDescription(_equippedPowerUp.PowerUpType)
                 };
             }
 
             return config;
+        }
+
+        private static string GetPowerUpDescription(Data.PowerUpType type)
+        {
+            return type switch
+            {
+                Data.PowerUpType.PoussePousse => $"+{Utils.GameConstants.POUSSE_POUSSE_BONUS_SECONDS} moves!",
+                Data.PowerUpType.PanierDAvance => "+1 de chaque ingredient!",
+                Data.PowerUpType.OeilDeMamie => "Montre le meilleur coup",
+                Data.PowerUpType.Pilon => "Detruit 1 tuile au choix",
+                Data.PowerUpType.MainDeMamie => "Echange 2 tuiles",
+                _ => $"{Data.PowerUpTypeHelper.GetDisplayName(type)} actif!"
+            };
         }
 
         #endregion
@@ -691,6 +725,9 @@ namespace MamieCuisine.Gameplay
             _recipeIngredients = null;
             _parasiteIngredients = null;
             _caisseCount = 0;
+            _caurisBudget = 0;
+            _caurisSpentTotal = 0;
+            _maxMovesForCauris = 0;
 
             if (_gridController != null)
                 _gridController.GridPopulator = null;
@@ -742,6 +779,14 @@ namespace MamieCuisine.Gameplay
             else
             {
                 gravity.NumTileTypes = _numTileTypes;
+            }
+
+            // Configure caisse spawning during gravity refill (same ratio as initial grid)
+            if (_caisseCount > 0 && _gridController.GridData != null)
+            {
+                int totalCells = _gridController.GridData.Cols * _gridController.GridData.Rows;
+                gravity.CaisseSpawnRatio = (float)_caisseCount / totalCells;
+                gravity.CaisseSpawnHealth = _caisseHealth;
             }
 
             return gravity;

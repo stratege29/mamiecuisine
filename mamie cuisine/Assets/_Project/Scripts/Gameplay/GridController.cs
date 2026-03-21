@@ -324,6 +324,12 @@ namespace MamieCuisine.Gameplay
             if (_gridData.GetCell(from).IsEmpty || _gridData.GetCell(to).IsEmpty) return;
             if (!GridData.AreAdjacent(from, to)) return;
 
+            // Prevent swapping blockers (caisses)
+            var tileFrom = _gridData.GetTile(from.x, from.y) as Tile;
+            var tileTo = _gridData.GetTile(to.x, to.y) as Tile;
+            if (tileFrom != null && tileFrom.IsBlocker) return;
+            if (tileTo != null && tileTo.IsBlocker) return;
+
             StartCoroutine(PerformSwap(from, to));
         }
 
@@ -345,6 +351,14 @@ namespace MamieCuisine.Gameplay
                 !_gridData.GetCell(from).IsEmpty && !_gridData.GetCell(to).IsEmpty &&
                 GridData.AreAdjacent(from, to))
             {
+                // Prevent swapping blockers (caisses)
+                var qFrom = _gridData.GetTile(from.x, from.y) as Tile;
+                var qTo = _gridData.GetTile(to.x, to.y) as Tile;
+                if ((qFrom != null && qFrom.IsBlocker) || (qTo != null && qTo.IsBlocker))
+                {
+                    _isProcessingQueue = false;
+                    return;
+                }
                 StartCoroutine(PerformSwap(from, to));
             }
 

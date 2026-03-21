@@ -57,7 +57,8 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         public static bool StartSession(int levelNumber, int marketBudget)
         {
-            if (!CaurisManager.Spend(marketBudget, $"MarketBudget:Level{levelNumber}"))
+            // Validate affordability only — actual spending is per-move in MarketGameManager
+            if (!CaurisManager.CanAfford(marketBudget))
             {
                 Debug.LogWarning($"[GameSessionService] Insufficient cauris: {CaurisManager.Balance} < {marketBudget}");
                 return false;
@@ -104,7 +105,7 @@ namespace MamieCuisine.Gameplay
                 Debug.Log($"[GameSessionService] Offline mode. Using local session ID: {_currentSessionId}");
             }
 
-            Debug.Log($"[GameSessionService] Level {levelNumber} started. Debited {marketBudget} cauris. Balance: {CaurisManager.Balance}");
+            Debug.Log($"[GameSessionService] Level {levelNumber} started. Budget reserved: {marketBudget} cauris (per-move spending). Balance: {CaurisManager.Balance}");
             return true;
         }
 
