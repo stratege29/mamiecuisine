@@ -10,7 +10,7 @@ namespace MamieCuisine.UI
 {
     /// <summary>
     /// HUD orchestrator for the Market phase.
-    /// Layout: basket side-panel on the right, moves counter top-center, power-ups bottom.
+    /// Layout: basket top-bar below header, moves counter top-center, power-ups bottom.
     /// Uses CanvasGroup for visibility so event subscriptions remain active when hidden.
     /// </summary>
     [RequireComponent(typeof(CanvasGroup))]
@@ -37,11 +37,11 @@ namespace MamieCuisine.UI
         [Header("Controls")]
         [SerializeField] private Button _pauseButton;
 
-        [Header("Basket Panel Layout")]
-        [SerializeField] private float _basketPanelWidth  = 150f;
-        [SerializeField] private float _basketEdgeMargin  = 4f;
-        [SerializeField] private float _basketAnchorYMin  = 0.10f;
-        [SerializeField] private float _basketAnchorYMax  = 0.90f;
+        [Header("Basket Top Bar Layout")]
+        [Tooltip("Distance from the top of the safe area (below header bar).")]
+        [SerializeField] private float _basketTopOffset = 94f;
+        [Tooltip("Height of the basket bar.")]
+        [SerializeField] private float _basketBarHeight = 120f;
 
         [Header("Debug")]
         [SerializeField] private bool _enableDebugLogs;
@@ -90,7 +90,7 @@ namespace MamieCuisine.UI
         private void Start()
         {
             HideLegacyBudgetObjects();
-            SetupBasketSidePanel();
+            SetupBasketTopBar();
             SetupMovesCounter();
             SetupCaurisCounter();
         }
@@ -213,23 +213,34 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Anchors the basket panel to the right edge, narrow vertical strip.
+        /// Anchors the basket panel as a full-width horizontal bar below the header.
         /// </summary>
-        private void SetupBasketSidePanel()
+        private void SetupBasketTopBar()
         {
-            if (_basketUI == null) return;
+            if (_basketUI == null)
+            {
+                Debug.LogWarning("[MarketHudUI] SetupBasketTopBar: _basketUI is NULL!");
+                return;
+            }
 
             var rect = _basketUI.GetComponent<RectTransform>();
-            if (rect == null) return;
+            if (rect == null)
+            {
+                Debug.LogWarning("[MarketHudUI] SetupBasketTopBar: RectTransform is NULL!");
+                return;
+            }
 
-            rect.anchorMin        = new Vector2(1f, _basketAnchorYMin);
-            rect.anchorMax        = new Vector2(1f, _basketAnchorYMax);
-            rect.pivot            = new Vector2(1f, 0.5f);
-            rect.anchoredPosition = new Vector2(-_basketEdgeMargin, 0f);
-            rect.sizeDelta        = new Vector2(_basketPanelWidth, 0f);
+            // Full-width bar anchored to top, pushed down below header
+            float topOffset = _basketTopOffset > 0f ? _basketTopOffset : 94f;
+            float barHeight = _basketBarHeight > 10f ? _basketBarHeight : 120f;
 
-            if (_enableDebugLogs)
-                Debug.Log($"[MarketHudUI] Basket panel: right side, {_basketPanelWidth}px wide");
+            rect.anchorMin        = new Vector2(0f, 1f);
+            rect.anchorMax        = new Vector2(1f, 1f);
+            rect.pivot            = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -topOffset);
+            rect.sizeDelta        = new Vector2(0f, barHeight);
+
+            Debug.Log($"[MarketHudUI] Basket bar positioned: top={_basketTopOffset}px, h={_basketBarHeight}px, rect={rect.rect}");
         }
 
         /// <summary>

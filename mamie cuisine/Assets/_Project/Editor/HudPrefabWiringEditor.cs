@@ -464,7 +464,7 @@ namespace MamieCuisine.Editor
 
             var pauseBtn = header.transform.Find("PauseButton");
 
-            // ── Basket Panel (left side) ────────────────
+            // ── Basket Bar (horizontal, below header) ───
             var basketPanel = BuildBasketPanel(safeArea.transform);
             var basketUI = AddComponentByName(basketPanel, "BasketUI");
 
@@ -1313,36 +1313,34 @@ namespace MamieCuisine.Editor
 
         private static GameObject BuildBasketPanel(Transform parent)
         {
-            // Left-side panel (code will reposition to right at runtime)
+            // Full-width horizontal bar (runtime repositions below header)
             var panel = MakePanel(parent, "BasketPanel", COL_PANEL_BG,
-                new Vector2(0f, 0.10f), new Vector2(0f, 0.90f),
-                new Vector2(75f, 0f), new Vector2(150f, 0f));
+                new Vector2(0f, 1f), new Vector2(1f, 1f),
+                new Vector2(0f, -80f), new Vector2(0f, 60f));
+            var panelRect = panel.GetComponent<RectTransform>();
+            panelRect.pivot = new Vector2(0.5f, 1f);
             panel.GetComponent<Image>().raycastTarget = false;
 
-            // Panier title
-            MakeTMP(panel.transform, "PanierTitle",
-                "PANIER", 20, COL_CAURIS,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -12f), new Vector2(130f, 32f));
-
-            // Ingredient container (VLG, rows added at runtime)
+            // Ingredient container (HLG, cells added at runtime)
             var container = MakeRect(panel.transform, "IngredientContainer",
                 new Vector2(0f, 0f), new Vector2(1f, 1f),
-                new Vector2(0f, 46f), new Vector2(0f, -70f));
-            var vlg = container.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 4f;
-            vlg.childAlignment = TextAnchor.UpperCenter;
-            vlg.childControlHeight = false;
-            vlg.childControlWidth = true;
-            vlg.childForceExpandHeight = false;
-            vlg.childForceExpandWidth = false;
-            vlg.padding = new RectOffset(6, 6, 4, 4);
+                new Vector2(4f, 2f), new Vector2(-70f, -2f));
+            var hlg = container.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 6f;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlHeight = false;
+            hlg.childControlWidth = false;
+            hlg.childForceExpandHeight = false;
+            hlg.childForceExpandWidth = false;
+            hlg.padding = new RectOffset(4, 4, 2, 2);
 
-            // Total count
-            MakeTMP(panel.transform, "TotalCount",
-                "0/24", 18, COL_WHITE,
-                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 14f), new Vector2(80f, 28f));
+            // Total count (right side of bar)
+            var totalCount = MakeTMP(panel.transform, "TotalCount",
+                "0/24", 22, COL_CAURIS,
+                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(-8f, 0f), new Vector2(60f, 36f));
+            var totalRect = totalCount.GetComponent<RectTransform>();
+            totalRect.pivot = new Vector2(1f, 0.5f);
 
             return panel;
         }

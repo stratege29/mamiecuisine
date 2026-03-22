@@ -388,7 +388,7 @@ namespace MamieCuisine.Gameplay.Beverage
 
             // Adjust camera orthographic size to fit the grid with padding
             float gridHeight = _gridView.TotalHeight + 2f;
-            float gridWidth  = _gridView.TotalWidth  + 2f;
+            float gridWidth  = _gridView.TotalWidth  + 0.4f;
             float screenRatio = cam.aspect;
 
             float sizeForHeight = gridHeight / 2f;

@@ -22,7 +22,7 @@ namespace MamieCuisine.Gameplay
         [SerializeField] private float _cellSize = 0.8f;
         [SerializeField] private float _cellSpacing = 0.05f;
         [Tooltip("Shifts grid LEFT on screen to free right-side space for the basket panel. 0 = centred.")]
-        [SerializeField] private float _cameraBasketOffset = 0.5f;
+        [SerializeField] private float _cameraBasketOffset = 0f;
 
         [Header("Sprite Config")]
         [SerializeField] private SO_TileSpriteConfig _tileSpriteConfig;
@@ -268,9 +268,12 @@ namespace MamieCuisine.Gameplay
             var cam = Camera.main;
             if (cam == null || !cam.orthographic) return;
 
-            float gridHeight = _gridView.TotalHeight + 2f; // padding
-            float gridWidth = _gridView.TotalWidth + 2f;
             float screenRatio = (float)Screen.width / Screen.height;
+
+            // Vertical: room for top HUD (header + basket bar) + power-up slots bottom
+            float gridHeight = _gridView.TotalHeight + 2f;
+            // Horizontal: tight side margins only (basket is now a top bar)
+            float gridWidth = _gridView.TotalWidth + 0.4f;
 
             float sizeForHeight = gridHeight / 2f;
             float sizeForWidth = (gridWidth / 2f) / screenRatio;
