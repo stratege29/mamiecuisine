@@ -16,7 +16,6 @@ public class PrefabWiringValidator
         CheckComponent<Component>("ComboMultiplierDisplay", new[] { "_comboText" }, issues, ref checkedCount);
         CheckComponent<Component>("FloatingTextManager", new[] { "_worldCanvas", "_pool" }, issues, ref checkedCount);
         CheckComponent<Component>("MarketHudUI", new[] { "_movesText", "_basketUI" }, issues, ref checkedCount);
-        CheckComponent<Component>("BeverageHudUI", new[] { "_counterPrefab", "_counterContainer" }, issues, ref checkedCount);
         CheckComponent<Component>("PowerUpSlotsHUD", new[] { "_slots" }, issues, ref checkedCount);
         CheckComponent<Component>("BasketUI", new[] { "_rowPrefab", "_ingredientContainer", "_tileSpriteConfig" }, issues, ref checkedCount);
         CheckComponent<Component>("CoteIvoireMapUI", new[] { "_mapPanel", "_mapContent", "_scrollRect", "_mapNodePrefab", "_levelInfoPopupPrefab" }, issues, ref checkedCount);

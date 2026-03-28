@@ -105,6 +105,10 @@ namespace MamieCuisine.Editor
             var mapPanel = MakePanel(safeArea.transform, "MapPanel", COL_MAP_BG,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
+            // Add CanvasGroup for DOTween fade animations
+            if (mapPanel.GetComponent<CanvasGroup>() == null)
+                mapPanel.AddComponent<CanvasGroup>();
+
             // Header bar
             var header = BuildHeader(mapPanel.transform);
 
@@ -132,7 +136,13 @@ namespace MamieCuisine.Editor
                 WireField(so, "_mapPanel", mapPanel);
                 WireField(so, "_mapContent", mapContent);
                 WireField(so, "_scrollRect", scrollRect);
-                WireField(so, "_zoneNameText", header.transform.Find("ZoneName")?.GetComponent<Text>());
+                WireField(so, "_mapCanvasGroup", mapPanel.GetComponent<CanvasGroup>());
+                // Zone name is now TMPro (for DOTween animations)
+                var zoneNameTMP = header.transform.Find("ZoneName");
+                if (zoneNameTMP != null && TmpType != null)
+                    WireField(so, "_zoneNameText", zoneNameTMP.GetComponent(TmpType));
+                else
+                    WireField(so, "_zoneNameText", zoneNameTMP?.GetComponent<Text>());
                 WireField(so, "_backButton", backButton.GetComponent<Button>());
                 WireField(so, "_levelInfoPopup", popup.GetComponent(FindType("LevelInfoPopupUI")));
 
@@ -153,6 +163,10 @@ namespace MamieCuisine.Editor
                 EditorUtility.SetDirty(mapUI);
             }
 
+            // Performance: disable RaycastTarget on non-interactive elements
+            int raycastsDisabled = DisableUnnecessaryRaycastTargets(canvas.transform);
+            Debug.Log($"[MapPrefabWiring] Disabled RaycastTarget on {raycastsDisabled} non-interactive elements.");
+
             // Mark scene dirty
             MarkDirty(canvas);
 
@@ -164,7 +178,8 @@ namespace MamieCuisine.Editor
                 $"- {TOTAL_LEVELS} nodes de niveau\n" +
                 $"- LevelInfoPopup\n" +
                 $"- Header avec nom de zone\n" +
-                $"- Bouton retour\n\n" +
+                $"- Bouton retour\n" +
+                $"- {raycastsDisabled} RaycastTargets desactives (perf)\n\n" +
                 "Sauvegardez la scene (Ctrl+S) puis testez en Play Mode.",
                 "OK");
         }
@@ -256,11 +271,10 @@ namespace MamieCuisine.Editor
             headerRect.offsetMin = new Vector2(0f, headerRect.offsetMin.y);
             headerRect.offsetMax = new Vector2(0f, 0f);
 
-            // Zone name text
-            var zoneGO = MakeLegacyText(header.transform, "ZoneName",
+            // Zone name text (TMPro for DOTween color/alpha animations)
+            var zoneGO = MakeTMPText(header.transform, "ZoneName",
                 "Abidjan", 36, COL_WHITE,
-                Vector2.zero, Vector2.one,
-                Vector2.zero, Vector2.zero);
+                Vector2.zero, Vector2.one);
             // Stretch fill
             var zoneRect = zoneGO.GetComponent<RectTransform>();
             zoneRect.anchorMin = Vector2.zero;
@@ -370,17 +384,27 @@ namespace MamieCuisine.Editor
             colors.pressedColor = new Color(0.9f, 0.75f, 0.4f);
             btn.colors = colors;
 
-            // Level number text
-            var numGO = MakeLegacyText(nodeGO.transform, "Num",
+            // Level number text (TMPro for DOTween compatibility)
+            var numGO = MakeTMPText(nodeGO.transform, "Num",
                 levelNum.ToString(), 36, COL_DARK_BROWN,
-                Vector2.zero, Vector2.one,
-                Vector2.zero, Vector2.zero);
+                Vector2.zero, Vector2.one);
             var numRect = numGO.GetComponent<RectTransform>();
             numRect.anchorMin = Vector2.zero;
             numRect.anchorMax = Vector2.one;
             numRect.offsetMin = new Vector2(0, 20);
             numRect.offsetMax = Vector2.zero;
-            numGO.GetComponent<Text>().fontStyle = FontStyle.Bold;
+
+            // Attention arrow (bouncing indicator above current level node)
+            var arrowGO = new GameObject("AttentionArrow");
+            arrowGO.transform.SetParent(nodeGO.transform, false);
+            var arrowRect = arrowGO.AddComponent<RectTransform>();
+            arrowRect.anchorMin = new Vector2(0.35f, 1.05f);
+            arrowRect.anchorMax = new Vector2(0.65f, 1.30f);
+            arrowRect.offsetMin = Vector2.zero;
+            arrowRect.offsetMax = Vector2.zero;
+            var arrowImg = arrowGO.AddComponent<Image>();
+            arrowImg.color = new Color(1f, 0.9f, 0.3f, 0.9f);
+            arrowGO.SetActive(false);
 
             // Lock icon
             var lockGO = MakePanel(nodeGO.transform, "Lock", COL_LOCK,
@@ -434,10 +458,13 @@ namespace MamieCuisine.Editor
                 var mapNode = nodeGO.AddComponent(mapNodeType);
                 var so = new SerializedObject(mapNode);
                 WireField(so, "_nodeButton", btn);
-                WireField(so, "_levelNumberText", numGO.GetComponent<Text>());
+                // Level number is now TMPro
+                if (TmpType != null)
+                    WireField(so, "_levelNumberText", numGO.GetComponent(TmpType));
                 WireField(so, "_nodeIcon", nodeImg);
                 WireField(so, "_lockIcon", lockGO.GetComponent<Image>());
                 WireField(so, "_glowEffect", glowGO);
+                WireField(so, "_attentionArrow", arrowRect);
 
                 // Wire star images array
                 var starsProp = so.FindProperty("_starImages");
@@ -624,6 +651,10 @@ namespace MamieCuisine.Editor
             StretchFill(playTextGO);
             playTextGO.GetComponent<Text>().fontStyle = FontStyle.Bold;
 
+            // ── Add CanvasGroup to popup for DOTween fade ──
+            var popupCG = popupGO.GetComponent<CanvasGroup>();
+            if (popupCG == null) popupCG = popupGO.AddComponent<CanvasGroup>();
+
             // ── Wire LevelInfoPopupUI component ──
             var popupUIType = FindType("LevelInfoPopupUI");
             if (popupUIType != null)
@@ -632,6 +663,11 @@ namespace MamieCuisine.Editor
                 var so = new SerializedObject(popupUI);
 
                 WireField(so, "_popupPanel", overlayGO);
+
+                // DOTween animation fields
+                WireField(so, "_popupCanvasGroup", popupCG);
+                WireField(so, "_popupPanelRT", popupRect);
+                WireField(so, "_backdropImage", overlayImg);
 
                 // TMP texts
                 WireTMPField(so, "_dishNameText", dishNameGO);
@@ -842,5 +878,73 @@ namespace MamieCuisine.Editor
             AppDomain.CurrentDomain.GetAssemblies()
                 .SelectMany(a => { try { return a.GetTypes(); } catch { return Type.EmptyTypes; } })
                 .FirstOrDefault(t => t.Name == typeName && typeof(Component).IsAssignableFrom(t));
+
+        /// <summary>
+        /// Disables raycastTarget on non-interactive UI elements to reduce
+        /// GraphicRaycaster overhead. Buttons and their direct children keep raycast.
+        /// </summary>
+        private static int DisableUnnecessaryRaycastTargets(Transform root)
+        {
+            int count = 0;
+            string[] nonInteractive = {
+                "Background", "Path", "Star", "ZoneName", "GlowEffect",
+                "LockIcon", "LevelNumber", "DishName", "CityName",
+                "Backdrop", "Decoration", "Prop", "Line"
+            };
+
+            foreach (var img in root.GetComponentsInChildren<Image>(true))
+            {
+                // Skip buttons and their immediate Image (the button visual)
+                if (img.GetComponent<Button>() != null) continue;
+                var parentButton = img.transform.parent?.GetComponent<Button>();
+                if (parentButton != null && img.transform.parent == img.transform.parent) continue;
+
+                bool shouldDisable = false;
+                foreach (var pattern in nonInteractive)
+                {
+                    if (img.gameObject.name.Contains(pattern))
+                    {
+                        shouldDisable = true;
+                        break;
+                    }
+                }
+
+                // Also disable on star images (small, not tappable)
+                if (img.gameObject.name.StartsWith("Star"))
+                    shouldDisable = true;
+
+                if (shouldDisable && img.raycastTarget)
+                {
+                    img.raycastTarget = false;
+                    count++;
+                }
+            }
+
+            // Disable raycast on all TMP texts (none are interactive)
+            if (TmpType != null)
+            {
+                foreach (var comp in root.GetComponentsInChildren(TmpType, true))
+                {
+                    var graphic = comp as UnityEngine.UI.Graphic;
+                    if (graphic != null && graphic.raycastTarget)
+                    {
+                        graphic.raycastTarget = false;
+                        count++;
+                    }
+                }
+            }
+
+            // Legacy Text components too
+            foreach (var txt in root.GetComponentsInChildren<Text>(true))
+            {
+                if (txt.raycastTarget)
+                {
+                    txt.raycastTarget = false;
+                    count++;
+                }
+            }
+
+            return count;
+        }
     }
 }

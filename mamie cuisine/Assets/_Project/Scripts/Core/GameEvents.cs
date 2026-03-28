@@ -196,7 +196,7 @@ namespace MamieCuisine.Core
         {
             /// <summary>The level number where failure occurred.</summary>
             public int LevelNumber;
-            /// <summary>Which stage failed: "Market", "Kitchen", or "Beverage".</summary>
+            /// <summary>Which stage failed: "Market" or "Kitchen".</summary>
             public string StageName;
             /// <summary>Reason for failure (e.g., "FireExtinguished", "NoMoves", "BudgetDepleted").</summary>
             public string FailReason;
@@ -430,16 +430,30 @@ namespace MamieCuisine.Core
         #region Stage Transition Events
 
         /// <summary>
-        /// Fired when a stage begins (market, kitchen, or beverage).
+        /// Fired when a stage begins (market or kitchen).
         /// Published by: StageManager
         /// Consumed by: UIManager, GridEngine, AudioManager, all stage-specific systems.
         /// </summary>
         public struct StageStartedEvent
         {
-            /// <summary>Stage type: "Market", "Kitchen", or "Beverage".</summary>
+            /// <summary>Stage type: "Market" or "Kitchen".</summary>
             public string StageType;
             /// <summary>The level number this stage belongs to.</summary>
             public int LevelNumber;
+        }
+
+        /// <summary>
+        /// Fired when the last dish is produced, just before the kitchen ends.
+        /// Triggers slow-motion and celebration VFX/UI.
+        /// Published by: KitchenGameManager
+        /// Consumed by: UIManager (celebration overlay), VFXManager, AudioManager.
+        /// </summary>
+        public struct DishTargetCelebrationEvent
+        {
+            /// <summary>Name of the completed dish.</summary>
+            public string DishName;
+            /// <summary>Final score at the moment of completion.</summary>
+            public int FinalScore;
         }
 
         /// <summary>
@@ -449,7 +463,7 @@ namespace MamieCuisine.Core
         /// </summary>
         public struct StageEndedEvent
         {
-            /// <summary>Stage type: "Market", "Kitchen", or "Beverage".</summary>
+            /// <summary>Stage type: "Market" or "Kitchen".</summary>
             public string StageType;
             /// <summary>Whether the stage was completed successfully.</summary>
             public bool IsSuccess;
@@ -457,42 +471,6 @@ namespace MamieCuisine.Core
             public int StarsEarned;
             /// <summary>Score earned in this stage.</summary>
             public int Score;
-        }
-
-        #endregion
-
-        #region Beverage Events
-
-        public struct LiquidLevelChangedEvent
-        {
-            public float CurrentLevel;
-            public int SubmergedRows;
-            public int TotalRows;
-        }
-
-        public struct RecipeProgressEvent
-        {
-            public string IngredientName;
-            public int CurrentCount;
-            public int TargetCount;
-            public float OverallProgress;
-        }
-
-        public struct FaucetFrozenEvent
-        {
-            public bool IsFrozen;
-            public float Duration;
-        }
-
-        public struct BeverageRecipeCompleteEvent
-        {
-            public string BeverageName;
-            public float LiquidLevelAtCompletion;
-        }
-
-        public struct BeverageScoreChangedEvent
-        {
-            public int NewScore;
         }
 
         #endregion
@@ -509,6 +487,13 @@ namespace MamieCuisine.Core
             /// <summary>True if the game is now paused, false if resumed.</summary>
             public bool IsPaused;
         }
+
+        /// <summary>
+        /// Fired when the player requests to restart the current level (e.g. from pause menu).
+        /// Published by: PauseMenuUI
+        /// Consumed by: LevelFlowManager (calls RetryLevel).
+        /// </summary>
+        public struct LevelRetryRequestedEvent { }
 
         #endregion
 
@@ -634,16 +619,26 @@ namespace MamieCuisine.Core
         }
 
         /// <summary>
-        /// Fired when a legendary ingredient is activated during kitchen gameplay.
-        /// Published by: KitchenGameManager
-        /// Consumed by: UIManager (VFX), AudioManager, FireGaugeManager.
+        /// Fired when a player swap completes. Used by turn-counter power-ups (OeilDeMamie).
         /// </summary>
-        public struct LegendaryActivatedEvent
+        public struct SwapCompletedEvent { }
+
+        /// <summary>
+        /// Fired when a timed power-up's timer updates. Consumed by UI for timer display.
+        /// </summary>
+        public struct PowerUpTimerUpdateEvent
         {
-            /// <summary>Type of legendary: "Adjovan", "Kankankan", "SelDuVillage".</summary>
-            public string LegendaryType;
-            /// <summary>Duration in seconds (0 for instant effects like Adjovan).</summary>
-            public float Duration;
+            public string PowerUpType;
+            public float RemainingTime;
+            public float TotalDuration;
+        }
+
+        /// <summary>
+        /// Fired when a timed/counter power-up deactivates. Consumed by UI for cleanup.
+        /// </summary>
+        public struct PowerUpDeactivatedEvent
+        {
+            public string PowerUpType;
         }
 
         /// <summary>
@@ -773,10 +768,14 @@ namespace MamieCuisine.Core
         /// </summary>
         public struct DeadlockShuffleEvent
         {
-            /// <summary>Number of shuffles performed so far (1-based).</summary>
+            /// <summary>Number of shuffles performed so far (1-based, excludes the free shuffle).</summary>
             public int ShuffleCount;
             /// <summary>Maximum shuffles before failure.</summary>
             public int MaxShuffles;
+            /// <summary>True if this shuffle is the free "Coup de Main de Mamie" shuffle.</summary>
+            public bool IsFreeShuffle;
+            /// <summary>True if this is the last paid shuffle before game over.</summary>
+            public bool IsLastChance;
         }
 
         /// <summary>
@@ -786,7 +785,7 @@ namespace MamieCuisine.Core
         /// </summary>
         public struct StageStarsCalculatedEvent
         {
-            /// <summary>Stage type ("Market", "Kitchen", "Beverage").</summary>
+            /// <summary>Stage type ("Market", "Kitchen").</summary>
             public string StageType;
             /// <summary>Stars earned (0-3).</summary>
             public int Stars;
@@ -991,7 +990,7 @@ namespace MamieCuisine.Core
         /// </summary>
         public struct MusicContextChangedEvent
         {
-            /// <summary>"Menu", "Market", "Kitchen", "Beverage", "Victory", "Defeat".</summary>
+            /// <summary>"Menu", "Market", "Kitchen", "Victory", "Defeat".</summary>
             public string Context;
             /// <summary>Crossfade duration in seconds.</summary>
             public float CrossfadeDuration;
@@ -1270,6 +1269,23 @@ namespace MamieCuisine.Core
 
         #endregion
 
+        #region Sprint 19 - Star Progress Events
+
+        /// <summary>
+        /// Fired every 0.5s during the Kitchen phase with current star-tracking metrics.
+        /// Published by: KitchenGameManager
+        /// Consumed by: StarProgressUI (real-time star HUD).
+        /// </summary>
+        public struct StarProgressUpdatedEvent
+        {
+            /// <summary>Time-weighted average fire gauge value so far (0-100).</summary>
+            public float AverageFireValue;
+            /// <summary>Number of cascade chains with depth >= 3 so far.</summary>
+            public int CascadeX3Count;
+        }
+
+        #endregion
+
         #region VFX Events
 
         /// <summary>
@@ -1298,6 +1314,60 @@ namespace MamieCuisine.Core
             public int CascadeDepth;
             /// <summary>Whether the cascade has ended (reset glow).</summary>
             public bool IsEnded;
+        }
+
+        #endregion
+
+        #region Map Screen Events (World-Class Map Upgrade)
+
+        /// <summary>
+        /// Fired when the map screen is shown or hidden.
+        /// Published by: MapScreenManager
+        /// Consumed by: UIManager, AudioManager (map ambient music).
+        /// </summary>
+        public struct MapScreenEvent
+        {
+            /// <summary>True if the map screen is now showing, false if hiding.</summary>
+            public bool IsShowing;
+        }
+
+        /// <summary>
+        /// Fired when the player scrolls or navigates to a different zone on the map.
+        /// Published by: CoteIvoireMapUI (scroll/snap system)
+        /// Consumed by: MapZoneLabelUI, MapBackgroundUI, AudioManager (zone ambient change).
+        /// </summary>
+        public struct MapZoneChangedEvent
+        {
+            /// <summary>Index of the zone the player was previously viewing.</summary>
+            public int PreviousZoneIndex;
+            /// <summary>Index of the zone the player is now viewing.</summary>
+            public int NewZoneIndex;
+        }
+
+        /// <summary>
+        /// Fired when a star reveal animation should play on a map node (after level completion).
+        /// Published by: MapNodeUI (star animation sequence)
+        /// Consumed by: MapParticleController, AudioManager (star ding SFX).
+        /// </summary>
+        public struct MapStarRevealedEvent
+        {
+            /// <summary>Level number of the node where the star is revealed.</summary>
+            public int NodeLevel;
+            /// <summary>Which star is being revealed (0, 1, or 2 for first, second, third).</summary>
+            public int StarIndex;
+        }
+
+        /// <summary>
+        /// Fired when all levels in a zone are completed (all nodes have at least 1 star).
+        /// Published by: MapZoneController
+        /// Consumed by: MapZoneCelebrationUI, AudioManager (fanfare), AnalyticsManager.
+        /// </summary>
+        public struct MapZoneCompletedEvent
+        {
+            /// <summary>Index of the completed zone.</summary>
+            public int ZoneIndex;
+            /// <summary>Total stars earned across all levels in this zone.</summary>
+            public int TotalStarsInZone;
         }
 
         #endregion

@@ -1,7 +1,9 @@
 {
     "name": "MamieCuisine.Utils",
     "rootNamespace": "MamieCuisine.Utils",
-    "references": [],
+    "references": [
+        "Unity.TextMeshPro"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

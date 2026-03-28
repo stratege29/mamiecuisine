@@ -25,6 +25,7 @@ namespace MamieCuisine.Gameplay
         [SerializeField] private GameObject _recapScreen;
         [SerializeField] private GameObject _flyAnimatorObject;
         [SerializeField] private GameObject _activeBonusUIObject;
+        [SerializeField] private GameObject _midGamePopupObject;
 
         [Header("Market Settings")]
         [SerializeField] private bool _autoInitialize = true;
@@ -46,8 +47,12 @@ namespace MamieCuisine.Gameplay
         private BasketManager _basketManager;
         private BudgetManager _budgetManager;
 
-        // Power-up
-        private IPowerUp _equippedPowerUp;
+        // Power-ups (3 unified slots, no legendaries)
+        private IPowerUp[] _equippedPowerUps = new IPowerUp[3];
+
+        // Deadlock
+        private int _shuffleCount;
+        private bool _hasUsedFreeShuffle;
 
         // State
         private bool _isMarketActive;
@@ -66,17 +71,43 @@ namespace MamieCuisine.Gameplay
         public System.Action OnRecapContinueClicked;
 
         /// <summary>
-        /// Sets the equipped power-up before initialization.
+        /// Sets the equipped power-ups before initialization (3 unified slots, no legendaries).
         /// Called by LevelFlowManager after PowerUpSelection phase.
         /// </summary>
-        public void SetEquippedPowerUp(IPowerUp powerUp)
+        public void SetEquippedPowerUps(IPowerUp[] powerUps)
         {
-            _equippedPowerUp = powerUp;
+            for (int i = 0; i < _equippedPowerUps.Length; i++)
+                _equippedPowerUps[i] = (powerUps != null && i < powerUps.Length) ? powerUps[i] : null;
         }
 
         private void Start()
         {
             if (_autoInitialize) InitializeMarket();
+        }
+
+        private void OnEnable()
+        {
+            GameEvents.Subscribe<GameEvents.PauseStateChangedEvent>(OnPauseStateChanged);
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.Unsubscribe<GameEvents.PauseStateChangedEvent>(OnPauseStateChanged);
+        }
+
+        private void OnPauseStateChanged(GameEvents.PauseStateChangedEvent evt)
+        {
+            if (!_isMarketActive) return;
+
+            if (evt.IsPaused)
+            {
+                if (_gridController != null) _gridController.LockInput();
+            }
+            else
+            {
+                if (_gridController != null && !_isProcessingCascade)
+                    _gridController.UnlockInput();
+            }
         }
 
         /// <summary>
@@ -195,7 +226,10 @@ namespace MamieCuisine.Gameplay
                 _cascadeController.OnTilesDestroyed += OnTilesDestroyed;
                 _cascadeController.OnCascadeComplete += OnCascadeComplete;
 
-                // Subscribe to swap events
+                // Unsubscribe first to prevent handler accumulation across levels
+                // (EndMarket does not unsubscribe, so without this, each level
+                // adds another handler → duplicate cascade processing → grid corruption)
+                _gridController.OnValidSwapComplete -= OnSwapComplete;
                 _gridController.OnValidSwapComplete += OnSwapComplete;
             }
 
@@ -240,6 +274,13 @@ namespace MamieCuisine.Gameplay
 
             // Move-based: UpdateCountdown is a no-op but kept for API compatibility
             _budgetManager.UpdateCountdown(Time.deltaTime);
+
+            // Tick timed power-ups each frame
+            for (int i = 0; i < _equippedPowerUps.Length; i++)
+            {
+                if (_equippedPowerUps[i] != null && _equippedPowerUps[i].IsActive)
+                    _equippedPowerUps[i].Update(Time.deltaTime);
+            }
         }
 
         /// <summary>
@@ -301,10 +342,23 @@ namespace MamieCuisine.Gameplay
             // Lock input during cascade processing (queues will buffer swipes)
             _gridController.LockInput();
 
-            // Process cascades (destroy → gravity → spawn → repeat)
-            yield return StartCoroutine(_cascadeController.ProcessCascades());
+            try
+            {
+                // Process cascades (destroy → gravity → spawn → repeat)
+                yield return StartCoroutine(_cascadeController.ProcessCascades());
+            }
+            finally
+            {
+                _isProcessingCascade = false;
+            }
 
-            _isProcessingCascade = false;
+            // Deadlock detection after cascades
+            if (_isMarketActive && _gridController != null &&
+                !MatchDetector.HasAnyValidMove(_gridController.GridData))
+            {
+                Debug.Log("[MarketGameManager] Deadlock detected! Shuffling...");
+                yield return StartCoroutine(ResolveMarketDeadlock());
+            }
 
             // Unlock input and process any queued swipes
             _gridController.UnlockInput();
@@ -478,30 +532,37 @@ namespace MamieCuisine.Gameplay
 
         #region Power-Up Activation
 
-        private void OnActivePowerUpClicked()
-        {
-            if (_equippedPowerUp == null || !_isMarketActive) return;
+        /// <summary>Currently activated slot index (for targeting callbacks).</summary>
+        private int _activeSlotIndex = -1;
 
-            if (_equippedPowerUp.RequiresTargeting)
+        private void OnPowerUpSlotClicked(int slotIndex)
+        {
+            if (!_isMarketActive || slotIndex < 0 || slotIndex >= _equippedPowerUps.Length) return;
+
+            var powerUp = _equippedPowerUps[slotIndex];
+            if (powerUp == null) return;
+
+            if (powerUp.RequiresTargeting)
             {
+                _activeSlotIndex = slotIndex;
                 _gridController.EnterTargetingMode(
-                    _equippedPowerUp.TargetCount,
+                    powerUp.TargetCount,
                     OnTargetingComplete);
 
-                Debug.Log($"[MarketGameManager] Entering targeting mode for {_equippedPowerUp.DisplayName} ({_equippedPowerUp.TargetCount} target(s))");
+                Debug.Log($"[MarketGameManager] Entering targeting mode for {powerUp.DisplayName} (slot {slotIndex}, {powerUp.TargetCount} target(s))");
             }
             else
             {
                 var context = BuildMarketPowerUpContext();
-                bool activated = _equippedPowerUp.Activate(context);
+                bool activated = powerUp.Activate(context);
 
                 if (activated)
                 {
-                    Debug.Log($"[MarketGameManager] Activated power-up: {_equippedPowerUp.DisplayName}");
+                    Debug.Log($"[MarketGameManager] Activated power-up: {powerUp.DisplayName} (slot {slotIndex})");
                     UpdateActivationUI();
 
                     // Highlight tiles for hint power-ups (Oeil de Mamie)
-                    if (_equippedPowerUp.PowerUpType == PowerUpType.OeilDeMamie && _gridController != null)
+                    if (powerUp.PowerUpType == PowerUpType.OeilDeMamie && _gridController != null)
                     {
                         var bestMove = OeilDeMamieEffect.GetLastHighlightPositions();
                         if (bestMove != null)
@@ -510,8 +571,8 @@ namespace MamieCuisine.Gameplay
                         }
                     }
 
-                    // Refresh sprites after Melangeur shuffle
-                    if (_equippedPowerUp.PowerUpType == PowerUpType.Melangeur && _gridController != null)
+                    // Refresh sprites after LoucheDeMamie shuffle
+                    if (powerUp.PowerUpType == PowerUpType.LoucheDeMamie && _gridController != null)
                     {
                         _gridController.RefreshAllTileSprites();
                     }
@@ -521,39 +582,48 @@ namespace MamieCuisine.Gameplay
 
         private void OnTargetingComplete(Vector2Int[] targets)
         {
-            if (_equippedPowerUp == null) return;
+            if (_activeSlotIndex < 0 || _activeSlotIndex >= _equippedPowerUps.Length) return;
+
+            var powerUp = _equippedPowerUps[_activeSlotIndex];
+            if (powerUp == null) return;
 
             var context = BuildMarketPowerUpContext();
-            bool activated = _equippedPowerUp.ActivateWithTargets(context, targets);
+            bool activated = powerUp.ActivateWithTargets(context, targets);
 
             if (activated)
             {
-                Debug.Log($"[MarketGameManager] Targeting power-up {_equippedPowerUp.DisplayName} applied on {targets.Length} target(s).");
+                Debug.Log($"[MarketGameManager] Targeting power-up {powerUp.DisplayName} (slot {_activeSlotIndex}) applied on {targets.Length} target(s).");
                 UpdateActivationUI();
 
                 // Sync visual state based on power-up type
-                if (_equippedPowerUp.PowerUpType == PowerUpType.Pilon)
+                if (powerUp.PowerUpType == PowerUpType.PilonDestructeur)
                 {
-                    // Pilon: destroy tile view, then cascade
+                    // PilonDestructeur: destroy tile view, then cascade
                     StartCoroutine(PilonPostActivation(targets[0]));
-                }
-                else if (_equippedPowerUp.PowerUpType == PowerUpType.MainDeMamie && targets.Length >= 2)
-                {
-                    // MainDeMamie: animate swap, then cascade
-                    StartCoroutine(MainDeMamiePostActivation(targets[0], targets[1]));
                 }
                 else
                 {
                     StartCoroutine(ProcessSwapCascades());
                 }
             }
+
+            _activeSlotIndex = -1;
         }
 
-        private IEnumerator PilonPostActivation(Vector2Int pos)
+        private IEnumerator PilonPostActivation(Vector2Int center)
         {
-            var coroutine = _gridController.DestroyTileView(pos);
-            if (coroutine != null)
-                yield return coroutine;
+            // Destroy all tile views in the 3x3 zone (PilonDestructeurEffect already cleared GridData)
+            int radius = GameConstants.PILON_DESTRUCTEUR_RADIUS;
+            for (int dx = -radius; dx <= radius; dx++)
+            {
+                for (int dy = -radius; dy <= radius; dy++)
+                {
+                    var pos = new Vector2Int(center.x + dx, center.y + dy);
+                    var coroutine = _gridController.DestroyTileView(pos);
+                    if (coroutine != null)
+                        yield return coroutine;
+                }
+            }
             yield return StartCoroutine(ProcessSwapCascades());
         }
 
@@ -590,36 +660,50 @@ namespace MamieCuisine.Gameplay
             {
                 GridController = _gridController,
                 GridData = _gridController != null ? _gridController.GridData : null,
+                GridView = _gridController != null ? _gridController.GetComponent<GridView>() : null,
                 BudgetManager = _budgetManager,
-                BasketManager = _basketManager
+                BasketManager = _basketManager,
+                CurrentStageType = "Market"
             };
         }
 
         private void UpdateActivationUI()
         {
-            if (_activeBonusUIObject != null && _equippedPowerUp != null)
-            {
-                _activeBonusUIObject.SendMessage("UpdateSlotUses",
-                    new int[] { 0, _equippedPowerUp.RemainingUses },
-                    SendMessageOptions.DontRequireReceiver);
-            }
+            if (_activeBonusUIObject == null) return;
+
+            var uses = new int[_equippedPowerUps.Length];
+            for (int i = 0; i < _equippedPowerUps.Length; i++)
+                uses[i] = _equippedPowerUps[i] != null ? _equippedPowerUps[i].RemainingUses : 0;
+
+            _activeBonusUIObject.SendMessage("UpdateSlotUses", uses,
+                SendMessageOptions.DontRequireReceiver);
         }
 
         private PowerUpSlotsConfig BuildSlotsConfig()
         {
-            var config = new PowerUpSlotsConfig { Slots = new SlotData[4] };
+            var config = new PowerUpSlotsConfig { Slots = new SlotData[Utils.GameConstants.POWERUP_SLOT_COUNT] };
 
-            if (_equippedPowerUp != null)
+            for (int i = 0; i < _equippedPowerUps.Length; i++)
             {
-                config.Slots[0] = new SlotData
+                if (_equippedPowerUps[i] != null)
                 {
-                    Name = _equippedPowerUp.DisplayName,
-                    Icon = Data.PowerUpTypeHelper.GetIcon(_equippedPowerUp.PowerUpType),
-                    MaxUses = _equippedPowerUp.IsPassive ? 0 : _equippedPowerUp.RemainingUses,
-                    IsActive = !_equippedPowerUp.IsPassive,
-                    OnTap = OnActivePowerUpClicked,
-                    EffectDescription = GetPowerUpDescription(_equippedPowerUp.PowerUpType)
-                };
+                    var pu = _equippedPowerUps[i];
+                    int slotIdx = i;
+                    config.Slots[i] = new SlotData
+                    {
+                        Name = pu.DisplayName,
+                        Icon = Data.PowerUpTypeHelper.GetIcon(pu.PowerUpType),
+                        MaxUses = pu.RemainingUses,
+                        IsActive = pu.RemainingUses > 0,
+                        OnTap = () => OnPowerUpSlotClicked(slotIdx),
+                        EffectDescription = Data.PowerUpTypeHelper.GetDescription(pu.PowerUpType)
+                    };
+                }
+                else
+                {
+                    int slotIdx = i;
+                    config.Slots[i] = new SlotData { OnEmptySlotTap = (idx) => OnEmptySlotTapped(slotIdx) };
+                }
             }
 
             return config;
@@ -627,18 +711,217 @@ namespace MamieCuisine.Gameplay
 
         private static string GetPowerUpDescription(Data.PowerUpType type)
         {
-            return type switch
-            {
-                Data.PowerUpType.PoussePousse => $"+{Utils.GameConstants.POUSSE_POUSSE_BONUS_SECONDS} moves!",
-                Data.PowerUpType.PanierDAvance => "+1 de chaque ingredient!",
-                Data.PowerUpType.OeilDeMamie => "Montre le meilleur coup",
-                Data.PowerUpType.Pilon => "Detruit 1 tuile au choix",
-                Data.PowerUpType.MainDeMamie => "Echange 2 tuiles",
-                _ => $"{Data.PowerUpTypeHelper.GetDisplayName(type)} actif!"
-            };
+            return Data.PowerUpTypeHelper.GetDescription(type);
         }
 
         #endregion
+
+        #region Mid-Game Power-Up Purchase
+
+        /// <summary>
+        /// Called when the player taps an empty power-up slot during gameplay.
+        /// Pauses the market, shows the purchase popup, and resumes on close.
+        /// </summary>
+        private void OnEmptySlotTapped(int slotIndex)
+        {
+            if (!_isMarketActive || _isProcessingCascade) return;
+
+            Debug.Log($"[MarketGameManager] Empty slot {slotIndex} tapped. Opening mid-game popup...");
+
+            // Find or auto-create the popup
+            if (_midGamePopupObject == null)
+                _midGamePopupObject = FindMidGamePopupInParent("MarketHud");
+
+            if (_midGamePopupObject == null)
+            {
+                var canvas = _activeBonusUIObject != null
+                    ? _activeBonusUIObject.GetComponentInParent<Canvas>()
+                    : FindAnyObjectByType<Canvas>();
+                if (canvas != null)
+                    _midGamePopupObject = MidGamePopupFactory.CreateRuntimePopup(canvas.transform);
+            }
+
+            if (_midGamePopupObject == null)
+            {
+                Debug.LogWarning("[MarketGameManager] Cannot create MidGamePowerUpPopup — no Canvas found.");
+                return;
+            }
+
+            // Lock input ONLY after popup is confirmed available
+            if (_gridController != null) _gridController.LockInput();
+
+            var popup = _midGamePopupObject.GetComponent<MonoBehaviour>();
+            if (popup == null)
+            {
+                Debug.LogError("[MarketGameManager] MidGamePowerUpPopupUI component missing on popup object!");
+                if (_gridController != null) _gridController.UnlockInput();
+                return;
+            }
+
+            // Activate first — SendMessage doesn't work on inactive GameObjects
+            _midGamePopupObject.SetActive(true);
+
+            var args = new MidGamePopupArgs("Market", slotIndex, OnMidGamePurchaseComplete, OnMidGamePopupClosed);
+            _midGamePopupObject.SendMessage("Show", args, SendMessageOptions.DontRequireReceiver);
+
+            Debug.Log($"[MarketGameManager] Mid-game popup opened for slot {slotIndex}");
+        }
+
+        private void OnMidGamePurchaseComplete(Data.PowerUpType type, int slotIndex)
+        {
+            // Create and equip the purchased power-up
+            var newPowerUp = PowerUpFactory.Create(type);
+            if (newPowerUp == null) return;
+
+            if (slotIndex >= 0 && slotIndex < _equippedPowerUps.Length)
+                _equippedPowerUps[slotIndex] = newPowerUp;
+
+            // Reconfigure HUD to show the newly equipped power-up
+            if (_activeBonusUIObject != null)
+            {
+                var slotsConfig = BuildSlotsConfig();
+                _activeBonusUIObject.SendMessage("ConfigureSlots", slotsConfig,
+                    SendMessageOptions.DontRequireReceiver);
+            }
+
+            // Trigger "PowerUpAchat" Mamie dialogue
+            GameEvents.Publish(new GameEvents.PowerUpActivatedEvent
+            {
+                PowerUpType = "MidGamePurchase_" + type,
+                Position = Vector2Int.zero,
+                AffectedPositions = null,
+                IsMegaCombo = false
+            });
+
+            Debug.Log($"[MarketGameManager] Mid-game equipped: {newPowerUp.DisplayName} (slot {slotIndex})");
+        }
+
+        private void OnMidGamePopupClosed()
+        {
+            // Resume: unlock grid input
+            if (_gridController != null && _isMarketActive)
+                _gridController.UnlockInput();
+        }
+
+        private GameObject FindMidGamePopupInParent(string canvasNamePrefix)
+        {
+            var allTransforms = FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var rt in allTransforms)
+            {
+                if (rt.name != "MidGamePowerUpPopup") continue;
+                Transform parent = rt.parent;
+                while (parent != null)
+                {
+                    if (parent.name.Contains(canvasNamePrefix))
+                        return rt.gameObject;
+                    parent = parent.parent;
+                }
+            }
+            return null;
+        }
+
+        #endregion
+
+        /// <summary>
+        /// Resolves a market deadlock by shuffling all movable tiles.
+        /// Free first shuffle (Coup de Main de Mamie), then paid shuffles up to max.
+        /// </summary>
+        private IEnumerator ResolveMarketDeadlock()
+        {
+            bool resolved = false;
+            int maxAttempts = GameConstants.DEADLOCK_MAX_SHUFFLES + 1; // +1 for free shuffle
+
+            while (!resolved && _isMarketActive)
+            {
+                bool isFreeShuffle = GameConstants.DEADLOCK_FREE_FIRST_SHUFFLE && !_hasUsedFreeShuffle;
+
+                if (!isFreeShuffle && _shuffleCount >= GameConstants.DEADLOCK_MAX_SHUFFLES)
+                {
+                    Debug.LogWarning("[MarketGameManager] Max shuffles exhausted. Ending market.");
+                    EndMarket(MarketEndReason.BudgetDepleted);
+                    yield break;
+                }
+
+                if (isFreeShuffle)
+                {
+                    _hasUsedFreeShuffle = true;
+                    Debug.Log("[MarketGameManager] Free shuffle (Coup de Main de Mamie!)");
+                }
+                else
+                {
+                    _shuffleCount++;
+                    Debug.Log($"[MarketGameManager] Paid shuffle {_shuffleCount}/{GameConstants.DEADLOCK_MAX_SHUFFLES}");
+                }
+
+                // Publish event for SFX/UI
+                GameEvents.Publish(new GameEvents.DeadlockShuffleEvent
+                {
+                    ShuffleCount = _shuffleCount,
+                    MaxShuffles = GameConstants.DEADLOCK_MAX_SHUFFLES,
+                    IsFreeShuffle = isFreeShuffle,
+                    IsLastChance = !isFreeShuffle && _shuffleCount >= GameConstants.DEADLOCK_MAX_SHUFFLES
+                });
+
+                // Shuffle all movable tiles
+                ShuffleMarketGrid(_gridController.GridData);
+                _gridController.RefreshAllTileSprites();
+
+                // Brief pause for visual feedback
+                yield return new WaitForSeconds(GameConstants.DEADLOCK_SHUFFLE_DURATION);
+
+                resolved = MatchDetector.HasAnyValidMove(_gridController.GridData);
+
+                if (!resolved)
+                    Debug.LogWarning("[MarketGameManager] Still deadlocked after shuffle.");
+            }
+
+            if (resolved)
+                Debug.Log("[MarketGameManager] Deadlock resolved!");
+        }
+
+        /// <summary>
+        /// Fisher-Yates shuffle of all movable (non-blocker) tiles on the grid.
+        /// Does not inject new tiles, only rearranges existing ones.
+        /// </summary>
+        private static void ShuffleMarketGrid(GridData grid)
+        {
+            var tiles = new List<Tile>();
+            var positions = new List<Vector2Int>();
+
+            for (int col = 0; col < grid.Cols; col++)
+            {
+                for (int row = 0; row < grid.Rows; row++)
+                {
+                    var tile = grid.GetTile(col, row) as Tile;
+                    if (tile == null) continue;
+                    if (tile.IsBlocker) continue;
+
+                    tiles.Add(tile);
+                    positions.Add(new Vector2Int(col, row));
+                }
+            }
+
+            if (tiles.Count <= 1) return;
+
+            // Fisher-Yates shuffle of tile list
+            for (int i = tiles.Count - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                var temp = tiles[i];
+                tiles[i] = tiles[j];
+                tiles[j] = temp;
+            }
+
+            // Write shuffled tiles back to grid
+            for (int i = 0; i < positions.Count; i++)
+            {
+                var pos = positions[i];
+                tiles[i].GridPosition = pos;
+                grid.SetTile(pos.x, pos.y, tiles[i]);
+            }
+
+            Debug.Log($"[MarketGameManager] Shuffled {tiles.Count} tiles across {positions.Count} positions.");
+        }
 
         private void OnBasketFull()
         {
@@ -666,7 +949,12 @@ namespace MamieCuisine.Gameplay
                 _activeBonusUIObject.SendMessage("HideAll", null, SendMessageOptions.DontRequireReceiver);
 
             if (_gridController != null)
+            {
                 _gridController.LockInput();
+                _gridController.OnValidSwapComplete -= OnSwapComplete;
+            }
+
+            _isProcessingCascade = false;
 
             Debug.Log($"[MarketGameManager] Market ended: {reason}");
             Debug.Log(_basketManager.GetSummary());
@@ -719,8 +1007,15 @@ namespace MamieCuisine.Gameplay
             if (_gridController != null)
                 _gridController.OnValidSwapComplete -= OnSwapComplete;
 
-            _equippedPowerUp?.OnStageEnd();
-            _equippedPowerUp = null;
+            for (int i = 0; i < _equippedPowerUps.Length; i++)
+            {
+                _equippedPowerUps[i]?.Deactivate();
+                _equippedPowerUps[i]?.OnStageEnd();
+                _equippedPowerUps[i] = null;
+            }
+
+            _shuffleCount = 0;
+            _hasUsedFreeShuffle = false;
 
             _recipeIngredients = null;
             _parasiteIngredients = null;

@@ -238,9 +238,9 @@ namespace MamieCuisine.Gameplay
             transform.localScale = _baseScale;
             float b = _baseScale.x;
             Sequence sq = DOTween.Sequence();
-            sq.Append(transform.DOScale(new Vector3(b * 1.25f, b * 0.75f, 1f), 0.1f).SetEase(Ease.OutQuad));
-            sq.Append(transform.DOScale(new Vector3(b * 0.75f, b * 1.25f, 1f), 0.2f).SetEase(Ease.OutBack));
-            sq.Append(transform.DOScale(_baseScale,                            0.15f).SetEase(Ease.OutQuad));
+            sq.Append(transform.DOScale(new Vector3(b * 1.25f, b * 0.75f, 1f), 0.06f).SetEase(Ease.OutQuad));
+            sq.Append(transform.DOScale(new Vector3(b * 0.75f, b * 1.25f, 1f), 0.11f).SetEase(Ease.OutBack));
+            sq.Append(transform.DOScale(_baseScale,                            0.08f).SetEase(Ease.OutQuad));
             sq.SetAutoKill(true);
             _scaleTween = sq;
         }

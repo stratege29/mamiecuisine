@@ -6,7 +6,7 @@ namespace MamieCuisine.UI
     /// <summary>
     /// Runtime factory that creates the PowerUpSlotsHUD hierarchy programmatically.
     /// Used as fallback when the Editor script hasn't been run or the prefab is missing.
-    /// Creates 4 slots (64x64) in a HorizontalLayoutGroup anchored at the bottom.
+    /// Creates 3 slots (64x64) in a HorizontalLayoutGroup anchored at the bottom.
     /// </summary>
     public static class PowerUpSlotsHUDFactory
     {
@@ -36,9 +36,9 @@ namespace MamieCuisine.UI
 
             var hud = root.AddComponent<PowerUpSlotsHUD>();
 
-            // Create 4 slots
-            var slots = new PowerUpSlotView[4];
-            for (int i = 0; i < 4; i++)
+            // Create 3 slots
+            var slots = new PowerUpSlotView[3];
+            for (int i = 0; i < 3; i++)
             {
                 slots[i] = CreateSlot(root.transform, i);
             }
@@ -49,7 +49,7 @@ namespace MamieCuisine.UI
             if (slotsField != null)
                 slotsField.SetValue(hud, slots);
 
-            Debug.Log("[PowerUpSlotsHUDFactory] Created PowerUpSlotsHUD with 4 slots at runtime");
+            Debug.Log("[PowerUpSlotsHUDFactory] Created PowerUpSlotsHUD with 3 slots at runtime");
             return hud;
         }
 

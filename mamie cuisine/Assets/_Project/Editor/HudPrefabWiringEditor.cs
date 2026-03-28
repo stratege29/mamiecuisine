@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace MamieCuisine.Editor
 {
     /// <summary>
-    /// Unified editor tool that builds and wires all 3 HUD canvases (Market, Kitchen, Beverage)
+    /// Unified editor tool that builds and wires all 2 HUD canvases (Market, Kitchen)
     /// with placeholder visuals matching the final design layout.
     ///
     /// Menu: Mamie Cuisine / HUD / ...
@@ -38,11 +38,6 @@ namespace MamieCuisine.Editor
         private static readonly Color COL_GLOW          = new(1.00f, 0.65f, 0.10f, 0.00f);
         private static readonly Color COL_FLAME         = new(1.00f, 0.45f, 0.05f, 1.00f);
         private static readonly Color COL_MARKER        = new(1.00f, 1.00f, 1.00f, 0.50f);
-
-        // Liquid gauge palette
-        private static readonly Color COL_LIQUID_BAR_BG = new(0.10f, 0.15f, 0.25f, 0.90f);
-        private static readonly Color COL_LIQUID_FILL   = new(0.20f, 0.55f, 0.90f, 1.00f); // bleu
-        private static readonly Color COL_FROZEN_BG     = new(0.10f, 0.35f, 0.65f, 0.88f);
 
         // Bonus palette
         private static readonly Color COL_MAGGI         = new(1.00f, 0.84f, 0.00f, 1.00f); // gold
@@ -74,7 +69,6 @@ namespace MamieCuisine.Editor
             int cleaned = CleanOldHudElements();
             BuildMarketHud();
             BuildKitchenHud();
-            BuildBeverageHud();
             EnsureGameFlowUI();
 
             EditorSceneManager.MarkSceneDirty(
@@ -82,10 +76,9 @@ namespace MamieCuisine.Editor
 
             EditorUtility.DisplayDialog("HUD Build Complete",
                 $"Nettoyage: {cleaned} ancien(s) objet(s) supprime(s).\n\n" +
-                "Les 3 HUD canvases ont ete construits et wires:\n\n" +
+                "Les 2 HUD canvases ont ete construits et wires:\n\n" +
                 "- MarketHud_Canvas (basket, moves, power-ups)\n" +
-                "- KitchenHud_Canvas (recipe, fire gauge, bonus, score)\n" +
-                "- BeverageHud_Canvas (recipe, liquid gauge, timer)\n\n" +
+                "- KitchenHud_Canvas (recipe, fire gauge, bonus, score)\n\n" +
                 "Sauvegardez la scene (Ctrl+S) puis testez en Play Mode.",
                 "OK");
         }
@@ -109,9 +102,9 @@ namespace MamieCuisine.Editor
         private static int CleanOldHudElements()
         {
             int count = 0;
-            string[] hudCanvases = { "MarketHud_Canvas", "KitchenHud_Canvas", "BeverageHud_Canvas" };
+            string[] hudCanvases = { "MarketHud_Canvas", "KitchenHud_Canvas" };
 
-            // ── 1. Destroy old/duplicate HUD objects not inside our 3 canvases ──
+            // ── 1. Destroy old/duplicate HUD objects not inside our 2 canvases ──
             // ONLY targets HUD elements that are now built by our editor script.
             // Does NOT touch: RecapScreen, DerniereChancePopup, FlyAnimation_Canvas,
             // IngredientFlyAnimator, ScorePopupUI — these are legitimate game UI.
@@ -134,14 +127,14 @@ namespace MamieCuisine.Editor
                 // Moves
                 "MovesCounter", "MovesText", "MovesNumber", "MovesLabel",
                 // Canvases (old sprint leftovers)
-                "Sprint10UI_Canvas", "BeverageBg_Canvas",
+                "Sprint10UI_Canvas",
                 // Legacy deprecated
                 "SharedLevelHUD",
             };
 
             // Exclude both our HUD canvases AND UICanvas (which has RecapScreen, etc.)
             string[] safeParents = {
-                "MarketHud_Canvas", "KitchenHud_Canvas", "BeverageHud_Canvas",
+                "MarketHud_Canvas", "KitchenHud_Canvas",
                 "UICanvas",
             };
 
@@ -151,10 +144,10 @@ namespace MamieCuisine.Editor
             }
 
             // ── 2. Deep-clean all children of gameplay sections ──
-            // MarketSection/KitchenSection/BeverageSection should ONLY contain
+            // MarketSection/KitchenSection should ONLY contain
             // grid controllers, game managers, and world-space game objects.
             // Any Canvas, Image, Text, TMP, or HUD component is old UI.
-            string[] sectionNames = { "MarketSection", "KitchenSection", "BeverageSection" };
+            string[] sectionNames = { "MarketSection", "KitchenSection" };
             foreach (var sectionName in sectionNames)
             {
                 var section = FindInScene(sectionName);
@@ -165,9 +158,9 @@ namespace MamieCuisine.Editor
 
             // ── 3. Clean old standalone root-level HUD objects ──
             // Search all root GameObjects for ones that have HUD scripts but
-            // aren't our 3 HUD canvases or UICanvas
+            // aren't our 2 HUD canvases or UICanvas
             string[] keepRoots = {
-                "MarketHud_Canvas", "KitchenHud_Canvas", "BeverageHud_Canvas",
+                "MarketHud_Canvas", "KitchenHud_Canvas",
                 "UICanvas", "Canvas_Map", "Canvas_RecipeBook", "Canvas_Gallery",
                 "Canvas_Subtitle", "Canvas_Hostess", "LevelFlowManager",
                 "EventSystem", "Main Camera", "Directional Light",
@@ -175,7 +168,7 @@ namespace MamieCuisine.Editor
             var hudScriptNames = new[]
             {
                 "BasketUI", "FireGaugeUI", "RecipeTrackerUI", "ActiveBonusUI",
-                "PowerUpSlotsHUD", "MarketHudUI", "KitchenHudUI", "BeverageHudUI",
+                "PowerUpSlotsHUD", "MarketHudUI", "KitchenHudUI",
                 "SharedLevelHUD", "BudgetUI",
             };
             foreach (var scriptName in hudScriptNames)
@@ -295,7 +288,7 @@ namespace MamieCuisine.Editor
 
             // Names to keep in gameplay sections (grid, game managers, VFX, etc.)
             string[] keepNames = {
-                "MarketGrid", "KitchenGrid", "BeverageGrid",
+                "MarketGrid", "KitchenGrid",
                 "TilePool", "GridView",
                 "VFX", "Particle", "Light",
                 "Manager", "Controller",
@@ -379,7 +372,7 @@ namespace MamieCuisine.Editor
 
                     // If it's NOT inside one of our HUD canvases, null it
                     if (targetGO != null && !IsChildOfAny(targetGO.transform,
-                        "MarketHud_Canvas", "KitchenHud_Canvas", "BeverageHud_Canvas"))
+                        "MarketHud_Canvas", "KitchenHud_Canvas"))
                     {
                         prop.objectReferenceValue = null;
                         changed = true;
@@ -581,108 +574,6 @@ namespace MamieCuisine.Editor
 
             MarkDirty(canvas);
             Debug.Log("[HudPrefabWiring] KitchenHud_Canvas built and wired.");
-        }
-
-        [MenuItem("Mamie Cuisine/HUD/Build Beverage HUD")]
-        public static void BuildBeverageHud()
-        {
-            if (PlayModeGuard()) return;
-            // Clean old beverage background canvas
-            DestroyAllByName("BeverageBg_Canvas");
-
-            var canvas = FindOrCreateCanvas("BeverageHud_Canvas");
-            ClearChildren(canvas.transform);
-
-            var hudUI = AddComponentByName(canvas, "BeverageHudUI");
-
-            if (canvas.GetComponent<CanvasGroup>() == null)
-                canvas.AddComponent<CanvasGroup>();
-
-            var safeArea = BuildSafeArea(canvas.transform);
-
-            // ── Header Bar ──────────────────────────────
-            var header = BuildSharedHeaderBar(safeArea.transform);
-            var centerSection = header.transform.Find("CenterSection");
-
-            MakeTMP(centerSection, "ObjectiveLabel",
-                "BOISSON  OBJECTIF  0/1", 22, COL_WHITE,
-                new Vector2(0.5f, 0.65f), new Vector2(0.5f, 0.65f),
-                Vector2.zero, new Vector2(500f, 40f));
-
-            var drinkIcon = MakeImage(centerSection, "DrinkIcon",
-                new Color(0.85f, 0.45f, 0.15f, 1f),
-                new Vector2(0.85f, 0.5f), new Vector2(0.85f, 0.5f),
-                Vector2.zero, new Vector2(40f, 40f));
-
-            // ── Recipe Panel (below header) ─────────────
-            var recipePanel = BuildBeverageRecipePanel(safeArea.transform);
-
-            // ── Stage Boss Label ────────────────────────
-            MakeTMP(safeArea.transform, "StageBossLabel",
-                "STAGE BOSS", 24, COL_CAURIS,
-                new Vector2(0.5f, 0.82f), new Vector2(0.5f, 0.82f),
-                new Vector2(0f, -10f), new Vector2(300f, 40f));
-
-            // ── Counter Container (runtime populated) ───
-            var counterContainer = MakeRect(safeArea.transform, "CounterContainer",
-                new Vector2(0.05f, 0.40f), new Vector2(0.25f, 0.75f),
-                Vector2.zero, Vector2.zero);
-            var vlg = counterContainer.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 6f;
-            vlg.childAlignment = TextAnchor.UpperCenter;
-            vlg.childControlHeight = false;
-            vlg.childControlWidth = false;
-            vlg.childForceExpandHeight = false;
-            vlg.childForceExpandWidth = false;
-
-            // ── Liquid Gauge Panel (right) ──────────────
-            var liquidGaugePanel = BuildLiquidGaugePanel(safeArea.transform);
-
-            // ── Score Display ───────────────────────────
-            var scoreText = MakeTMP(safeArea.transform, "ScoreText",
-                "0", 36, COL_CAURIS,
-                new Vector2(0.5f, 0.06f), new Vector2(0.5f, 0.06f),
-                new Vector2(0f, 80f), new Vector2(200f, 50f));
-
-            // ── Frozen Indicator ────────────────────────
-            var frozenIndicator = BuildFrozenIndicator(safeArea.transform);
-
-            // ── Power-Up Slots Bar (bottom) ─────────────
-            BuildPowerUpSlotsBar(safeArea.transform);
-
-            // ── Wire BeverageHudUI ──────────────────────
-            if (hudUI != null)
-            {
-                var so = new SerializedObject(hudUI);
-                WireField(so, "_counterContainer", counterContainer);
-                WireField(so, "_scoreText", GetTmpComponent(scoreText));
-
-                // Liquid gauge elements
-                var liquidFill = liquidGaugePanel.transform.Find("LiquidBarBg/LiquidFill");
-                if (liquidFill != null)
-                    WireField(so, "_liquidFillImage", liquidFill.GetComponent<Image>());
-
-                var dangerOverlay = liquidGaugePanel.transform.Find("DangerOverlay");
-                if (dangerOverlay != null)
-                    WireField(so, "_dangerOverlay", dangerOverlay.GetComponent<Image>());
-
-                var timerText = liquidGaugePanel.transform.Find("TimerText");
-                if (timerText != null)
-                    WireField(so, "_timerText", GetTmpComponent(timerText.gameObject));
-
-                WireField(so, "_frozenIndicator", frozenIndicator);
-
-                // Wire counter prefab (existing BeverageCounterRow.prefab)
-                var counterPrefab = FindPrefab("BeverageCounterRow");
-                if (counterPrefab != null)
-                    WireField(so, "_counterPrefab", counterPrefab);
-
-                so.ApplyModifiedProperties();
-                EditorUtility.SetDirty(hudUI);
-            }
-
-            MarkDirty(canvas);
-            Debug.Log("[HudPrefabWiring] BeverageHud_Canvas built and wired.");
         }
 
         [MenuItem("Mamie Cuisine/HUD/Ensure Game Flow UI")]
@@ -1049,15 +940,6 @@ namespace MamieCuisine.Editor
                     if (kitchenSection != null)
                         WireField(so, "_kitchenSection", kitchenSection);
 
-                    var beverageSection = FindInScene("BeverageSection");
-                    if (beverageSection != null)
-                        WireField(so, "_beverageSection", beverageSection);
-
-                    // HUD canvases
-                    var beverageHud = FindInScene("BeverageHud_Canvas");
-                    if (beverageHud != null)
-                        WireField(so, "_beverageHudCanvas", beverageHud);
-
                     // Mamie
                     var mamieDialogue = FindInScene("MamieDialogueUI");
                     if (mamieDialogue != null)
@@ -1104,7 +986,6 @@ namespace MamieCuisine.Editor
             SaveChildAsPrefab("KitchenHud_Canvas", "SafeArea/RecipeTrackerPanel", basePath + "RecipeTrackerPanel.prefab");
             SaveChildAsPrefab("KitchenHud_Canvas", "SafeArea/FireGaugePanel", basePath + "FireGaugePanel.prefab");
             SaveChildAsPrefab("KitchenHud_Canvas", "SafeArea/ActiveBonusPanel", basePath + "ActiveBonusPanel.prefab");
-            SaveChildAsPrefab("BeverageHud_Canvas", "SafeArea/LiquidGaugePanel", basePath + "LiquidGaugePanel.prefab");
 
             AssetDatabase.Refresh();
             Debug.Log("[HudPrefabWiring] Shared prefabs saved.");
@@ -1670,129 +1551,6 @@ namespace MamieCuisine.Editor
         }
 
         // ================================================================
-        //  BEVERAGE-SPECIFIC BUILDERS
-        // ================================================================
-
-        private static GameObject BuildBeverageRecipePanel(Transform parent)
-        {
-            var panel = MakePanel(parent, "RecipePanel", COL_RECIPE_BG,
-                new Vector2(0.05f, 1f), new Vector2(0.95f, 1f),
-                new Vector2(0f, -100f), new Vector2(0f, 70f));
-            panel.GetComponent<Image>().raycastTarget = false;
-            var panelRect = panel.GetComponent<RectTransform>();
-            panelRect.pivot = new Vector2(0.5f, 1f);
-
-            // Title
-            MakeTMP(panel.transform, "TitleLabel",
-                "BOISSON", 18, COL_CAURIS,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -4f), new Vector2(200f, 24f));
-
-            // Icons row
-            var iconsRow = MakeRect(panel.transform, "IconsRow",
-                new Vector2(0.5f, 0.4f), new Vector2(0.5f, 0.4f),
-                Vector2.zero, new Vector2(250f, 48f));
-            var hlg = iconsRow.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 12f;
-            hlg.childAlignment = TextAnchor.MiddleCenter;
-            hlg.childControlHeight = false;
-            hlg.childControlWidth = false;
-
-            var colors = new[] {
-                new Color(0.95f, 0.85f, 0.15f), // citron
-                new Color(1.00f, 0.60f, 0.10f), // orange
-                new Color(0.30f, 0.75f, 0.35f), // menthe
-                new Color(0.70f, 0.90f, 1.00f)  // glacon
-            };
-            for (int i = 0; i < 4; i++)
-            {
-                var icon = MakeImage(iconsRow.transform, $"BevIngredientIcon_{i}",
-                    colors[i],
-                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                    Vector2.zero, new Vector2(40f, 40f));
-                icon.AddComponent<LayoutElement>().preferredWidth = 40f;
-                icon.GetComponent<LayoutElement>().preferredHeight = 40f;
-                icon.GetComponent<Image>().raycastTarget = false;
-            }
-
-            return panel;
-        }
-
-        private static GameObject BuildLiquidGaugePanel(Transform parent)
-        {
-            var panel = MakeRect(parent, "LiquidGaugePanel",
-                new Vector2(1f, 0.15f), new Vector2(1f, 0.85f),
-                new Vector2(-45f, 0f), new Vector2(80f, 0f));
-
-            // REMPLISSAGE label
-            MakeTMP(panel, "RemplissageLabel",
-                "REMPLISSAGE", 12, new Color(0.5f, 0.7f, 1f),
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, 20f), new Vector2(80f, 20f));
-
-            // Bar background
-            var barBg = MakePanel(panel.transform, "LiquidBarBg", COL_LIQUID_BAR_BG,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(36f, 0f));
-            var barBgRect = barBg.GetComponent<RectTransform>();
-            barBgRect.anchorMin = new Vector2(0.5f, 0.08f);
-            barBgRect.anchorMax = new Vector2(0.5f, 0.88f);
-            barBgRect.sizeDelta = new Vector2(36f, 0f);
-            barBgRect.anchoredPosition = Vector2.zero;
-            barBg.GetComponent<Image>().raycastTarget = false;
-
-            // Fill bar (filled vertical, blue)
-            var fillBar = MakePanelStretched(barBg.transform, "LiquidFill", COL_LIQUID_FILL,
-                Vector2.zero, Vector2.one,
-                Vector2.zero, Vector2.zero);
-            var fillImg = fillBar.GetComponent<Image>();
-            fillImg.type = Image.Type.Filled;
-            fillImg.fillMethod = Image.FillMethod.Vertical;
-            fillImg.fillOrigin = 0;
-            fillImg.fillAmount = 0.30f;
-            fillImg.raycastTarget = false;
-
-            // Danger overlay (inactive)
-            var dangerOverlay = MakePanelStretched(panel.transform, "DangerOverlay", COL_DANGER,
-                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            dangerOverlay.GetComponent<Image>().raycastTarget = false;
-            dangerOverlay.SetActive(false);
-
-            // Timer text
-            MakeTMP(panel, "TimerText",
-                "02:00", 16, COL_WHITE,
-                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, -14f), new Vector2(80f, 24f));
-
-            // Water level icon (placeholder blue drop)
-            MakeImage(panel.transform, "WaterIcon",
-                COL_LIQUID_FILL,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, 6f), new Vector2(24f, 32f));
-
-            return panel.gameObject;
-        }
-
-        private static GameObject BuildFrozenIndicator(Transform parent)
-        {
-            var go = MakeRect(parent, "FrozenIndicator",
-                new Vector2(0.5f, 0.55f), new Vector2(0.5f, 0.55f),
-                Vector2.zero, new Vector2(400f, 80f));
-
-            MakePanelStretched(go.transform, "FrozenBg", COL_FROZEN_BG,
-                Vector2.zero, Vector2.one,
-                Vector2.zero, Vector2.zero);
-
-            MakeTMP(go.transform, "FrozenText",
-                "ROBINET GELE", 32, COL_WHITE,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(380f, 60f));
-
-            go.gameObject.SetActive(false);
-            return go.gameObject;
-        }
-
-        // ================================================================
         //  MANAGER UI REFERENCE WIRING
         // ================================================================
 
@@ -1980,7 +1738,6 @@ namespace MamieCuisine.Editor
                 // Remove old script components but keep the canvas base
                 RemoveComponentByName(existing, "MarketHudUI");
                 RemoveComponentByName(existing, "KitchenHudUI");
-                RemoveComponentByName(existing, "BeverageHudUI");
                 // Keep Canvas, CanvasScaler, GraphicRaycaster
                 return existing;
             }

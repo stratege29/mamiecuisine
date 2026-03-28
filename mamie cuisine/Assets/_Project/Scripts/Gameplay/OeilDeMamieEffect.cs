@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
@@ -5,106 +7,142 @@ using MamieCuisine.Utils;
 
 namespace MamieCuisine.Gameplay
 {
-    /// <summary>
-    /// Oeil de Mamie power-up: highlights the best available move on the grid.
-    /// Active power-up with 2 uses per stage.
-    /// Cost: 25 cauris. Effect: scans all valid swaps and returns the one that
-    /// creates the best match (recipe match preferred, then largest filler match).
-    ///
-    /// The PowerUpActivatedEvent carries the two swap positions in AffectedPositions
-    /// so the UI can highlight them.
-    /// </summary>
     public class OeilDeMamieEffect : IPowerUp
     {
-        private int _remainingUses = GameConstants.OEIL_DE_MAMIE_USES;
+        private int _remainingUses = 1;
+        private bool _isActive;
+        private int _remainingTurns;
+        private PowerUpContext _context;
+        private Action<GameEvents.SwapCompletedEvent> _swapHandler;
+
         private static Vector2Int[] _lastHighlightPositions;
 
-        /// <summary>
-        /// Returns the two tile positions from the last successful activation.
-        /// Used by game managers to trigger visual highlight on the grid.
-        /// </summary>
         public static Vector2Int[] GetLastHighlightPositions() => _lastHighlightPositions;
 
         public PowerUpType PowerUpType => PowerUpType.OeilDeMamie;
         public string DisplayName => PowerUpTypeHelper.GetDisplayName(PowerUpType.OeilDeMamie);
-        public bool IsPassive => false;
+        public PowerUpRarity Rarity => PowerUpRarity.Common;
         public int RemainingUses => _remainingUses;
         public bool RequiresTargeting => false;
         public int TargetCount => 0;
+        public float Duration => 0f;
+        public bool IsTimedEffect => false;
+        public bool IsActive => _isActive;
 
-        /// <summary>
-        /// No-op for active power-ups. Oeil de Mamie is player-triggered.
-        /// </summary>
-        public void Apply(PowerUpContext context)
-        {
-            // Active power-up: no passive effect
-        }
-
-        /// <summary>
-        /// Scans the grid for the best available swap that creates a match.
-        /// Publishes a PowerUpActivatedEvent with the two positions to highlight.
-        /// </summary>
         public bool Activate(PowerUpContext context)
         {
             if (_remainingUses <= 0)
             {
-                Debug.Log("[OeilDeMamieEffect] No remaining uses.");
+                Debug.Log("[OeilDeMamie] No remaining uses.");
+                return false;
+            }
+
+            if (_isActive)
+            {
+                Debug.Log("[OeilDeMamie] Already active.");
                 return false;
             }
 
             if (context.GridData == null)
             {
-                Debug.LogWarning("[OeilDeMamieEffect] GridData is null, cannot activate.");
+                Debug.LogWarning("[OeilDeMamie] GridData is null.");
                 return false;
             }
 
-            var bestMove = FindBestMove(context.GridData, context.RecipeIngredients);
+            _context = context;
+            var grid = context.GridData;
+            var recipe = context.RecipeIngredients;
 
-            if (bestMove.x < 0)
+            // Find up to OEIL_HIGHLIGHT_COUNT best moves
+            int highlightCount = GameConstants.OEIL_HIGHLIGHT_COUNT;
+            var highlights = new List<Vector2Int>(highlightCount * 2);
+            var usedPositions = new HashSet<int>();
+
+            for (int i = 0; i < highlightCount; i++)
             {
-                Debug.Log("[OeilDeMamieEffect] No valid move found on the grid.");
+                var move = FindBestMoveExcluding(grid, recipe, usedPositions);
+                if (move.x < 0) break;
+
+                var posA = new Vector2Int(move.x, move.y);
+                var posB = new Vector2Int(move.z, move.w);
+                highlights.Add(posA);
+                highlights.Add(posB);
+
+                // Mark these positions so the next search skips them
+                usedPositions.Add(move.x * grid.Rows + move.y);
+                usedPositions.Add(move.z * grid.Rows + move.w);
+            }
+
+            if (highlights.Count == 0)
+            {
+                Debug.Log("[OeilDeMamie] No valid moves found on the grid.");
                 return false;
             }
 
             _remainingUses--;
+            _isActive = true;
+            _remainingTurns = GameConstants.OEIL_TURN_DURATION;
 
-            // bestMove encodes: x,y = first position; z,w = second position
-            var posA = new Vector2Int(bestMove.x, bestMove.y);
-            var posB = new Vector2Int(bestMove.z, bestMove.w);
+            _lastHighlightPositions = highlights.ToArray();
 
-            _lastHighlightPositions = new Vector2Int[] { posA, posB };
+            _swapHandler = OnSwapCompleted;
+            GameEvents.Subscribe(_swapHandler);
 
             GameEvents.Publish(new GameEvents.PowerUpActivatedEvent
             {
                 PowerUpType = "OeilDeMamie",
-                Position = posA,
-                AffectedPositions = new Vector2Int[] { posA, posB },
+                Position = highlights[0],
+                AffectedPositions = _lastHighlightPositions,
                 IsMegaCombo = false
             });
 
-            Debug.Log($"[OeilDeMamieEffect] Best move: ({posA}) <-> ({posB}). Uses remaining: {_remainingUses}");
+            Debug.Log($"[OeilDeMamie] Highlighted {highlights.Count / 2} moves. Active for {_remainingTurns} swaps.");
             return true;
+        }
+
+        private void OnSwapCompleted(GameEvents.SwapCompletedEvent evt)
+        {
+            if (!_isActive) return;
+
+            _remainingTurns--;
+
+            if (_remainingTurns <= 0)
+            {
+                Deactivate();
+            }
+        }
+
+        public bool ActivateWithTargets(PowerUpContext context, Vector2Int[] targets)
+        {
+            return false;
+        }
+
+        public void Update(float deltaTime) { }
+
+        public void Deactivate()
+        {
+            if (!_isActive) return;
+            _isActive = false;
+
+            if (_swapHandler != null)
+            {
+                GameEvents.Unsubscribe(_swapHandler);
+                _swapHandler = null;
+            }
+
+            Debug.Log("[OeilDeMamie] Deactivated.");
         }
 
         public void OnStageEnd()
         {
+            Deactivate();
             _remainingUses = 0;
         }
 
-        /// <summary>
-        /// Maximum evaluations before stopping search (budget phone perf guard).
-        /// 7x8 grid = max ~98 swaps, 6x7 = ~71 swaps. 50 is enough for most grids.
-        /// </summary>
         private const int MAX_EVALUATIONS = 50;
 
-        /// <summary>
-        /// Scans adjacent pairs on the grid and returns the best swap.
-        /// Prefers recipe matches over filler matches.
-        /// Early exits when an optimal recipe match is found.
-        /// Caps evaluations at MAX_EVALUATIONS for budget phone performance.
-        /// Returns Vector4Int(-1,-1,-1,-1) if no valid move exists.
-        /// </summary>
-        private static Vector4Int FindBestMove(GridData grid, TileType[] recipeIngredients)
+        private static Vector4Int FindBestMoveExcluding(GridData grid, TileType[] recipeIngredients,
+            HashSet<int> excludedPositions)
         {
             var bestMove = new Vector4Int(-1, -1, -1, -1);
             bool foundRecipeMatch = false;
@@ -115,36 +153,42 @@ namespace MamieCuisine.Gameplay
             {
                 for (int row = 0; row < grid.Rows; row++)
                 {
-                    // Skip empty cells — no valid swap possible
+                    int key = col * grid.Rows + row;
+                    if (excludedPositions.Contains(key)) continue;
                     if (grid.GetCell(new Vector2Int(col, row)).IsEmpty) continue;
 
                     var pos = new Vector2Int(col, row);
 
-                    // Check swap right
-                    if (col < grid.Cols - 1 && !grid.GetCell(new Vector2Int(col + 1, row)).IsEmpty)
+                    if (col < grid.Cols - 1)
                     {
-                        var right = new Vector2Int(col + 1, row);
-                        bool isRecipe = EvaluateSwap(grid, pos, right, recipeIngredients,
-                            ref bestMove, ref foundRecipeMatch, ref bestScore);
+                        int rightKey = (col + 1) * grid.Rows + row;
+                        if (!excludedPositions.Contains(rightKey)
+                            && !grid.GetCell(new Vector2Int(col + 1, row)).IsEmpty)
+                        {
+                            var right = new Vector2Int(col + 1, row);
+                            bool isRecipe = EvaluateSwap(grid, pos, right, recipeIngredients,
+                                ref bestMove, ref foundRecipeMatch, ref bestScore);
 
-                        if (++evalCount >= MAX_EVALUATIONS && foundRecipeMatch)
-                            return bestMove;
-
-                        // Early exit: recipe match with multiple matches is optimal
-                        if (isRecipe && bestScore >= 200) return bestMove;
+                            if (++evalCount >= MAX_EVALUATIONS && foundRecipeMatch)
+                                return bestMove;
+                            if (isRecipe && bestScore >= 200) return bestMove;
+                        }
                     }
 
-                    // Check swap down
-                    if (row < grid.Rows - 1 && !grid.GetCell(new Vector2Int(col, row + 1)).IsEmpty)
+                    if (row < grid.Rows - 1)
                     {
-                        var down = new Vector2Int(col, row + 1);
-                        bool isRecipe = EvaluateSwap(grid, pos, down, recipeIngredients,
-                            ref bestMove, ref foundRecipeMatch, ref bestScore);
+                        int downKey = col * grid.Rows + (row + 1);
+                        if (!excludedPositions.Contains(downKey)
+                            && !grid.GetCell(new Vector2Int(col, row + 1)).IsEmpty)
+                        {
+                            var down = new Vector2Int(col, row + 1);
+                            bool isRecipe = EvaluateSwap(grid, pos, down, recipeIngredients,
+                                ref bestMove, ref foundRecipeMatch, ref bestScore);
 
-                        if (++evalCount >= MAX_EVALUATIONS && foundRecipeMatch)
-                            return bestMove;
-
-                        if (isRecipe && bestScore >= 200) return bestMove;
+                            if (++evalCount >= MAX_EVALUATIONS && foundRecipeMatch)
+                                return bestMove;
+                            if (isRecipe && bestScore >= 200) return bestMove;
+                        }
                     }
                 }
             }
@@ -152,29 +196,16 @@ namespace MamieCuisine.Gameplay
             return bestMove;
         }
 
-        public bool ActivateWithTargets(PowerUpContext context, Vector2Int[] targets)
-        {
-            return false;
-        }
-
-        /// <summary>
-        /// Evaluates a single swap. Returns true if this swap produces a high-priority match.
-        /// In kitchen mode (recipeIngredients != null): checks recipe matches then filler matches.
-        /// In market mode (recipeIngredients == null): checks standard same-type matches via MatchDetector.
-        /// Uses scoring to find the BEST match across all swaps.
-        /// </summary>
         private static bool EvaluateSwap(GridData grid, Vector2Int posA, Vector2Int posB,
             TileType[] recipeIngredients, ref Vector4Int bestMove, ref bool foundRecipeMatch, ref int bestScore)
         {
             bool isKitchenMode = recipeIngredients != null && recipeIngredients.Length >= 3;
 
-            // Market mode: use standard MatchDetector (same-type match-3)
             if (!isKitchenMode)
             {
                 bool wouldMatch = MatchDetector.WouldCreateMatch(grid, posA, posB);
                 if (wouldMatch)
                 {
-                    // Temporarily swap to count matches for scoring
                     grid.SwapTiles(posA, posB);
                     int matchScore;
                     try
@@ -198,13 +229,9 @@ namespace MamieCuisine.Gameplay
                 return false;
             }
 
-            // Kitchen mode: check recipe matches then filler matches
             grid.SwapTiles(posA, posB);
-
             bool isRecipeMatch = false;
-            bool isFillerMatch = false;
             int score = 0;
-
             try
             {
                 var recipeMatches = RecipeMatchDetector.FindRecipeMatches(grid, recipeIngredients);
@@ -217,11 +244,7 @@ namespace MamieCuisine.Gameplay
                 if (!isRecipeMatch)
                 {
                     var fillerMatches = RecipeMatchDetector.FindFillerMatches(grid);
-                    if (fillerMatches.Count > 0)
-                    {
-                        isFillerMatch = true;
-                        score = fillerMatches.Count;
-                    }
+                    if (fillerMatches.Count > 0) score = fillerMatches.Count;
                 }
             }
             finally
@@ -240,23 +263,15 @@ namespace MamieCuisine.Gameplay
                 return true;
             }
 
-            if (isFillerMatch && !foundRecipeMatch)
+            if (score > 0 && !foundRecipeMatch && score > bestScore)
             {
-                if (score > bestScore)
-                {
-                    bestMove = new Vector4Int(posA.x, posA.y, posB.x, posB.y);
-                    bestScore = score;
-                }
+                bestMove = new Vector4Int(posA.x, posA.y, posB.x, posB.y);
+                bestScore = score;
             }
-
             return false;
         }
     }
 
-    /// <summary>
-    /// Simple 4-component int vector for encoding two grid positions.
-    /// Used internally by OeilDeMamieEffect to avoid allocations.
-    /// </summary>
     public struct Vector4Int
     {
         public int x;

@@ -28,7 +28,7 @@ namespace MamieCuisine.Gameplay
         private bool _objectiveAchieved;
         private int _stageScore;
 
-        /// <summary>Stage type identifier ("Market", "Kitchen", "Beverage").</summary>
+        /// <summary>Stage type identifier ("Market", "Kitchen", "MamieChallenge").</summary>
         public string StageType => _stageType;
 
         /// <summary>Time-weighted average fire gauge value (0-100).</summary>

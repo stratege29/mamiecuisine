@@ -107,7 +107,7 @@ namespace MamieCuisine.Audio
                 case "Kitchen":
                     SwitchToKitchenMusic();
                     break;
-                case "Beverage":
+                case "MamieChallenge":
                     SwitchToMamieChallengeMusic();
                     break;
                 default:
@@ -205,7 +205,7 @@ namespace MamieCuisine.Audio
                 case "Kitchen":
                     SwitchToKitchenMusic();
                     break;
-                case "Beverage":
+                case "MamieChallenge":
                     SwitchToMamieChallengeMusic();
                     break;
             }
@@ -259,7 +259,7 @@ namespace MamieCuisine.Audio
         {
             StopKitchenLayers();
             CrossfadeToClip(AudioManager.Instance.MamieChallengeMusic);
-            _currentContext = "Beverage";
+            _currentContext = "MamieChallenge";
         }
 
         private void StartKitchenLayers()

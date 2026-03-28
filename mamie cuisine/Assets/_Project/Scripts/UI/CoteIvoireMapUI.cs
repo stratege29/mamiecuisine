@@ -1,6 +1,7 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
 using MamieCuisine.Utils;
@@ -20,6 +21,7 @@ namespace MamieCuisine.UI
         [SerializeField] private GameObject _mapPanel;
         [SerializeField] private RectTransform _mapContent;
         [SerializeField] private ScrollRect _scrollRect;
+        [SerializeField] private CanvasGroup _mapCanvasGroup;
 
         [Header("Level Nodes")]
         [SerializeField] private MapNodeUI[] _levelNodes = new MapNodeUI[0];
@@ -31,10 +33,10 @@ namespace MamieCuisine.UI
         [SerializeField] private Button _backButton;
 
         [Header("Visual Elements")]
-        [SerializeField] private Text _zoneNameText;
+        [SerializeField] private TextMeshProUGUI _zoneNameText;
 
         [Header("Scroll Settings")]
-        [SerializeField] private float _scrollAnimationDuration = 0.5f;
+        [SerializeField] private float _scrollAnimationDuration = 0.6f;
 
         [Header("Debug")]
         [SerializeField] private bool _enableDebugLogs = true;
@@ -44,7 +46,8 @@ namespace MamieCuisine.UI
         #region Private State
 
         private int _currentZone = 1;
-        private Coroutine _scrollCoroutine;
+        private int _previousZone = -1;
+        private Tweener _scrollTween;
 
         #endregion
 
@@ -68,12 +71,16 @@ namespace MamieCuisine.UI
             GameEvents.Unsubscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
             GameEvents.Unsubscribe<GameEvents.MapLevelSelectedEvent>(OnMapLevelSelected);
             GameEvents.Unsubscribe<GameEvents.LevelCompletedEvent>(OnLevelCompleted);
+
+            KillAllTweens();
         }
 
         private void OnDestroy()
         {
             if (_backButton != null)
                 _backButton.onClick.RemoveListener(OnBackButtonClicked);
+
+            KillAllTweens();
         }
 
         #endregion
@@ -88,22 +95,74 @@ namespace MamieCuisine.UI
             SetCanvasEnabled(true);
             RefreshNodes();
 
-            if (LevelManager.HasInstance)
-                ScrollToLevel(LevelManager.Instance.HighestUnlockedLevel);
+            // Fade in the map canvas group
+            if (_mapCanvasGroup != null)
+            {
+                DOTween.Kill("map_show");
+                _mapCanvasGroup.alpha = 0f;
+                _mapCanvasGroup
+                    .DOFade(1f, 0.25f)
+                    .SetEase(Ease.OutCubic)
+                    .SetId("map_show")
+                    .SetUpdate(true);
+            }
 
-            Debug.Log("[CoteIvoireMapUI] Map shown");
+            // Center on current level: instant snap then smooth scroll for polish
+            if (LevelManager.HasInstance)
+            {
+                int targetLevel = LevelManager.Instance.HighestUnlockedLevel;
+
+                // Instant snap so the node is already centered when fade-in starts
+                float pos = ComputeNormalizedScrollPosition(targetLevel);
+                if (pos >= 0f && _scrollRect != null)
+                    _scrollRect.verticalNormalizedPosition = pos;
+            }
+
+            // NOTE: MapScreenEvent { IsShowing = true } would be published here
+            // once GameEvents.cs includes the struct definition.
+            // Example: GameEvents.Publish(new GameEvents.MapScreenEvent { IsShowing = true });
+
+            if (_enableDebugLogs)
+                Debug.Log("[CoteIvoireMapUI] Map shown");
         }
 
         public void Hide()
         {
-            if (_mapPanel != null)
-                _mapPanel.SetActive(false);
+            DOTween.Kill("map_hide");
 
-            if (_levelInfoPopup != null)
-                _levelInfoPopup.Hide();
+            if (_mapCanvasGroup != null)
+            {
+                _mapCanvasGroup
+                    .DOFade(0f, 0.18f)
+                    .SetEase(Ease.InCubic)
+                    .SetId("map_hide")
+                    .SetUpdate(true)
+                    .OnComplete(() =>
+                    {
+                        if (_mapPanel != null)
+                            _mapPanel.SetActive(false);
 
-            // Disable canvas so it stops blocking input on screens below
-            SetCanvasEnabled(false);
+                        SetCanvasEnabled(false);
+
+                        if (_levelInfoPopup != null)
+                            _levelInfoPopup.Hide();
+                    });
+            }
+            else
+            {
+                // Fallback: instant hide if no CanvasGroup is wired
+                if (_mapPanel != null)
+                    _mapPanel.SetActive(false);
+
+                if (_levelInfoPopup != null)
+                    _levelInfoPopup.Hide();
+
+                SetCanvasEnabled(false);
+            }
+
+            // NOTE: MapScreenEvent { IsShowing = false } would be published here
+            // once GameEvents.cs includes the struct definition.
+            // Example: GameEvents.Publish(new GameEvents.MapScreenEvent { IsShowing = false });
         }
 
         public void RefreshNodes()
@@ -155,16 +214,29 @@ namespace MamieCuisine.UI
 
         public void ScrollToLevel(int levelNumber)
         {
-            if (_scrollRect == null || _mapContent == null) return;
-            if (levelNumber < 1 || levelNumber > _levelNodes.Length) return;
+            float targetNormalized = ComputeNormalizedScrollPosition(levelNumber);
+            if (targetNormalized < 0f) return;
 
-            MapNodeUI targetNode = _levelNodes[levelNumber - 1];
-            if (targetNode == null) return;
+            // Kill any running scroll tween before starting a new one
+            _scrollTween?.Kill();
+            DOTween.Kill("map_scroll");
 
-            if (_scrollCoroutine != null)
-                StopCoroutine(_scrollCoroutine);
+            // Disable inertia during tween so scroll rect does not fight it
+            bool previousInertia = _scrollRect.inertia;
+            _scrollRect.inertia = false;
 
-            _scrollCoroutine = StartCoroutine(ScrollToNodeCoroutine(targetNode.GetComponent<RectTransform>()));
+            _scrollTween = DOTween.To(
+                    () => _scrollRect.verticalNormalizedPosition,
+                    x => _scrollRect.verticalNormalizedPosition = x,
+                    targetNormalized,
+                    _scrollAnimationDuration)
+                .SetEase(Ease.OutCubic)
+                .SetId("map_scroll")
+                .OnComplete(() =>
+                {
+                    _scrollRect.inertia = previousInertia;
+                    _scrollTween = null;
+                });
         }
 
         #endregion
@@ -184,22 +256,38 @@ namespace MamieCuisine.UI
             if (raycaster != null) raycaster.enabled = enabled;
         }
 
+        private void KillAllTweens()
+        {
+            DOTween.Kill("map_show");
+            DOTween.Kill("map_hide");
+            DOTween.Kill("map_scroll");
+            DOTween.Kill("map_zone_name");
+            _scrollTween?.Kill();
+            _scrollTween = null;
+        }
+
         #endregion
 
         #region Zone Management
 
         private void UpdateZoneDisplay(int currentLevel)
         {
+            int newZone;
+
             if (currentLevel <= GameConstants.ZONE_1_END)
-                _currentZone = 1;
+                newZone = 1;
             else if (currentLevel <= GameConstants.ZONE_2_END)
-                _currentZone = 2;
+                newZone = 2;
             else if (currentLevel <= GameConstants.ZONE_3_END)
-                _currentZone = 3;
+                newZone = 3;
             else if (currentLevel <= GameConstants.ZONE_4_END)
-                _currentZone = 4;
+                newZone = 4;
             else
-                _currentZone = 5;
+                newZone = 5;
+
+            bool zoneChanged = newZone != _previousZone;
+            _currentZone = newZone;
+            _previousZone = newZone;
 
             if (_zoneNameText != null)
             {
@@ -212,44 +300,78 @@ namespace MamieCuisine.UI
                     5 => GameConstants.ZONE_5_NAME,
                     _ => "Zone Bonus"
                 };
+
+                // Animate zone name transition only when zone actually changes
+                if (zoneChanged)
+                    AnimateZoneNameChange();
             }
+        }
+
+        /// <summary>
+        /// Punch-scale + slide-from-left animation on the zone name label when
+        /// the displayed zone changes.
+        /// </summary>
+        private void AnimateZoneNameChange()
+        {
+            if (_zoneNameText == null) return;
+
+            DOTween.Kill("map_zone_name");
+
+            RectTransform rt = _zoneNameText.rectTransform;
+
+            // Slide from left: offset the anchored position by -80 px, tween back to 0
+            Vector2 originalAnchoredPos = rt.anchoredPosition;
+            rt.anchoredPosition = originalAnchoredPos + new Vector2(-80f, 0f);
+
+            Sequence seq = DOTween.Sequence();
+            seq.SetId("map_zone_name");
+
+            // Slide back to original position
+            seq.Join(rt.DOAnchorPos(originalAnchoredPos, 0.3f).SetEase(Ease.OutCubic));
+
+            // Punch scale for extra game feel
+            seq.Join(_zoneNameText.transform
+                .DOPunchScale(new Vector3(0.15f, 0.15f, 0f), 0.4f, vibrato: 4, elasticity: 0.5f));
         }
 
         #endregion
 
-        #region Scroll Animation
-
-        private IEnumerator ScrollToNodeCoroutine(RectTransform targetNode)
+        /// <summary>
+        /// Returns a verticalNormalizedPosition (0-1) that centers the given level
+        /// node in the middle of the viewport. 0 = bottom, 1 = top.
+        /// </summary>
+        private float ComputeNormalizedScrollPosition(int levelNumber)
         {
+            if (_scrollRect == null || _mapContent == null) return -1f;
+            if (levelNumber < 1 || levelNumber > _levelNodes.Length) return -1f;
+
+            MapNodeUI targetNode = _levelNodes[levelNumber - 1];
+            if (targetNode == null) return -1f;
+
+            RectTransform targetRect = targetNode.GetComponent<RectTransform>();
+            if (targetRect == null) return -1f;
+
             Canvas.ForceUpdateCanvases();
 
-            Vector2 targetPos = (Vector2)_scrollRect.transform.InverseTransformPoint(_mapContent.position)
-                              - (Vector2)_scrollRect.transform.InverseTransformPoint(targetNode.position);
+            RectTransform viewportRT = _scrollRect.viewport != null
+                ? _scrollRect.viewport
+                : _scrollRect.GetComponent<RectTransform>();
 
-            RectTransform viewport = _scrollRect.viewport;
-            float viewportHeight = viewport != null ? viewport.rect.height : 0f;
+            float viewportHeight = viewportRT.rect.height;
             float contentHeight = _mapContent.rect.height;
-            float maxY = Mathf.Max(1f, contentHeight - viewportHeight);
+            float scrollableHeight = contentHeight - viewportHeight;
 
-            targetPos.y += viewportHeight / 2f;
-            float targetNormalized = Mathf.Clamp01(targetPos.y / maxY);
+            if (scrollableHeight <= 0f) return 0.5f;
 
-            float startNormalized = _scrollRect.verticalNormalizedPosition;
-            float elapsed = 0f;
+            // Node Y in content local space, offset from content bottom edge
+            float nodeLocalY = _mapContent.InverseTransformPoint(targetRect.position).y;
+            float nodeFromBottom = nodeLocalY - _mapContent.rect.yMin;
 
-            while (elapsed < _scrollAnimationDuration)
-            {
-                elapsed += Time.deltaTime;
-                float t = Mathf.SmoothStep(0f, 1f, elapsed / _scrollAnimationDuration);
-                _scrollRect.verticalNormalizedPosition = Mathf.Lerp(startNormalized, targetNormalized, t);
-                yield return null;
-            }
+            // Center the node in the viewport
+            float targetOffset = nodeFromBottom - viewportHeight * 0.5f;
 
-            _scrollRect.verticalNormalizedPosition = targetNormalized;
-            _scrollCoroutine = null;
+            return Mathf.Clamp01(targetOffset / scrollableHeight);
         }
-
-        #endregion
 
         #region Event Handlers
 
@@ -279,6 +401,13 @@ namespace MamieCuisine.UI
         private void OnLevelCompleted(GameEvents.LevelCompletedEvent evt)
         {
             RefreshNodes();
+
+            // After level completion, scroll to the new current level
+            if (LevelManager.HasInstance && _mapPanel != null && _mapPanel.activeSelf)
+            {
+                int newCurrentLevel = LevelManager.Instance.HighestUnlockedLevel;
+                ScrollToLevel(newCurrentLevel);
+            }
         }
 
         private void OnBackButtonClicked()

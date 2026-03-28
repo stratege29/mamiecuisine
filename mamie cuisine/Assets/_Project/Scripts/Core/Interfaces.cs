@@ -217,7 +217,6 @@ namespace MamieCuisine.Core
     /// Abstraction for the "tension mechanic" that varies per game stage:
     /// - Market: BudgetManager (moves that deplete)
     /// - Kitchen: FireGauge (fire that decays)
-    /// - Beverage: LiquidLevelManager (liquid that rises)
     ///
     /// Allows shared systems to query game pressure state without knowing
     /// the specific stage implementation.
@@ -232,19 +231,19 @@ namespace MamieCuisine.Core
 
         /// <summary>
         /// True when the pressure has reached its failure condition.
-        /// Market: moves exhausted. Kitchen: fire extinguished. Beverage: liquid overflowed.
+        /// Market: moves exhausted. Kitchen: fire extinguished.
         /// </summary>
         bool IsGameOver { get; }
 
         /// <summary>
         /// Called when a match occurs, allowing the pressure system to react.
-        /// Market: no-op (moves only consumed on swap). Kitchen: boost fire. Beverage: lower liquid.
+        /// Market: no-op (moves only consumed on swap). Kitchen: boost fire.
         /// </summary>
         void OnMatchOccurred(int matchCount, int cascadeDepth);
 
         /// <summary>
         /// Called each frame to update time-based pressure changes.
-        /// Market: drain budget over time. Kitchen: decay fire. Beverage: raise liquid via faucet.
+        /// Market: drain budget over time. Kitchen: decay fire.
         /// </summary>
         void Tick(float deltaTime);
     }

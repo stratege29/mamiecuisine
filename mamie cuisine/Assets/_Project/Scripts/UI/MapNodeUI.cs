@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using DG.Tweening;
 using MamieCuisine.Core;
 
 namespace MamieCuisine.UI
@@ -7,6 +9,15 @@ namespace MamieCuisine.UI
     /// <summary>
     /// Individual level node on the Cote d'Ivoire map.
     /// Shows locked/available/completed states with star display.
+    ///
+    /// Phase 1+2 improvements:
+    ///   - TMPro for level number label
+    ///   - Continuous bounce + glow pulse when current level
+    ///   - Attention arrow yoyo bounce
+    ///   - Tap punch feedback with color flash
+    ///   - Unlock celebration sequence with staggered star pop-in
+    ///   - Viewport culling via SetAnimationsActive()
+    ///   - Tween ID hygiene: all loops use "map_node_{type}_{levelNumber}"
     /// </summary>
     public class MapNodeUI : MonoBehaviour
     {
@@ -14,11 +25,12 @@ namespace MamieCuisine.UI
 
         [Header("UI References")]
         [SerializeField] private Button _nodeButton;
-        [SerializeField] private Text _levelNumberText;
+        [SerializeField] private TextMeshProUGUI _levelNumberText;
         [SerializeField] private Image _nodeIcon;
         [SerializeField] private Image[] _starImages = new Image[3];
         [SerializeField] private Image _lockIcon;
         [SerializeField] private GameObject _glowEffect;
+        [SerializeField] private RectTransform _attentionArrow;
 
         [Header("Visual Settings")]
         [SerializeField] private Color _lockedColor = new Color(0.5f, 0.5f, 0.5f, 1f);
@@ -26,6 +38,24 @@ namespace MamieCuisine.UI
         [SerializeField] private Color _completedColor = new Color(1f, 0.9f, 0.6f, 1f);
         [SerializeField] private Color _starActiveColor = new Color(1f, 0.84f, 0f, 1f);
         [SerializeField] private Color _starInactiveColor = new Color(0.3f, 0.3f, 0.3f, 1f);
+        [SerializeField] private Color _tapFlashColor = new Color(1f, 0.55f, 0f, 1f);
+
+        [Header("Current Level Scale")]
+        [SerializeField] private float _currentLevelScale = 1.25f;
+        [SerializeField] private float _scaleUpDuration = 0.35f;
+
+        [Header("Animation Settings")]
+        [SerializeField] private float _bounceDuration = 0.65f;
+        [SerializeField] private float _bounceScale = 1.12f;
+        [SerializeField] private float _glowAlphaMin = 0.2f;
+        [SerializeField] private float _glowAlphaMax = 0.8f;
+        [SerializeField] private float _glowPulseDuration = 0.85f;
+        [SerializeField] private float _arrowBounceDistance = 10f;
+        [SerializeField] private float _arrowBounceDuration = 0.5f;
+        [SerializeField] private float _tapPunchDuration = 0.3f;
+        [SerializeField] private float _unlockSpinDuration = 0.5f;
+        [SerializeField] private float _unlockScaleDuration = 0.35f;
+        [SerializeField] private float _starPopStagger = 0.1f;
 
         [Header("Debug")]
         [SerializeField] private bool _enableDebugLogs;
@@ -41,6 +71,13 @@ namespace MamieCuisine.UI
         private bool _isCompleted;
         private int _bestStars;
         private int _bestScore;
+        private bool _isCurrentLevel;
+        private Image _glowImage;
+
+        // Tween ID constants — built at Configure() time so levelNumber is known.
+        private string _tweenIdBounce;
+        private string _tweenIdGlow;
+        private string _tweenIdArrow;
 
         #endregion
 
@@ -49,17 +86,19 @@ namespace MamieCuisine.UI
         private void Awake()
         {
             if (_nodeButton != null)
-            {
                 _nodeButton.onClick.AddListener(OnNodeClicked);
-            }
+
+            // Cache the Image on the glow GameObject so we can tween its alpha.
+            if (_glowEffect != null)
+                _glowImage = _glowEffect.GetComponent<Image>();
         }
 
         private void OnDestroy()
         {
             if (_nodeButton != null)
-            {
                 _nodeButton.onClick.RemoveListener(OnNodeClicked);
-            }
+
+            KillAllLoopTweens();
         }
 
         #endregion
@@ -72,15 +111,16 @@ namespace MamieCuisine.UI
             _dishName = dishName;
             _cityName = cityName;
 
+            // Build stable tween IDs now that levelNumber is set.
+            _tweenIdBounce = $"map_node_bounce_{levelNumber}";
+            _tweenIdGlow   = $"map_node_glow_{levelNumber}";
+            _tweenIdArrow  = $"map_node_arrow_{levelNumber}";
+
             if (_levelNumberText != null)
-            {
                 _levelNumberText.text = levelNumber.ToString();
-            }
 
             if (_enableDebugLogs)
-            {
                 Debug.Log($"[MapNodeUI] Configured node {levelNumber}: {dishName} ({cityName})");
-            }
         }
 
         public void UpdateState(bool isUnlocked, int bestStars, int bestScore)
@@ -90,6 +130,9 @@ namespace MamieCuisine.UI
             _bestScore = bestScore;
             _isCompleted = bestStars > 0;
 
+            // Kill any live loops before changing visuals to avoid conflicts.
+            KillAllLoopTweens();
+
             if (!isUnlocked)
                 SetLockedVisuals();
             else if (_isCompleted)
@@ -98,13 +141,120 @@ namespace MamieCuisine.UI
                 SetAvailableVisuals();
 
             UpdateStarDisplay();
+
+            // Re-apply current-level animations if we were already current.
+            if (_isCurrentLevel && _isUnlocked)
+                StartCurrentLevelAnimations();
         }
 
         public void SetAsCurrentLevel(bool isCurrent)
         {
+            _isCurrentLevel = isCurrent;
+
+            KillAllLoopTweens();
+            DOTween.Kill($"map_node_scale_{_levelNumber}");
+
             if (_glowEffect != null)
-            {
                 _glowEffect.SetActive(isCurrent && _isUnlocked);
+
+            if (isCurrent && _isUnlocked)
+            {
+                // Scale up the entire node to stand out from previous levels
+                transform.DOScale(Vector3.one * _currentLevelScale, _scaleUpDuration)
+                    .SetEase(Ease.OutBack)
+                    .SetId($"map_node_scale_{_levelNumber}");
+
+                StartCurrentLevelAnimations();
+            }
+            else
+            {
+                transform.localScale = Vector3.one;
+                ResetAnimatedTransforms();
+            }
+        }
+
+        /// <summary>
+        /// Plays a celebration sequence when this node transitions from locked to unlocked.
+        /// stars is the star count just earned (0-3).
+        /// </summary>
+        public void PlayUnlockAnimation(int stars)
+        {
+            if (_nodeIcon == null) return;
+
+            // Kill loops first — they will interfere with the sequence.
+            KillAllLoopTweens();
+
+            stars = Mathf.Clamp(stars, 0, 3);
+
+            Sequence seq = DOTween.Sequence()
+                                  .SetId($"map_node_unlock_{_levelNumber}");
+
+            // 1. Full 360 spin on the icon.
+            seq.Append(_nodeIcon.transform
+                                .DORotate(new Vector3(0f, 0f, 360f), _unlockSpinDuration,
+                                          RotateMode.FastBeyond360)
+                                .SetEase(Ease.OutCubic));
+
+            // 2. Scale up overshoot then settle back to 1.
+            seq.Append(_nodeIcon.transform
+                                .DOScale(Vector3.one * 1.3f, _unlockScaleDuration * 0.5f)
+                                .SetEase(Ease.OutQuad));
+            seq.Append(_nodeIcon.transform
+                                .DOScale(Vector3.one, _unlockScaleDuration * 0.5f)
+                                .SetEase(Ease.OutBack));
+
+            // 3. Color flash to gold then back to normal node color.
+            Color targetNodeColor = _isCompleted ? _completedColor : _availableColor;
+            seq.Append(_nodeIcon.DOColor(new Color(1f, 0.84f, 0f, 1f), 0.12f));
+            seq.Append(_nodeIcon.DOColor(targetNodeColor, 0.18f));
+
+            // 4. Staggered star pop-in for earned stars only.
+            for (int i = 0; i < _starImages.Length; i++)
+            {
+                if (_starImages[i] == null) continue;
+                if (i >= stars) break;
+
+                Image star = _starImages[i];
+                float delay = i * _starPopStagger;
+                seq.InsertCallback(seq.Duration() + delay, () =>
+                {
+                    star.gameObject.SetActive(true);
+                    star.color = _starActiveColor;
+                    star.transform.localScale = Vector3.zero;
+                    star.transform
+                        .DOScale(Vector3.one, TweenPresets.DURATION_ELASTIC_OUT)
+                        .SetEase(Ease.OutElastic)
+                        .SetAutoKill(true);
+                });
+            }
+
+            seq.SetAutoKill(true);
+
+            if (_enableDebugLogs)
+                Debug.Log($"[MapNodeUI] PlayUnlockAnimation on node {_levelNumber} with {stars} stars");
+        }
+
+        /// <summary>
+        /// Pauses or resumes looping animations for viewport culling.
+        /// Call with false when the node scrolls off-screen, true when it enters view.
+        /// </summary>
+        public void SetAnimationsActive(bool active)
+        {
+            if (!_isCurrentLevel) return;
+
+            if (active)
+            {
+                // Resume by restarting the loops (DOTween loops cannot be un-paused
+                // reliably after a targeted pause, so we restart them cleanly).
+                KillAllLoopTweens();
+                if (_isUnlocked)
+                    StartCurrentLevelAnimations();
+            }
+            else
+            {
+                DOTween.Pause(_tweenIdBounce);
+                DOTween.Pause(_tweenIdGlow);
+                DOTween.Pause(_tweenIdArrow);
             }
         }
 
@@ -114,27 +264,27 @@ namespace MamieCuisine.UI
 
         private void SetLockedVisuals()
         {
-            if (_lockIcon != null) _lockIcon.gameObject.SetActive(true);
+            if (_lockIcon != null)       _lockIcon.gameObject.SetActive(true);
             if (_levelNumberText != null) _levelNumberText.gameObject.SetActive(false);
-            if (_nodeIcon != null) _nodeIcon.color = _lockedColor;
-            if (_nodeButton != null) _nodeButton.interactable = false;
-            if (_glowEffect != null) _glowEffect.SetActive(false);
+            if (_nodeIcon != null)        _nodeIcon.color = _lockedColor;
+            if (_nodeButton != null)      _nodeButton.interactable = false;
+            if (_glowEffect != null)      _glowEffect.SetActive(false);
         }
 
         private void SetAvailableVisuals()
         {
-            if (_lockIcon != null) _lockIcon.gameObject.SetActive(false);
+            if (_lockIcon != null)       _lockIcon.gameObject.SetActive(false);
             if (_levelNumberText != null) _levelNumberText.gameObject.SetActive(true);
-            if (_nodeIcon != null) _nodeIcon.color = _availableColor;
-            if (_nodeButton != null) _nodeButton.interactable = true;
+            if (_nodeIcon != null)        _nodeIcon.color = _availableColor;
+            if (_nodeButton != null)      _nodeButton.interactable = true;
         }
 
         private void SetCompletedVisuals()
         {
-            if (_lockIcon != null) _lockIcon.gameObject.SetActive(false);
+            if (_lockIcon != null)       _lockIcon.gameObject.SetActive(false);
             if (_levelNumberText != null) _levelNumberText.gameObject.SetActive(true);
-            if (_nodeIcon != null) _nodeIcon.color = _completedColor;
-            if (_nodeButton != null) _nodeButton.interactable = true;
+            if (_nodeIcon != null)        _nodeIcon.color = _completedColor;
+            if (_nodeButton != null)      _nodeButton.interactable = true;
         }
 
         private void UpdateStarDisplay()
@@ -159,24 +309,132 @@ namespace MamieCuisine.UI
 
         #endregion
 
+        #region Animations
+
+        private void StartCurrentLevelAnimations()
+        {
+            StartBouncePulse();
+            StartGlowPulse();
+            StartArrowBounce();
+        }
+
+        private void StartBouncePulse()
+        {
+            if (_nodeIcon == null) return;
+
+            _nodeIcon.transform.DOKill();
+            _nodeIcon.transform.localScale = Vector3.one;
+            _nodeIcon.transform
+                     .DOScale(Vector3.one * _bounceScale, _bounceDuration)
+                     .SetEase(Ease.InOutSine)
+                     .SetLoops(-1, LoopType.Yoyo)
+                     .SetAutoKill(false)
+                     .SetId(_tweenIdBounce);
+        }
+
+        private void StartGlowPulse()
+        {
+            if (_glowImage == null) return;
+
+            DOTween.Kill(_tweenIdGlow);
+            Color c = _glowImage.color;
+            _glowImage.color = new Color(c.r, c.g, c.b, _glowAlphaMin);
+            DOTween.To(() => _glowImage.color.a,
+                       a =>
+                       {
+                           Color col = _glowImage.color;
+                           _glowImage.color = new Color(col.r, col.g, col.b, a);
+                       },
+                       _glowAlphaMax, _glowPulseDuration)
+                   .SetEase(Ease.InOutSine)
+                   .SetLoops(-1, LoopType.Yoyo)
+                   .SetAutoKill(false)
+                   .SetId(_tweenIdGlow);
+        }
+
+        private void StartArrowBounce()
+        {
+            if (_attentionArrow == null) return;
+
+            DOTween.Kill(_tweenIdArrow);
+            Vector2 origin = _attentionArrow.anchoredPosition;
+            _attentionArrow
+                .DOAnchorPosY(origin.y + _arrowBounceDistance, _arrowBounceDuration)
+                .SetEase(Ease.InOutSine)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetAutoKill(false)
+                .SetId(_tweenIdArrow);
+        }
+
+        private void KillAllLoopTweens()
+        {
+            if (_tweenIdBounce != null) DOTween.Kill(_tweenIdBounce);
+            if (_tweenIdGlow   != null) DOTween.Kill(_tweenIdGlow);
+            if (_tweenIdArrow  != null) DOTween.Kill(_tweenIdArrow);
+            DOTween.Kill($"map_node_scale_{_levelNumber}");
+        }
+
+        private void ResetAnimatedTransforms()
+        {
+            if (_nodeIcon != null)
+                _nodeIcon.transform.localScale = Vector3.one;
+
+            if (_attentionArrow != null)
+            {
+                // Reset Y only — preserve X position set in the prefab.
+                Vector2 pos = _attentionArrow.anchoredPosition;
+                _attentionArrow.anchoredPosition = new Vector2(pos.x, pos.y);
+            }
+
+            if (_glowImage != null)
+            {
+                Color c = _glowImage.color;
+                _glowImage.color = new Color(c.r, c.g, c.b, 1f);
+            }
+        }
+
+        #endregion
+
         #region Event Handlers
 
         private void OnNodeClicked()
         {
             if (!_isUnlocked) return;
 
-            if (_enableDebugLogs)
+            // Punch scale on icon.
+            if (_nodeIcon != null)
             {
-                Debug.Log($"[MapNodeUI] Level {_levelNumber} clicked: {_dishName} ({_cityName})");
+                _nodeIcon.transform.DOKill();
+                _nodeIcon.transform
+                         .DOPunchScale(Vector3.one * 0.18f, _tapPunchDuration, 2, 0.5f)
+                         .SetAutoKill(true)
+                         .OnComplete(() =>
+                         {
+                             // Restart bounce loop if this is still the current node.
+                             if (_isCurrentLevel)
+                                 StartBouncePulse();
+                         });
+
+                // Color flash: tap flash color then back to current node color.
+                Color restoreColor = _isCompleted ? _completedColor : _availableColor;
+                _nodeIcon.DOKill();
+                _nodeIcon.DOColor(_tapFlashColor, _tapPunchDuration * 0.25f)
+                         .SetAutoKill(true)
+                         .OnComplete(() =>
+                             _nodeIcon.DOColor(restoreColor, _tapPunchDuration * 0.25f)
+                                      .SetAutoKill(true));
             }
+
+            if (_enableDebugLogs)
+                Debug.Log($"[MapNodeUI] Level {_levelNumber} clicked: {_dishName} ({_cityName})");
 
             GameEvents.Publish(new GameEvents.MapLevelSelectedEvent
             {
                 LevelNumber = _levelNumber,
-                DishName = _dishName,
-                CityName = _cityName,
-                BestStars = _bestStars,
-                BestScore = _bestScore
+                DishName    = _dishName,
+                CityName    = _cityName,
+                BestStars   = _bestStars,
+                BestScore   = _bestScore
             });
         }
 

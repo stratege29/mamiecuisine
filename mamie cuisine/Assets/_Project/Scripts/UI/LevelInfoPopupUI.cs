@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
 using MamieCuisine.Gameplay;
@@ -28,6 +29,22 @@ namespace MamieCuisine.UI
 
         [Header("Popup Root")]
         [SerializeField] private GameObject _popupPanel;
+
+        [Header("Animation")]
+        [SerializeField] private CanvasGroup _popupCanvasGroup;
+        [SerializeField] private RectTransform _popupPanelRT;
+        [SerializeField] private Image _backdropImage;
+
+        [Header("Animation Durations")]
+        [SerializeField] private float _backdropFadeDuration = 0.2f;
+        [SerializeField] private float _panelScaleDuration = 0.28f;
+        [SerializeField] private float _canvasGroupFadeDuration = 0.2f;
+        [SerializeField] private float _starScaleDuration = 0.22f;
+        [SerializeField] private float _starStaggerDelay = 0.07f;
+        [SerializeField] private float _hideDuration = 0.15f;
+        [SerializeField] private float _showScaleFrom = 0.85f;
+        [SerializeField] private float _hideScaleTo = 0.9f;
+        [SerializeField] private float _backdropTargetAlpha = 0.6f;
 
         [Header("Level & Dish Info")]
         [SerializeField] private TextMeshProUGUI _dishNameText;
@@ -69,6 +86,7 @@ namespace MamieCuisine.UI
         #region Private State
 
         private int _currentLevelNumber;
+        private int _bestStars;
 
         #endregion
 
@@ -88,6 +106,8 @@ namespace MamieCuisine.UI
 
         private void OnDestroy()
         {
+            DOTween.Kill("level_info_popup");
+
             if (_playButton != null)
                 _playButton.onClick.RemoveListener(OnPlayButtonClicked);
 
@@ -101,10 +121,13 @@ namespace MamieCuisine.UI
 
         /// <summary>
         /// Shows the enriched popup for a given level, pulling all data from SO_LevelConfig.
+        /// Animates in with DOTween: backdrop fade, panel scale with OutBack, CanvasGroup fade,
+        /// and per-star staggered OutElastic scale.
         /// </summary>
         public void Show(int levelNumber, string dishName, string cityName, int bestStars, int bestScore)
         {
             _currentLevelNumber = levelNumber;
+            _bestStars = bestStars;
 
             // Fetch full level config for ingredients, budget, mamie
             SO_LevelConfig config = null;
@@ -136,15 +159,14 @@ namespace MamieCuisine.UI
                 _budgetText.text = $"{budget} Cauris";
             }
 
-            // -- Stars --
+            // -- Stars (colors only, scale set by animation) --
             UpdateStarDisplay(bestStars);
 
             // -- Play button affordability --
             UpdatePlayButtonState(config);
 
-            // -- Show --
-            if (_popupPanel != null)
-                _popupPanel.SetActive(true);
+            // -- Animated Show --
+            AnimateShow();
 
             if (_enableDebugLogs)
                 Debug.Log($"[LevelInfoPopupUI] Showing level {levelNumber}: {dishName} ({cityName})");
@@ -152,8 +174,100 @@ namespace MamieCuisine.UI
 
         public void Hide()
         {
+            // If no panel RT, fall back immediately
+            if (_popupPanelRT == null)
+            {
+                if (_popupPanel != null)
+                    _popupPanel.SetActive(false);
+                return;
+            }
+
+            AnimateHide();
+        }
+
+        #endregion
+
+        #region Animation
+
+        private void AnimateShow()
+        {
+            DOTween.Kill("level_info_popup");
+
             if (_popupPanel != null)
-                _popupPanel.SetActive(false);
+                _popupPanel.SetActive(true);
+
+            Sequence seq = DOTween.Sequence().SetId("level_info_popup");
+
+            // Backdrop fade in
+            if (_backdropImage != null)
+            {
+                Color c = _backdropImage.color;
+                c.a = 0f;
+                _backdropImage.color = c;
+                seq.Join(_backdropImage.DOFade(_backdropTargetAlpha, _backdropFadeDuration));
+            }
+
+            // Panel scale from compressed to full with OutBack overshoot
+            if (_popupPanelRT != null)
+            {
+                _popupPanelRT.localScale = Vector3.one * _showScaleFrom;
+                seq.Join(_popupPanelRT.DOScale(1f, _panelScaleDuration)
+                    .SetEase(Ease.OutBack, 1.4f));
+            }
+
+            // CanvasGroup fade in
+            if (_popupCanvasGroup != null)
+            {
+                _popupCanvasGroup.alpha = 0f;
+                seq.Join(_popupCanvasGroup.DOFade(1f, _canvasGroupFadeDuration));
+            }
+
+            // Stars stagger in with OutElastic
+            if (_starImages != null)
+            {
+                for (int i = 0; i < _starImages.Length; i++)
+                {
+                    if (_starImages[i] == null) continue;
+
+                    RectTransform starRT = _starImages[i].rectTransform;
+                    starRT.localScale = Vector3.zero;
+                    float delay = i * _starStaggerDelay;
+                    seq.Insert(delay, starRT.DOScale(1f, _starScaleDuration)
+                        .SetEase(Ease.OutElastic));
+                }
+            }
+        }
+
+        private void AnimateHide()
+        {
+            DOTween.Kill("level_info_popup");
+
+            Sequence seq = DOTween.Sequence().SetId("level_info_popup");
+
+            // Panel scale down with InBack
+            if (_popupPanelRT != null)
+            {
+                seq.Join(_popupPanelRT.DOScale(_hideScaleTo, _hideDuration)
+                    .SetEase(Ease.InBack));
+            }
+
+            // CanvasGroup fade out
+            if (_popupCanvasGroup != null)
+            {
+                seq.Join(_popupCanvasGroup.DOFade(0f, _hideDuration));
+            }
+
+            // Backdrop fade out
+            if (_backdropImage != null)
+            {
+                seq.Join(_backdropImage.DOFade(0f, _hideDuration));
+            }
+
+            seq.OnComplete(() =>
+            {
+                if (_popupPanel != null)
+                    _popupPanel.SetActive(false);
+            });
         }
 
         #endregion

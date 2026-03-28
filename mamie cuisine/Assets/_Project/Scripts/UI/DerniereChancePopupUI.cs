@@ -77,7 +77,7 @@ namespace MamieCuisine.UI
         {
             _onResult = onResult;
 
-            int count = InventoryManager.GetPowerUpCount(PowerUpType.DerniereChance);
+            int count = PlayerPrefs.GetInt("DerniereChance_Count", 1);
 
             if (_countText != null)
             {

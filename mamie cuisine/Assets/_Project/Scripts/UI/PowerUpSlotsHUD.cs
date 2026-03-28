@@ -4,26 +4,24 @@ using MamieCuisine.Gameplay;
 namespace MamieCuisine.UI
 {
     /// <summary>
-    /// HUD displaying up to 4 power-up slots at the bottom of the gameplay grid.
+    /// HUD displaying up to 3 power-up slots at the bottom of the gameplay grid.
     /// Each slot shows an icon + badge with remaining uses (Candy Crush style).
     ///
     /// Slot assignment:
-    ///   Slot 0 = equipped power-up (tappable if active)
-    ///   Slot 1 = equipped legendary (display only)
-    ///   Slots 2-3 = empty placeholders
+    ///   Slots 0-2 = equipped power-ups (tappable if active)
     ///
     /// Setup in scene:
     /// - Anchor bottom-center, below the grid
     /// - HorizontalLayoutGroup with spacing 12, childAlignment MiddleCenter
-    /// - 4 PowerUpSlotView children (64x64 each)
+    /// - 3 PowerUpSlotView children (64x64 each)
     ///
     /// Configured via SendMessage("ConfigureSlots", PowerUpSlotsConfig) from GameManagers.
     /// </summary>
     public class PowerUpSlotsHUD : MonoBehaviour
     {
         [Header("Slots")]
-        [SerializeField] [Tooltip("4 slot views arranged horizontally")]
-        private PowerUpSlotView[] _slots = new PowerUpSlotView[4];
+        [SerializeField] [Tooltip("3 slot views arranged horizontally")]
+        private PowerUpSlotView[] _slots = new PowerUpSlotView[3];
 
         [Header("Debug")]
         [SerializeField] private bool _enableDebugLogs;
@@ -47,7 +45,7 @@ namespace MamieCuisine.UI
                 if (_slots[i] == null) continue;
 
                 SlotData data = (i < config.Slots.Length) ? config.Slots[i] : null;
-                _slots[i].Configure(data);
+                _slots[i].Configure(data, i);
             }
 
             if (_enableDebugLogs)
@@ -75,7 +73,7 @@ namespace MamieCuisine.UI
         /// <summary>
         /// Updates the remaining uses badge on a specific slot.
         /// </summary>
-        /// <param name="slotIndex">Slot index (0-3).</param>
+        /// <param name="slotIndex">Slot index (0-2).</param>
         /// <param name="remaining">Remaining uses.</param>
         public void UpdateSlotUses(int slotIndex, int remaining)
         {

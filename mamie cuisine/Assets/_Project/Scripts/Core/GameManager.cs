@@ -43,12 +43,11 @@ namespace MamieCuisine.Core
         public bool IsPaused => _currentState == GameState.Paused;
 
         /// <summary>
-        /// True if the game is in an active gameplay state (Market, Kitchen, or Beverage).
+        /// True if the game is in an active gameplay state (Market or Kitchen).
         /// </summary>
         public bool IsPlaying =>
             _currentState == GameState.Market ||
-            _currentState == GameState.Kitchen ||
-            _currentState == GameState.Beverage;
+            _currentState == GameState.Kitchen;
 
         #endregion
 
@@ -176,6 +175,31 @@ namespace MamieCuisine.Core
         }
 
         /// <summary>
+        /// Restarts the current level. Unpauses if needed, then reloads via Loading state.
+        /// LevelManager.SelectedLevelNumber is preserved so the same level is reloaded.
+        /// </summary>
+        public void RestartCurrentLevel()
+        {
+            if (_currentState == GameState.Paused)
+                ResumeGame();
+
+            LogDebug("Restarting current level");
+            ChangeState(GameState.Loading);
+        }
+
+        /// <summary>
+        /// Returns to the world map. Unpauses if needed.
+        /// </summary>
+        public void ReturnToMap()
+        {
+            if (_currentState == GameState.Paused)
+                ResumeGame();
+
+            LogDebug("Returning to map");
+            ChangeState(GameState.Map);
+        }
+
+        /// <summary>
         /// Called when boot initialization is complete. Transitions to MainMenu.
         /// Should be called by AppInitializer after all systems are ready.
         /// </summary>
@@ -201,16 +225,14 @@ namespace MamieCuisine.Core
             if (to == GameState.Paused)
             {
                 return from == GameState.Market ||
-                       from == GameState.Kitchen ||
-                       from == GameState.Beverage;
+                       from == GameState.Kitchen;
             }
 
             // Resuming: only from Paused back to a gameplay state
             if (from == GameState.Paused)
             {
                 return to == GameState.Market ||
-                       to == GameState.Kitchen ||
-                       to == GameState.Beverage;
+                       to == GameState.Kitchen;
             }
 
             switch (from)
@@ -226,22 +248,18 @@ namespace MamieCuisine.Core
                     return to == GameState.MainMenu ||
                            to == GameState.Market ||
                            to == GameState.Kitchen ||
-                           to == GameState.Beverage ||
                            to == GameState.Results;
 
                 case GameState.Market:
                     return to == GameState.Loading ||
                            to == GameState.Kitchen ||
-                           to == GameState.Results;
+                           to == GameState.Results ||
+                           to == GameState.Map;
 
                 case GameState.Kitchen:
                     return to == GameState.Loading ||
-                           to == GameState.Beverage ||
-                           to == GameState.Results;
-
-                case GameState.Beverage:
-                    return to == GameState.Loading ||
-                           to == GameState.Results;
+                           to == GameState.Results ||
+                           to == GameState.Map;
 
                 case GameState.Results:
                     return to == GameState.Loading ||
@@ -274,7 +292,6 @@ namespace MamieCuisine.Core
                 case GameState.Loading:
                 case GameState.Market:
                 case GameState.Kitchen:
-                case GameState.Beverage:
                 case GameState.Results:
                     Time.timeScale = 1f;
                     break;

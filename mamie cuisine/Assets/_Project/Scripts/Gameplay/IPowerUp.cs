@@ -4,59 +4,58 @@ using MamieCuisine.Data;
 namespace MamieCuisine.Gameplay
 {
     /// <summary>
-    /// Interface for all purchasable power-ups.
-    /// Power-ups are either passive (applied once at stage start) or active (player-triggered).
-    /// Passive power-ups have IsPassive=true and apply their effect via Apply().
-    /// Active power-ups have IsPassive=false and are triggered via Activate().
-    /// Targeting power-ups require tile selection before activation (e.g. Pilon, Main de Mamie).
+    /// Interface for all power-ups (unified: replaces both old IPowerUp and ILegendaryEffect).
+    /// Power-ups can be instant (activate once) or timed (need Update each frame).
+    /// Some require targeting (player taps a tile before activation).
     /// </summary>
     public interface IPowerUp
     {
-        /// <summary>The power-up type enum value.</summary>
         PowerUpType PowerUpType { get; }
-
-        /// <summary>Localized display name (e.g. "Pousse-pousse").</summary>
         string DisplayName { get; }
+        PowerUpRarity Rarity { get; }
 
-        /// <summary>True if the effect is applied automatically at stage start.</summary>
-        bool IsPassive { get; }
-
-        /// <summary>Remaining activations for active power-ups. 0 for passive.</summary>
+        /// <summary>Remaining activations. 0 means depleted.</summary>
         int RemainingUses { get; }
 
-        /// <summary>True if this power-up requires tile selection on the grid before activation.</summary>
+        /// <summary>True if this power-up requires tile selection before activation.</summary>
         bool RequiresTargeting { get; }
 
-        /// <summary>Number of tiles the player must select (1 for Pilon, 2 for Main de Mamie). 0 if no targeting.</summary>
+        /// <summary>Number of tiles the player must select. 0 if no targeting.</summary>
         int TargetCount { get; }
 
-        /// <summary>
-        /// Applies the passive effect at stage start.
-        /// Called once when the stage begins. No-op for active power-ups.
-        /// </summary>
-        /// <param name="context">Shared context with references to game systems.</param>
-        void Apply(PowerUpContext context);
+        /// <summary>Duration in seconds for timed effects. 0 for instant.</summary>
+        float Duration { get; }
+
+        /// <summary>True if this is a timed effect (Duration > 0).</summary>
+        bool IsTimedEffect { get; }
+
+        /// <summary>True while a timed effect is actively running.</summary>
+        bool IsActive { get; }
 
         /// <summary>
-        /// Activates the power-up (player-triggered, no targeting).
-        /// Returns false if the power-up is passive or has no remaining uses.
+        /// Activates the power-up (no targeting).
+        /// Returns false if depleted or requires targeting.
         /// </summary>
-        /// <param name="context">Shared context with references to game systems.</param>
-        /// <returns>True if activation succeeded.</returns>
         bool Activate(PowerUpContext context);
 
         /// <summary>
         /// Activates the power-up with player-selected target positions.
         /// Only called for power-ups with RequiresTargeting=true.
-        /// Returns false if targets are invalid or no remaining uses.
         /// </summary>
-        /// <param name="context">Shared context with references to game systems.</param>
-        /// <param name="targets">Grid positions selected by the player.</param>
-        /// <returns>True if activation succeeded.</returns>
         bool ActivateWithTargets(PowerUpContext context, Vector2Int[] targets);
 
         /// <summary>
-        /// Called when the current stage ends. Allows cleanup of temporary state.
+        /// Called each frame for timed effects. No-op for instant effects.
+        /// </summary>
+        void Update(float deltaTime);
+
+        /// <summary>
+        /// Deactivates a timed effect and cleans up. Called on timer expiry or stage end.
+        /// </summary>
+        void Deactivate();
+
+        /// <summary>
+        /// Called when the current stage ends. Cleanup and reset.
         /// </summary>
         void OnStageEnd();
     }

@@ -70,6 +70,32 @@ namespace MamieCuisine.Data
         [Tooltip("Phrases on inactivity (e.g., 'Tu dors la ?').")]
         public List<string> inactivitePhrases = new List<string>();
 
+        [Header("Voice Comments - Market (Couche 1b)")]
+        [Tooltip("Phrases when a recipe ingredient is collected (e.g., 'Bon choix !').")]
+        public List<string> bonAchatPhrases = new List<string>();
+
+        [Tooltip("Phrases when basket is half full (e.g., 'On avance bien !').")]
+        public List<string> panierMiPleinPhrases = new List<string>();
+
+        [Tooltip("Phrases when a caisse is destroyed (e.g., 'Voila, ca degage !').")]
+        public List<string> caisseDetruitePhrases = new List<string>();
+
+        [Tooltip("Phrases for combo x3+ at market (e.g., 'Deh ! Quel talent !').")]
+        public List<string> comboMarketPhrases = new List<string>();
+
+        [Tooltip("Phrases when moves are running low (e.g., 'Fais attention aux coups !').")]
+        public List<string> coupsBasPhrases = new List<string>();
+
+        [Header("Voice Comments - Power-Ups (Couche 1c)")]
+        [Tooltip("Phrases when a power-up is activated (e.g., 'Bam ! Le pilon a parle !').")]
+        public List<string> powerUpPhrases = new List<string>();
+
+        [Tooltip("Phrases when a power-up is purchased mid-game (e.g., 'Bonne idee !').")]
+        public List<string> powerUpAchatPhrases = new List<string>();
+
+        [Tooltip("Phrases when player can't afford a power-up (e.g., 'Faut economiser !').")]
+        public List<string> pasAssezCaurisPhrases = new List<string>();
+
         [Header("Hostess Screens (Couche 2)")]
         [Tooltip("Pre-market dialogue (e.g., 'Aujourd'hui on fait du garba !').")]
         public List<string> preMarketDialogues = new List<string>();
@@ -85,9 +111,6 @@ namespace MamieCuisine.Data
 
         [Tooltip("Post-kitchen dialogue for poor basket quality.")]
         public List<string> basketPoorDialogues = new List<string>();
-
-        [Tooltip("Pre-beverage dialogue (e.g., 'Maintenant prepare les jus !').")]
-        public List<string> preBeverageDialogues = new List<string>();
 
         [Header("Gallery (Couche 4)")]
         [Tooltip("Mamie's culinary specialty (e.g., 'Garba, Alloco').")]
@@ -124,6 +147,16 @@ namespace MamieCuisine.Data
                 "PlatProduit" => platProduitPhrases,
                 "Echec" => echecPhrases,
                 "Inactivite" => inactivitePhrases,
+                // Market triggers
+                "BonAchat" => bonAchatPhrases,
+                "PanierMiPlein" => panierMiPleinPhrases,
+                "CaisseDetruite" => caisseDetruitePhrases,
+                "ComboMarket" => comboMarketPhrases,
+                "CoupsBas" => coupsBasPhrases,
+                // Power-up triggers
+                "PowerUp" => powerUpPhrases,
+                "PowerUpAchat" => powerUpAchatPhrases,
+                "PasAssezCauris" => pasAssezCaurisPhrases,
                 _ => null
             };
 

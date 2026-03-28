@@ -101,8 +101,9 @@ namespace MamieCuisine.UI
             if (_darkOverlay != null)
                 _darkOverlay.color = _overlayColor;
 
-            // Start hidden
-            gameObject.SetActive(false);
+            // Hide visually — panel scale 0, but keep GO active so Show() works
+            if (_popupPanel != null)
+                _popupPanel.localScale = Vector3.zero;
         }
 
         private void OnDestroy()
@@ -170,8 +171,11 @@ namespace MamieCuisine.UI
             _onConfirmCallback = onConfirm;
             _onCancelCallback = onCancel;
 
+            // Ensure GO is active so coroutines can run (editor setup starts it inactive)
+            if (!gameObject.activeSelf)
+                gameObject.SetActive(true);
+
             // Show and animate
-            gameObject.SetActive(true);
             _isVisible = true;
 
             if (_animationCoroutine != null)
@@ -256,7 +260,7 @@ namespace MamieCuisine.UI
 
             while (elapsed < duration)
             {
-                elapsed += Time.deltaTime;
+                elapsed += Time.unscaledDeltaTime;
                 float t = elapsed / duration;
 
                 // Ease out back for bouncy feel
@@ -285,7 +289,7 @@ namespace MamieCuisine.UI
 
             while (elapsed < duration)
             {
-                elapsed += Time.deltaTime;
+                elapsed += Time.unscaledDeltaTime;
                 float t = elapsed / duration;
 
                 // Linear scale down
@@ -296,9 +300,11 @@ namespace MamieCuisine.UI
             }
 
             _popupPanel.localScale = Vector3.zero;
-            gameObject.SetActive(false);
 
             _animationCoroutine = null;
+
+            // Deactivate so next Show() can re-activate cleanly
+            gameObject.SetActive(false);
         }
 
         /// <summary>

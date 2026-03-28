@@ -10,10 +10,12 @@ namespace MamieCuisine.Gameplay
     ///
     /// A deadlock occurs when no valid swap can produce a match (recipe or filler).
     /// Resolution:
-    ///   1. Guided shuffle: place recipe ingredients in matchable patterns first
-    ///   2. Then shuffle remaining tiles randomly
-    ///   3. Re-check for valid moves
-    ///   4. If still deadlocked after DEADLOCK_MAX_SHUFFLES (3), declare stage failure
+    ///   1. If DEADLOCK_FREE_FIRST_SHUFFLE is true, the first shuffle is free
+    ///      ("Coup de Main de Mamie") and does not count toward the limit
+    ///   2. Guided shuffle: place recipe ingredients in matchable patterns first
+    ///   3. Then shuffle remaining tiles randomly
+    ///   4. Re-check for valid moves
+    ///   5. If still deadlocked after DEADLOCK_MAX_SHUFFLES paid shuffles, declare stage failure
     ///
     /// Important: The shuffle does NOT inject new ingredients — it only rearranges
     /// existing tiles. Ingredients come exclusively from the market basket or
@@ -21,17 +23,25 @@ namespace MamieCuisine.Gameplay
     /// </summary>
     public class DeadlockResolver
     {
-        private int _shuffleCount;
+        private int _paidShuffleCount;
+        private bool _hasUsedFreeShuffle;
 
-        /// <summary>Number of shuffles performed in the current stage.</summary>
-        public int ShuffleCount => _shuffleCount;
+        /// <summary>Number of paid shuffles performed in the current stage (excludes the free shuffle).</summary>
+        public int ShuffleCount => _paidShuffleCount;
 
-        /// <summary>Whether the maximum shuffle limit has been exceeded.</summary>
-        public bool IsExhausted => _shuffleCount >= GameConstants.DEADLOCK_MAX_SHUFFLES;
+        /// <summary>Whether the free "Coup de Main de Mamie" shuffle has been used.</summary>
+        public bool HasUsedFreeShuffle => _hasUsedFreeShuffle;
+
+        /// <summary>
+        /// Whether the maximum paid shuffle limit has been exceeded.
+        /// The free shuffle (if enabled) does not count toward this limit.
+        /// </summary>
+        public bool IsExhausted => _paidShuffleCount >= GameConstants.DEADLOCK_MAX_SHUFFLES;
 
         public DeadlockResolver()
         {
-            _shuffleCount = 0;
+            _paidShuffleCount = 0;
+            _hasUsedFreeShuffle = false;
         }
 
         /// <summary>
@@ -46,26 +56,56 @@ namespace MamieCuisine.Gameplay
         /// Attempts to resolve a deadlock by shuffling tiles with a guided strategy.
         /// Returns true if the deadlock was resolved (valid moves exist after shuffle).
         /// Returns false if max shuffles exceeded or still deadlocked.
+        ///
+        /// Sequence when DEADLOCK_FREE_FIRST_SHUFFLE is true:
+        ///   1st call: free shuffle (Coup de Main de Mamie)
+        ///   2nd call: paid shuffle #1
+        ///   3rd call: paid shuffle #2
+        ///   4th call: paid shuffle #3
+        ///   5th call: returns false (IsExhausted)
         /// </summary>
         public bool TryResolve(GridData grid, TileType[] recipeIngredients)
         {
-            if (IsExhausted)
+            // Determine if this shuffle is the free one
+            bool isFreeShuffle = GameConstants.DEADLOCK_FREE_FIRST_SHUFFLE && !_hasUsedFreeShuffle;
+
+            if (!isFreeShuffle && IsExhausted)
             {
-                Debug.LogWarning("[DeadlockResolver] Max shuffles exhausted. Cannot resolve.");
+                Debug.LogWarning("[DeadlockResolver] Max paid shuffles exhausted. Cannot resolve.");
                 return false;
             }
 
-            _shuffleCount++;
+            if (isFreeShuffle)
+            {
+                _hasUsedFreeShuffle = true;
+                Debug.Log("[DeadlockResolver] Free shuffle (Coup de Main de Mamie!)");
+            }
+            else
+            {
+                _paidShuffleCount++;
+            }
 
             GuidedShuffle(grid, recipeIngredients);
 
+            bool isLastChance = !isFreeShuffle
+                && _paidShuffleCount >= GameConstants.DEADLOCK_MAX_SHUFFLES;
+
             GameEvents.Publish(new GameEvents.DeadlockShuffleEvent
             {
-                ShuffleCount = _shuffleCount,
-                MaxShuffles = GameConstants.DEADLOCK_MAX_SHUFFLES
+                ShuffleCount = _paidShuffleCount,
+                MaxShuffles = GameConstants.DEADLOCK_MAX_SHUFFLES,
+                IsFreeShuffle = isFreeShuffle,
+                IsLastChance = isLastChance
             });
 
-            Debug.Log($"[DeadlockResolver] Shuffle {_shuffleCount}/{GameConstants.DEADLOCK_MAX_SHUFFLES}");
+            if (isFreeShuffle)
+            {
+                Debug.Log("[DeadlockResolver] Free shuffle used (Coup de Main de Mamie)");
+            }
+            else
+            {
+                Debug.Log($"[DeadlockResolver] Paid shuffle {_paidShuffleCount}/{GameConstants.DEADLOCK_MAX_SHUFFLES}");
+            }
 
             bool hasValidMoves = RecipeMatchDetector.HasAnyValidMove(grid, recipeIngredients);
 
@@ -206,11 +246,12 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Resets the shuffle counter for a new stage.
+        /// Resets the shuffle counter and free shuffle state for a new stage.
         /// </summary>
         public void Reset()
         {
-            _shuffleCount = 0;
+            _paidShuffleCount = 0;
+            _hasUsedFreeShuffle = false;
         }
     }
 }

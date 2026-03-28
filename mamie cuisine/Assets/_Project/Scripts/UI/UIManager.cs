@@ -102,6 +102,13 @@ namespace MamieCuisine.UI
             RegisterLayer(CanvasLayer.HUD,        _hudCanvas,        _hudOrder);
             RegisterLayer(CanvasLayer.Popup,      _popupCanvas,      _popupOrder);
             RegisterLayer(CanvasLayer.Overlay,    _overlayCanvas,    _overlayOrder);
+
+            // Hide everything during Boot — layers are revealed when MainMenu state fires.
+            HideLayer(CanvasLayer.Background);
+            HideLayer(CanvasLayer.Gameplay);
+            HideLayer(CanvasLayer.HUD);
+            HideLayer(CanvasLayer.Popup);
+            HideLayer(CanvasLayer.Overlay);
         }
 
         private void OnEnable()
@@ -206,7 +213,16 @@ namespace MamieCuisine.UI
 
             switch (evt.NewState)
             {
+                case GameState.Boot:
+                    HideLayer(CanvasLayer.Background);
+                    HideLayer(CanvasLayer.Gameplay);
+                    HideLayer(CanvasLayer.HUD);
+                    HideLayer(CanvasLayer.Popup);
+                    HideLayer(CanvasLayer.Overlay);
+                    break;
+
                 case GameState.MainMenu:
+                    ShowLayer(CanvasLayer.Background);
                     ShowLayer(CanvasLayer.HUD);
                     HideLayer(CanvasLayer.Popup);
                     FadeOutLayer(CanvasLayer.Overlay);
@@ -214,7 +230,6 @@ namespace MamieCuisine.UI
 
                 case GameState.Market:
                 case GameState.Kitchen:
-                case GameState.Beverage:
                     ShowLayer(CanvasLayer.Gameplay);
                     ShowLayer(CanvasLayer.HUD);
                     HideLayer(CanvasLayer.Popup);

@@ -7,13 +7,13 @@ using MamieCuisine.Economy;
 namespace MamieCuisine.UI
 {
     /// <summary>
-    /// Inventory screen showing owned power-ups and legendary ingredients with purchase options.
+    /// Inventory screen showing owned power-ups with purchase options.
     /// Accessible from the main menu or world map.
     ///
     /// Setup:
-    /// - Grid of 8 item slots (5 power-ups + 3 legendaries)
+    /// - Grid of 10 item slots (one per PowerUpType)
     /// - Each slot shows: icon placeholder, name, count owned, cost, "Acheter" button
-    /// - "Acheter" button calls InventoryManager.PurchasePowerUp/PurchaseLegendary
+    /// - "Acheter" button calls InventoryManager.PurchasePowerUp
     /// - Subscribe to PowerUpInventoryChangedEvent and CaurisChangedEvent for live updates
     /// - "Fermer" button to close the screen
     ///
@@ -24,46 +24,55 @@ namespace MamieCuisine.UI
         #region Serialized Fields
 
         [Header("Power-Up Item Slots")]
-        [SerializeField] [Tooltip("Pousse-Pousse slot")]
-        private GameObject _poussePousseSlot;
-        [SerializeField] private Text _poussePousseLabel;
-        [SerializeField] private Button _poussePousseButton;
-
-        [SerializeField] [Tooltip("Allume-Feu slot")]
-        private GameObject _allumeFeuSlot;
-        [SerializeField] private Text _allumeFeuLabel;
-        [SerializeField] private Button _allumeFeuButton;
-
-        [SerializeField] [Tooltip("Melangeur slot")]
-        private GameObject _melangeurSlot;
-        [SerializeField] private Text _melangeurLabel;
-        [SerializeField] private Button _melangeurButton;
+        [SerializeField] [Tooltip("Eventail de Mamie slot")]
+        private GameObject _eventailDeMamieSlot;
+        [SerializeField] private Text _eventailDeMamieLabel;
+        [SerializeField] private Button _eventailDeMamieButton;
 
         [SerializeField] [Tooltip("Oeil de Mamie slot")]
         private GameObject _oeilDeMamieSlot;
         [SerializeField] private Text _oeilDeMamieLabel;
         [SerializeField] private Button _oeilDeMamieButton;
 
-        [SerializeField] [Tooltip("Panier d'Avance slot")]
-        private GameObject _panierDAvanceSlot;
-        [SerializeField] private Text _panierDAvanceLabel;
-        [SerializeField] private Button _panierDAvanceButton;
+        [SerializeField] [Tooltip("Charbon Ardent slot")]
+        private GameObject _charbonArdentSlot;
+        [SerializeField] private Text _charbonArdentLabel;
+        [SerializeField] private Button _charbonArdentButton;
 
-        [Header("Legendary Item Slots")]
-        [SerializeField] [Tooltip("Adjovan slot")]
-        private GameObject _adjovanSlot;
-        [SerializeField] private Text _adjovanLabel;
-        [SerializeField] private Button _adjovanButton;
+        [SerializeField] [Tooltip("Louche de Mamie slot")]
+        private GameObject _loucheDeMamieSlot;
+        [SerializeField] private Text _loucheDeMamieLabel;
+        [SerializeField] private Button _loucheDeMamieButton;
 
-        [SerializeField] [Tooltip("Kankankan slot")]
-        private GameObject _kankankanSlot;
-        [SerializeField] private Text _kankankanLabel;
-        [SerializeField] private Button _kankankanButton;
+        [SerializeField] [Tooltip("Pilon Destructeur slot")]
+        private GameObject _pilonDestructeurSlot;
+        [SerializeField] private Text _pilonDestructeurLabel;
+        [SerializeField] private Button _pilonDestructeurButton;
 
-        [SerializeField] [Tooltip("Sel du Village slot")]
-        private GameObject _selDuVillageSlot;
-        [SerializeField] private Text _selDuVillageLabel;
-        [SerializeField] private Button _selDuVillageButton;
+        [SerializeField] [Tooltip("Piment Atomique slot")]
+        private GameObject _pimentAtomiqueSlot;
+        [SerializeField] private Text _pimentAtomiqueLabel;
+        [SerializeField] private Button _pimentAtomiqueButton;
+
+        [SerializeField] [Tooltip("Coup de Pouce de Mamie slot")]
+        private GameObject _coupDePouceDeMamieSlot;
+        [SerializeField] private Text _coupDePouceDeMamieLabel;
+        [SerializeField] private Button _coupDePouceDeMamieButton;
+
+        [SerializeField] [Tooltip("Maggi Secret slot")]
+        private GameObject _maggiSecretSlot;
+        [SerializeField] private Text _maggiSecretLabel;
+        [SerializeField] private Button _maggiSecretButton;
+
+        [SerializeField] [Tooltip("Canari de Grand-Mere slot")]
+        private GameObject _canariDeGrandMereSlot;
+        [SerializeField] private Text _canariDeGrandMereLabel;
+        [SerializeField] private Button _canariDeGrandMereButton;
+
+        [SerializeField] [Tooltip("Mamie Adjoua slot")]
+        private GameObject _mamieAdjouaSlot;
+        [SerializeField] private Text _mamieAdjouaLabel;
+        [SerializeField] private Button _mamieAdjouaButton;
 
         [Header("Control Buttons")]
         [SerializeField] [Tooltip("'Fermer' button to close inventory")]
@@ -79,24 +88,26 @@ namespace MamieCuisine.UI
         private void Awake()
         {
             // Setup power-up purchase listeners
-            if (_poussePousseButton != null)
-                _poussePousseButton.onClick.AddListener(() => OnPurchaseClicked(PowerUpType.PoussePousse));
-            if (_allumeFeuButton != null)
-                _allumeFeuButton.onClick.AddListener(() => OnPurchaseClicked(PowerUpType.AllumeFeu));
-            if (_melangeurButton != null)
-                _melangeurButton.onClick.AddListener(() => OnPurchaseClicked(PowerUpType.Melangeur));
+            if (_eventailDeMamieButton != null)
+                _eventailDeMamieButton.onClick.AddListener(() => OnPurchaseClicked(PowerUpType.EventailDeMamie));
             if (_oeilDeMamieButton != null)
                 _oeilDeMamieButton.onClick.AddListener(() => OnPurchaseClicked(PowerUpType.OeilDeMamie));
-            if (_panierDAvanceButton != null)
-                _panierDAvanceButton.onClick.AddListener(() => OnPurchaseClicked(PowerUpType.PanierDAvance));
-
-            // Setup legendary purchase listeners (currently disabled - purchase not supported in Sprint 9)
-            if (_adjovanButton != null)
-                _adjovanButton.onClick.AddListener(() => OnLegendaryPurchaseClicked(LegendaryIngredientType.Adjovan));
-            if (_kankankanButton != null)
-                _kankankanButton.onClick.AddListener(() => OnLegendaryPurchaseClicked(LegendaryIngredientType.Kankankan));
-            if (_selDuVillageButton != null)
-                _selDuVillageButton.onClick.AddListener(() => OnLegendaryPurchaseClicked(LegendaryIngredientType.SelDuVillage));
+            if (_charbonArdentButton != null)
+                _charbonArdentButton.onClick.AddListener(() => OnPurchaseClicked(PowerUpType.CharbonArdent));
+            if (_loucheDeMamieButton != null)
+                _loucheDeMamieButton.onClick.AddListener(() => OnPurchaseClicked(PowerUpType.LoucheDeMamie));
+            if (_pilonDestructeurButton != null)
+                _pilonDestructeurButton.onClick.AddListener(() => OnPurchaseClicked(PowerUpType.PilonDestructeur));
+            if (_pimentAtomiqueButton != null)
+                _pimentAtomiqueButton.onClick.AddListener(() => OnPurchaseClicked(PowerUpType.PimentAtomique));
+            if (_coupDePouceDeMamieButton != null)
+                _coupDePouceDeMamieButton.onClick.AddListener(() => OnPurchaseClicked(PowerUpType.CoupDePouceDeMamie));
+            if (_maggiSecretButton != null)
+                _maggiSecretButton.onClick.AddListener(() => OnPurchaseClicked(PowerUpType.MaggiSecret));
+            if (_canariDeGrandMereButton != null)
+                _canariDeGrandMereButton.onClick.AddListener(() => OnPurchaseClicked(PowerUpType.CanariDeGrandMere));
+            if (_mamieAdjouaButton != null)
+                _mamieAdjouaButton.onClick.AddListener(() => OnPurchaseClicked(PowerUpType.MamieAdjoua));
 
             // Setup close button
             if (_closeButton != null)
@@ -130,23 +141,26 @@ namespace MamieCuisine.UI
         private void OnDestroy()
         {
             // Clean up button listeners
-            if (_poussePousseButton != null)
-                _poussePousseButton.onClick.RemoveAllListeners();
-            if (_allumeFeuButton != null)
-                _allumeFeuButton.onClick.RemoveAllListeners();
-            if (_melangeurButton != null)
-                _melangeurButton.onClick.RemoveAllListeners();
+            if (_eventailDeMamieButton != null)
+                _eventailDeMamieButton.onClick.RemoveAllListeners();
             if (_oeilDeMamieButton != null)
                 _oeilDeMamieButton.onClick.RemoveAllListeners();
-            if (_panierDAvanceButton != null)
-                _panierDAvanceButton.onClick.RemoveAllListeners();
-
-            if (_adjovanButton != null)
-                _adjovanButton.onClick.RemoveAllListeners();
-            if (_kankankanButton != null)
-                _kankankanButton.onClick.RemoveAllListeners();
-            if (_selDuVillageButton != null)
-                _selDuVillageButton.onClick.RemoveAllListeners();
+            if (_charbonArdentButton != null)
+                _charbonArdentButton.onClick.RemoveAllListeners();
+            if (_loucheDeMamieButton != null)
+                _loucheDeMamieButton.onClick.RemoveAllListeners();
+            if (_pilonDestructeurButton != null)
+                _pilonDestructeurButton.onClick.RemoveAllListeners();
+            if (_pimentAtomiqueButton != null)
+                _pimentAtomiqueButton.onClick.RemoveAllListeners();
+            if (_coupDePouceDeMamieButton != null)
+                _coupDePouceDeMamieButton.onClick.RemoveAllListeners();
+            if (_maggiSecretButton != null)
+                _maggiSecretButton.onClick.RemoveAllListeners();
+            if (_canariDeGrandMereButton != null)
+                _canariDeGrandMereButton.onClick.RemoveAllListeners();
+            if (_mamieAdjouaButton != null)
+                _mamieAdjouaButton.onClick.RemoveAllListeners();
 
             if (_closeButton != null)
                 _closeButton.onClick.RemoveAllListeners();
@@ -220,20 +234,6 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Called when a legendary purchase button is clicked.
-        /// (Currently disabled - legendary purchase not implemented in Sprint 9)
-        /// </summary>
-        private void OnLegendaryPurchaseClicked(LegendaryIngredientType type)
-        {
-            if (_enableDebugLogs)
-            {
-                Debug.LogWarning($"[InventoryUI] Legendary purchase not yet supported: {type}");
-            }
-
-            // TODO: Implement legendary purchase flow in future sprint
-        }
-
-        /// <summary>
         /// Called when "Fermer" button is clicked.
         /// Hides the inventory screen.
         /// </summary>
@@ -256,15 +256,16 @@ namespace MamieCuisine.UI
         /// </summary>
         private void RefreshAllSlots()
         {
-            RefreshPowerUpSlot(PowerUpType.PoussePousse, _poussePousseLabel, _poussePousseButton);
-            RefreshPowerUpSlot(PowerUpType.AllumeFeu, _allumeFeuLabel, _allumeFeuButton);
-            RefreshPowerUpSlot(PowerUpType.Melangeur, _melangeurLabel, _melangeurButton);
+            RefreshPowerUpSlot(PowerUpType.EventailDeMamie, _eventailDeMamieLabel, _eventailDeMamieButton);
             RefreshPowerUpSlot(PowerUpType.OeilDeMamie, _oeilDeMamieLabel, _oeilDeMamieButton);
-            RefreshPowerUpSlot(PowerUpType.PanierDAvance, _panierDAvanceLabel, _panierDAvanceButton);
-
-            RefreshLegendarySlot(LegendaryIngredientType.Adjovan, _adjovanLabel, _adjovanButton);
-            RefreshLegendarySlot(LegendaryIngredientType.Kankankan, _kankankanLabel, _kankankanButton);
-            RefreshLegendarySlot(LegendaryIngredientType.SelDuVillage, _selDuVillageLabel, _selDuVillageButton);
+            RefreshPowerUpSlot(PowerUpType.CharbonArdent, _charbonArdentLabel, _charbonArdentButton);
+            RefreshPowerUpSlot(PowerUpType.LoucheDeMamie, _loucheDeMamieLabel, _loucheDeMamieButton);
+            RefreshPowerUpSlot(PowerUpType.PilonDestructeur, _pilonDestructeurLabel, _pilonDestructeurButton);
+            RefreshPowerUpSlot(PowerUpType.PimentAtomique, _pimentAtomiqueLabel, _pimentAtomiqueButton);
+            RefreshPowerUpSlot(PowerUpType.CoupDePouceDeMamie, _coupDePouceDeMamieLabel, _coupDePouceDeMamieButton);
+            RefreshPowerUpSlot(PowerUpType.MaggiSecret, _maggiSecretLabel, _maggiSecretButton);
+            RefreshPowerUpSlot(PowerUpType.CanariDeGrandMere, _canariDeGrandMereLabel, _canariDeGrandMereButton);
+            RefreshPowerUpSlot(PowerUpType.MamieAdjoua, _mamieAdjouaLabel, _mamieAdjouaButton);
         }
 
         /// <summary>
@@ -291,31 +292,6 @@ namespace MamieCuisine.UI
             if (buttonText != null)
             {
                 buttonText.text = canAfford ? "Acheter" : "Trop cher";
-            }
-        }
-
-        /// <summary>
-        /// Refreshes a single legendary slot display.
-        /// </summary>
-        private void RefreshLegendarySlot(LegendaryIngredientType type, Text label, Button button)
-        {
-            if (label == null || button == null)
-                return;
-
-            int ownedCount = InventoryManager.GetLegendaryCount(type);
-            string displayName = PowerUpTypeHelper.GetDisplayName(type);
-
-            // Update label
-            label.text = $"{displayName}\nOwned: {ownedCount}\nNot purchasable";
-
-            // Disable button (legendary purchase not yet supported)
-            button.interactable = false;
-
-            // Update button label
-            var buttonText = button.GetComponentInChildren<Text>();
-            if (buttonText != null)
-            {
-                buttonText.text = "Not available";
             }
         }
 

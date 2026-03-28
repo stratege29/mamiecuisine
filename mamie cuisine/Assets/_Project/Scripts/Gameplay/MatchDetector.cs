@@ -376,6 +376,52 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
+        /// Checks if any valid swap exists on the grid (for deadlock detection).
+        /// Iterates all adjacent pairs and checks WouldCreateMatch.
+        /// </summary>
+        public static bool HasAnyValidMove(GridData grid)
+        {
+            for (int col = 0; col < grid.Cols; col++)
+            {
+                for (int row = 0; row < grid.Rows; row++)
+                {
+                    var tile = grid.GetTile(col, row);
+                    if (tile == null || !tile.CanMatch()) continue;
+
+                    // Check if tile is a blocker (caisse)
+                    var tileObj = tile as Tile;
+                    if (tileObj != null && tileObj.IsBlocker) continue;
+
+                    var pos = new Vector2Int(col, row);
+
+                    // Check swap right
+                    if (col + 1 < grid.Cols)
+                    {
+                        var right = new Vector2Int(col + 1, row);
+                        var rightTile = grid.GetTile(right.x, right.y) as Tile;
+                        if (rightTile != null && !rightTile.IsBlocker && rightTile.CanMatch())
+                        {
+                            if (WouldCreateMatch(grid, pos, right)) return true;
+                        }
+                    }
+
+                    // Check swap up
+                    if (row + 1 < grid.Rows)
+                    {
+                        var up = new Vector2Int(col, row + 1);
+                        var upTile = grid.GetTile(up.x, up.y) as Tile;
+                        if (upTile != null && !upTile.IsBlocker && upTile.CanMatch())
+                        {
+                            if (WouldCreateMatch(grid, pos, up)) return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Returns the center position of a list of tiles (rounded down).
         /// Used to determine where to place special tiles on match 4/5/L.
         /// </summary>

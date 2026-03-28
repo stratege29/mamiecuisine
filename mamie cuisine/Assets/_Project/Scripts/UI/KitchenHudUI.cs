@@ -23,6 +23,8 @@ namespace MamieCuisine.UI
         [SerializeField] private FireGaugeUI _fireGaugeUI;
         [SerializeField] private ActiveBonusUI _activeBonusUI;
         [SerializeField] private PowerUpSlotsHUD _powerUpSlotsHUD;
+        [SerializeField] private StarProgressUI _starProgressUI;
+        [SerializeField] private MamieBubbleUI _mamieBubbleUI;
 
         [Header("Header Objective")]
         [SerializeField] [Tooltip("GameObject with TMP or Text showing dish name + dish count (e.g. 'GARBA  2/5')")]
@@ -168,6 +170,9 @@ namespace MamieCuisine.UI
             SetupCaurisCounter();
             UpdateCaurisDisplay(CaurisManager.Balance);
 
+            // Mamie portrait next to power-ups
+            SetupMamieDisplay();
+
             if (_enableDebugLogs)
                 Debug.Log("[KitchenHudUI] Kitchen HUD shown");
         }
@@ -223,6 +228,10 @@ namespace MamieCuisine.UI
 
         private void OnGameStateChanged(GameEvents.GameStateChangedEvent evt)
         {
+            // Ignore pause transitions — HUD stays visible while paused
+            if (evt.NewState == GameState.Paused || evt.PreviousState == GameState.Paused)
+                return;
+
             if (evt.NewState == GameState.Kitchen)
             {
                 Show();
@@ -454,6 +463,55 @@ namespace MamieCuisine.UI
             // Create at runtime as fallback
             _powerUpSlotsHUD = PowerUpSlotsHUDFactory.Create(transform);
             Debug.Log("[KitchenHudUI] Created PowerUpSlotsHUD at runtime");
+        }
+
+        private GameObject _mamieDisplayGO;
+
+        private void SetupMamieDisplay()
+        {
+            // Only create once
+            if (_mamieDisplayGO != null) return;
+
+            var renderSetup = FindFirstObjectByType<MamieLive2DRenderSetup>();
+            if (renderSetup == null) return;
+
+            renderSetup.EnableRenderCamera();
+
+            _mamieDisplayGO = new GameObject("MamieHudDisplay");
+            _mamieDisplayGO.transform.SetParent(transform, false);
+
+            var rect = _mamieDisplayGO.AddComponent<RectTransform>();
+            rect.anchorMin        = new Vector2(0f, 0f);
+            rect.anchorMax        = new Vector2(0f, 0f);
+            rect.pivot            = new Vector2(0f, 0f);
+            rect.anchoredPosition = new Vector2(16f, 16f);
+            rect.sizeDelta        = new Vector2(100f, 140f);
+
+            var rawImage = _mamieDisplayGO.AddComponent<RawImage>();
+            rawImage.raycastTarget = false;
+
+            if (renderSetup.RenderTex != null)
+            {
+                rawImage.texture = renderSetup.RenderTex;
+            }
+            else
+            {
+                StartCoroutine(WaitForMamieRT(rawImage, renderSetup));
+            }
+        }
+
+        private System.Collections.IEnumerator WaitForMamieRT(RawImage target, MamieLive2DRenderSetup setup)
+        {
+            for (int i = 0; i < 60; i++)
+            {
+                yield return null;
+                if (setup.RenderTex != null)
+                {
+                    target.texture = setup.RenderTex;
+                    setup.EnableRenderCamera();
+                    yield break;
+                }
+            }
         }
 
         #endregion

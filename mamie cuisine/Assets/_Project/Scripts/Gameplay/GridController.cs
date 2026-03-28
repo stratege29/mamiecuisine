@@ -19,8 +19,8 @@ namespace MamieCuisine.Gameplay
         [SerializeField] private int _numTileTypes = 3;
 
         [Header("Visual Settings")]
-        [SerializeField] private float _cellSize = 0.8f;
-        [SerializeField] private float _cellSpacing = 0.05f;
+        [SerializeField] private float _cellSize = GameConstants.GRID_CELL_SIZE;
+        [SerializeField] private float _cellSpacing = GameConstants.GRID_CELL_SPACING;
         [Tooltip("Shifts grid LEFT on screen to free right-side space for the basket panel. 0 = centred.")]
         [SerializeField] private float _cameraBasketOffset = 0f;
 
@@ -270,15 +270,24 @@ namespace MamieCuisine.Gameplay
 
             float screenRatio = (float)Screen.width / Screen.height;
 
-            // Vertical: room for top HUD (header + basket bar) + power-up slots bottom
-            float gridHeight = _gridView.TotalHeight + 2f;
-            // Horizontal: tight side margins only (basket is now a top bar)
-            float gridWidth = _gridView.TotalWidth + 0.4f;
+            // Vertical: room for top HUD (header + recipe panel) + power-up slots bottom
+            float gridHeight = _gridView.TotalHeight + GameConstants.GRID_CAMERA_PADDING_VERTICAL;
+            // Horizontal: tight side margins only
+            float gridWidth = _gridView.TotalWidth + GameConstants.GRID_CAMERA_PADDING_HORIZONTAL;
 
             float sizeForHeight = gridHeight / 2f;
             float sizeForWidth = (gridWidth / 2f) / screenRatio;
 
-            cam.orthographicSize = Mathf.Max(sizeForHeight, sizeForWidth);
+            float desiredSize = Mathf.Max(sizeForHeight, sizeForWidth);
+
+            // Market: enforce minimum size to prevent excessive zoom on wide screens.
+            // Kitchen: use natural size (smaller grid should fill the screen more).
+            if (!_isKitchenMode)
+            {
+                desiredSize = Mathf.Max(desiredSize, GameConstants.GRID_CAMERA_MIN_SIZE);
+            }
+
+            cam.orthographicSize = desiredSize;
 
             // Move camera right → grid appears shifted LEFT → frees right-side space for basket
             if (_cameraBasketOffset > 0f)
@@ -470,6 +479,20 @@ namespace MamieCuisine.Gameplay
 
             // Process next queued swipe if any
             ProcessQueuedSwipe();
+        }
+
+        /// <summary>
+        /// Programmatically executes a swap (used by AI auto-play like MamieAdjoua).
+        /// Bypasses swipe detection but follows the same validation + cascade flow.
+        /// </summary>
+        public void ExecuteSwap(Vector2Int from, Vector2Int to)
+        {
+            if (_isAnimating) return;
+            if (!_gridData.IsValidPosition(from) || !_gridData.IsValidPosition(to)) return;
+            if (_gridData.GetCell(from).IsEmpty || _gridData.GetCell(to).IsEmpty) return;
+            if (!GridData.AreAdjacent(from, to)) return;
+
+            StartCoroutine(PerformSwap(from, to));
         }
 
         #endregion

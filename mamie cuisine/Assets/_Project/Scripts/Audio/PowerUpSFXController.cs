@@ -5,26 +5,21 @@ namespace MamieCuisine.Audio
 {
     /// <summary>
     /// Subscribes to power-up events and plays SFX for each activation.
-    /// Attach to a persistent GameObject in the gameplay scene.
-    /// Audio clips assigned via Inspector or loaded from Resources/Audio/SFX/PowerUps/.
     /// </summary>
     public class PowerUpSFXController : MonoBehaviour
     {
         [Header("Activation SFX")]
-        [SerializeField] private AudioClip _poussePousseClip;
-        [SerializeField] private AudioClip _allumeFeuClip;
-        [SerializeField] private AudioClip _sablierClip;
-        [SerializeField] private AudioClip _panierDAvanceClip;
-        [SerializeField] private AudioClip _melangeurClip;
+        [SerializeField] private AudioClip _eventailDeMamieClip;
         [SerializeField] private AudioClip _oeilDeMamieClip;
-        [SerializeField] private AudioClip _pilonClip;
-        [SerializeField] private AudioClip _mainDeMamieClip;
+        [SerializeField] private AudioClip _charbonArdentClip;
+        [SerializeField] private AudioClip _loucheDeMamieClip;
+        [SerializeField] private AudioClip _pilonDestructeurClip;
+        [SerializeField] private AudioClip _pimentAtomiqueClip;
+        [SerializeField] private AudioClip _coupDePouceDeMamieClip;
+        [SerializeField] private AudioClip _maggiSecretClip;
+        [SerializeField] private AudioClip _canariDeGrandMereClip;
+        [SerializeField] private AudioClip _mamieAdjouaClip;
         [SerializeField] private AudioClip _derniereChanceClip;
-
-        [Header("Legendary SFX")]
-        [SerializeField] private AudioClip _adjovanClip;
-        [SerializeField] private AudioClip _kankankanClip;
-        [SerializeField] private AudioClip _selDuVillageClip;
 
         [Header("Failure SFX")]
         [SerializeField] private AudioClip _activationFailedClip;
@@ -46,7 +41,6 @@ namespace MamieCuisine.Audio
         private void OnEnable()
         {
             GameEvents.Subscribe<GameEvents.PowerUpActivatedEvent>(OnPowerUpActivated);
-            GameEvents.Subscribe<GameEvents.LegendaryActivatedEvent>(OnLegendaryActivated);
             GameEvents.Subscribe<GameEvents.DerniereChanceUsedEvent>(OnDerniereChanceUsed);
             GameEvents.Subscribe<GameEvents.PowerUpActivationFailedEvent>(OnActivationFailed);
         }
@@ -54,7 +48,6 @@ namespace MamieCuisine.Audio
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.PowerUpActivatedEvent>(OnPowerUpActivated);
-            GameEvents.Unsubscribe<GameEvents.LegendaryActivatedEvent>(OnLegendaryActivated);
             GameEvents.Unsubscribe<GameEvents.DerniereChanceUsedEvent>(OnDerniereChanceUsed);
             GameEvents.Unsubscribe<GameEvents.PowerUpActivationFailedEvent>(OnActivationFailed);
         }
@@ -63,27 +56,16 @@ namespace MamieCuisine.Audio
         {
             AudioClip clip = evt.PowerUpType switch
             {
-                "PoussePousse" => _poussePousseClip,
-                "AllumeFeu" => _allumeFeuClip,
-                "Sablier" => _sablierClip,
-                "PanierDAvance" => _panierDAvanceClip,
-                "Melangeur" => _melangeurClip,
+                "EventailDeMamie" => _eventailDeMamieClip,
                 "OeilDeMamie" => _oeilDeMamieClip,
-                "Pilon" => _pilonClip,
-                "MainDeMamie" => _mainDeMamieClip,
-                _ => null
-            };
-
-            PlayClip(clip);
-        }
-
-        private void OnLegendaryActivated(GameEvents.LegendaryActivatedEvent evt)
-        {
-            AudioClip clip = evt.LegendaryType switch
-            {
-                "Adjovan" => _adjovanClip,
-                "Kankankan" => _kankankanClip,
-                "SelDuVillage" => _selDuVillageClip,
+                "CharbonArdent" => _charbonArdentClip,
+                "LoucheDeMamie" => _loucheDeMamieClip,
+                "PilonDestructeur" => _pilonDestructeurClip,
+                "PimentAtomique" => _pimentAtomiqueClip,
+                "CoupDePouceDeMamie" => _coupDePouceDeMamieClip,
+                "MaggiSecret" => _maggiSecretClip,
+                "CanariDeGrandMere" => _canariDeGrandMereClip,
+                "MamieAdjoua" => _mamieAdjouaClip,
                 _ => null
             };
 

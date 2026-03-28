@@ -50,6 +50,8 @@ namespace MamieCuisine.UI
         [Header("Sub-screens")]
         [Tooltip("Map of Cote d'Ivoire with level progression.")]
         [SerializeField] private CoteIvoireMapUI _mapScreen;
+        [Tooltip("Settings screen.")]
+        [SerializeField] private SettingsScreenUI _settingsScreen;
         [Tooltip("Recipe book collection screen.")]
         [SerializeField] private CahierRecettesUI _recipeBookScreen;
         [Tooltip("Friends list and social screen.")]
@@ -78,7 +80,6 @@ namespace MamieCuisine.UI
 
         private Vector3 _steamInitialPosition;
         private float _steamAnimationTime;
-        private SettingsScreenUI _settingsScreen;
 
         #endregion
 
@@ -121,9 +122,6 @@ namespace MamieCuisine.UI
             {
                 _leaderboardButton.onClick.AddListener(OnLeaderboardClicked);
             }
-
-            // Find or cache settings screen reference
-            _settingsScreen = FindFirstObjectByType<SettingsScreenUI>(FindObjectsInactive.Include);
 
             if (_enableDebugLogs)
             {

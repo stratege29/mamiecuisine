@@ -28,6 +28,16 @@ namespace MamieCuisine.UI
         private Camera _renderCamera;
         private RenderTexture _renderTexture;
 
+        /// <summary>The RenderTexture capturing the Live2D model. Available after Awake.</summary>
+        public RenderTexture RenderTex => _renderTexture;
+
+        /// <summary>Enable the RT camera without showing the hostess RawImage.</summary>
+        public void EnableRenderCamera()
+        {
+            if (_renderCamera != null)
+                _renderCamera.enabled = true;
+        }
+
         private void Awake()
         {
             if (GetComponent<CubismUpdateController>() == null)
@@ -74,16 +84,17 @@ namespace MamieCuisine.UI
 
         private void SetupRenderPipeline()
         {
-            // SDK renders drawables at localPosition with Matrix4x4.identity
-            // Keep model at origin so RT camera can frame it
-            transform.position = Vector3.zero;
+            // Move model far off-screen so main camera doesn't render it in the grid.
+            // The dedicated RT camera follows it to capture the Live2D model.
+            var offscreen = new Vector3(100f, 100f, 0f);
+            transform.position = offscreen;
 
             _renderTexture = new RenderTexture(_textureWidth, _textureHeight, 24, RenderTextureFormat.ARGB32);
             _renderTexture.name = "MamieLive2D_RT";
             _renderTexture.Create();
 
             var camObj = new GameObject("Live2D_Camera");
-            camObj.transform.position = new Vector3(0f, 0f, -10f);
+            camObj.transform.position = offscreen + new Vector3(0f, 0f, -10f);
             camObj.transform.rotation = Quaternion.identity;
 
             _renderCamera = camObj.AddComponent<Camera>();

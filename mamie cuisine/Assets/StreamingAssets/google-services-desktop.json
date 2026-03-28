@@ -7,20 +7,22 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1003071656477:android:04e1ce582dac0e50546cf4",
+        "mobilesdk_app_id": "1:1003071656477:ios:fb129dbd33788790546cf4",
         "android_client_info": {
           "package_name": "com.ultimesgriots.mamiecuisine"
         }
       },
-      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyC_8JJdpjo24CotsJ0PHuBJMh67C4YljhE"
+          "current_key": "AIzaSyA8WbVpd05yKW7P6Vj6guvTQt24GJPiuDc"
         }
       ],
       "services": {
+        "analytics_service": {
+          "status": 0
+        },
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "status": 1
         }
       }
     }

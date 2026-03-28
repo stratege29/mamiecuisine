@@ -364,7 +364,7 @@ namespace MamieCuisine.Gameplay
             // Publish event
             GameEvents.Publish(new GameEvents.StageStartedEvent
             {
-                StageType = "Beverage",
+                StageType = "MamieChallenge",
                 LevelNumber = _levelConfig?.levelNumber ?? 0
             });
 
@@ -836,7 +836,7 @@ namespace MamieCuisine.Gameplay
             // Publish events
             GameEvents.Publish(new GameEvents.StageEndedEvent
             {
-                StageType = "Beverage",
+                StageType = "MamieChallenge",
                 IsSuccess = isSuccess,
                 StarsEarned = stars,
                 Score = finalScore

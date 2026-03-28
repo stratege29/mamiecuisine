@@ -31,7 +31,6 @@
 | Spritesheets VFX | 5 | P3 |
 | Textures shader | 10 | P3 |
 | Textes stylises | 8 | P3 |
-| Beverage containers | ~8 | P2 |
 | Ecrans victoire/defaite | 5+ | P2 |
 | Loading screen | 4 | P3 |
 | Grid frame | 2 | P1 |
@@ -194,70 +193,12 @@ Toutes les textures : `32 / 64 / 128 / 256 / 512 / 1024 / 2048`
 
 ---
 
-## 1.5 Tuiles Boissons (Beverage Stage)
-
-> Nouveau systeme de jeu de boissons. Meme style que les ingredients mais version "liquide/ingredient de boisson".
-
-### Ingredients boissons (18 types)
-| # | Nom code | Visuel | Couleur | Status |
-|---|----------|--------|---------|--------|
-| 1 | BevSucre | Cristaux de sucre dans liquide | Blanc brillant | ❌ A CREER |
-| 2 | BevCitron | Tranche citron | Jaune vif #FFE135 | ❌ A CREER |
-| 3 | BevMiel | Pot/coulure de miel | Ambre dore #DAA520 | ❌ A CREER |
-| 4 | BevHibiscus | Fleur d'hibiscus | Rouge bordeaux #8B0000 | ❌ A CREER |
-| 5 | BevGingembre | Racine de gingembre | Beige-jaune #C4A35A | ❌ A CREER |
-| 6 | BevMangue | Tranche de mangue | Orange #FF8C00 | ❌ A CREER |
-| 7 | BevTamarin | Gousse de tamarin | Brun #5C3317 | ❌ A CREER |
-| 8 | BevMenthe | Feuilles de menthe | Vert #00C853 | ❌ A CREER |
-| 9 | BevCorossol | Fruit corossol | Vert pale #A8D8B9 | ❌ A CREER |
-| 10 | BevBaobab | Fruit/poudre baobab | Beige #C8B560 | ❌ A CREER |
-| 11 | BevAnanas | Tranche ananas | Jaune #FFD700 | ❌ A CREER |
-| 12 | BevLait | Goutte de lait | Blanc pur | ❌ A CREER |
-| 13 | BevCouscousMil | Grains de mil | Beige fonce | ❌ A CREER |
-| 14 | BevFeuilleDThe | Feuilles de the | Vert fonce #2E7D32 | ❌ A CREER |
-| 15 | BevCafe | Grains de cafe | Brun fonce #3E2723 | ❌ A CREER |
-| 16 | BevPiment | Piment dans liquide | Rouge vif | ❌ A CREER |
-| 17 | BevGrainDeMil | Grains de mil | Jaune brun | ❌ A CREER |
-| 18 | BevNoixDeCoco | Noix de coco | Blanc/brun | ❌ A CREER |
-
-### Power-ups boissons (2 types)
-| # | Nom | Visuel | Status |
-|---|-----|--------|--------|
-| 1 | Glacon | Cube de glace, reflets bleus | ❌ A CREER |
-| 2 | Souffle | Bulle d'air/souffle | ❌ A CREER |
-
-### Fillers boissons (4 types)
-| # | Nom | Visuel | Status |
-|---|-----|--------|--------|
-| 1 | BevPepin | Pepins/graines | ❌ A CREER |
-| 2 | BevPeauDeFruit | Pelure de fruit | ❌ A CREER |
-| 3 | BevGrumeau | Grumeau dans liquide | ❌ A CREER |
-| 4 | BevMousse | Mousse/ecume | ❌ A CREER |
-
-### Containers boissons (SO_ContainerGridData)
-| # | Nom | Dimensions | Description | Status |
-|---|-----|-----------|-------------|--------|
-| 1 | **Verre classique** | 256x512 px | Verre transparent, forme evasee | ❌ A CREER |
-| 2 | **Calebasse** | 256x512 px | Recipient traditionnel, bois sculpte | ❌ A CREER |
-| 3 | **Tasse** | 256x512 px | Tasse emaille, motifs colores | ❌ A CREER |
-| 4 | **Gourde** | 256x512 px | Gourde traditionnelle | ❌ A CREER |
-
-Pour chaque container : `container_[nom].png` (forme) + `liquid_[nom].png` (masque remplissage)
-
-**Total boissons :** ~28 tuiles + 8 containers = ~36 fichiers PNG-24 ≈ **3.5 Mo**
-
-**Specs techniques :** Identiques aux ingredients (256x256, PNG-24, contour 2px, style moderne)
-**Outil recommande :** Meme pipeline que les ingredients standards
-
----
-
-## 1.6 Sprite Atlas Tuiles
+## 1.5 Sprite Atlas Tuiles
 
 | Atlas | Contenu | Taille max | Fichier Unity |
 |-------|---------|-----------|---------------|
 | **MarcheAtlas** | Ingredients + Obstacles | 2048x2048 | `SpriteAtlases/MarcheAtlas.spriteatlas` |
 | **CuisineAtlas** | Fillers + Specials | 2048x2048 | `SpriteAtlases/CuisineAtlas.spriteatlas` |
-| **BeverageAtlas** | Tuiles boissons + Containers | 2048x2048 | `SpriteAtlases/BeverageAtlas.spriteatlas` |
 
 | Parametre | Valeur |
 |-----------|--------|
@@ -906,7 +847,6 @@ dish_alloco_locked.png       ← silhouette grise 256x256
 |-------|---------|--------|--------|
 | **MarcheAtlas** | Ingredients + Obstacles | 2048x2048 | A creer |
 | **CuisineAtlas** | Fillers + Specials | 2048x2048 | A creer |
-| **BeverageAtlas** | Tuiles boissons + Containers | 2048x2048 | A creer |
 | **UIAtlas_Icons** | Icones + Portraits Mamie | 2048x2048 | A creer |
 | **UIAtlas_Panels** | Boutons + Panels + Frames + Jauges | 2048x2048 | A creer |
 | **UIAtlas_HUD** | HUD animes, textes stylises | 1024x1024 | A creer |
@@ -920,7 +860,6 @@ Assets/_Project/Art/
 ├── Atlases/
 │   ├── MarcheAtlas.spriteatlas
 │   ├── CuisineAtlas.spriteatlas
-│   ├── BeverageAtlas.spriteatlas
 │   ├── UIAtlas_Icons.spriteatlas
 │   ├── UIAtlas_Panels.spriteatlas
 │   ├── UIAtlas_HUD.spriteatlas
@@ -952,8 +891,7 @@ Assets/_Project/Art/
     │   ├── Ingredients/
     │   ├── Fillers/
     │   ├── Specials/
-    │   ├── Obstacles/
-    │   └── Beverages/
+    │   └── Obstacles/
     ├── Icons/
     ├── Buttons/
     ├── Panels/
@@ -999,7 +937,7 @@ Assets/_Project/Art/
 
 | Categorie | Fichiers | Source | GPU compresse |
 |-----------|----------|--------|---------------|
-| Tuiles (ingredients, fillers, specials, boissons) | ~65 | ~6 Mo | ~2 Mo |
+| Tuiles (ingredients, fillers, specials) | ~45 | ~4 Mo | ~1.5 Mo |
 | UI (boutons, panels, icones, jauges, power-ups) | ~100 | ~5 Mo | ~2 Mo |
 | Backgrounds gameplay (3 zones) | 9 | ~18 Mo | ~6 Mo |
 | Background menu | 3 | ~5 Mo | ~2 Mo |
@@ -1043,8 +981,6 @@ PRIORITE 2 - EXPERIENCE COMPLETE (1-2 sprints)
 ├── 15 illustrations plats principaux                 [256x256]
 │   → Alloco, Garba, Kedjenou, Foutou, Placali...
 ├── 60 face parts (6 Mamies x 10 parts)              [variable]
-├── 28 tuiles boissons                                [256x256]
-├── 8 containers boissons                             [256x512]
 ├── Backgrounds gameplay Zone 1 Abidjan (3 couches)  [1080x1920]
 ├── Background menu (3 couches)                       [1080x1920]
 ├── Toutes les icones UI restantes (35 total)         [96x96]

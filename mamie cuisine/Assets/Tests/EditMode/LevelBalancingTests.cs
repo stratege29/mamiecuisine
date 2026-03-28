@@ -95,10 +95,7 @@ public class LevelBalancingTests
             balance += reward;
         }
 
-        int cheapestPowerUp = Mathf.Min(
-            GameConstants.COST_OEIL_DE_MAMIE,
-            Mathf.Min(GameConstants.COST_POUSSE_POUSSE, GameConstants.COST_ALLUME_FEU)
-        );
+        int cheapestPowerUp = GameConstants.COST_OEIL_DE_MAMIE;
 
         Assert.GreaterOrEqual(balance, cheapestPowerUp * 2,
             $"After Zone 1 with 2 stars, balance ({balance}) should afford 2 power-ups");
@@ -140,7 +137,7 @@ public class LevelBalancingTests
     public void WorstCase_PlayerWith10FailedPowerUps_CanRecover()
     {
         int balance = GameConstants.CAURIS_WELCOME_GIFT; // 500
-        int powerUpCost = GameConstants.COST_MELANGEUR; // 40
+        int powerUpCost = GameConstants.COST_OEIL_DE_MAMIE; // 40
 
         // Worst case: buy 10 power-ups before first win
         balance -= powerUpCost * 10; // 500 - 400 = 100

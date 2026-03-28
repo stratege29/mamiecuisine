@@ -25,7 +25,7 @@ namespace MamieCuisine.Gameplay
         private const int MAX_RETRIES = 50;
         private const int MAX_GRID_RETRIES = 50;
 
-        // Filler weights: Charbon 25%, Maggi 25%, Eau 20%, Ustensile 30%
+        // Default filler weights: Charbon 25%, Maggi 25%, Eau 20%, Ustensile 30%
         private static readonly TileType[] _fillerTypes =
         {
             TileType.Charbon,
@@ -39,6 +39,11 @@ namespace MamieCuisine.Gameplay
         // Pre-computed cumulative weights to avoid allocation in hot path
         private static readonly float[] _fillerCumulativeWeights;
 
+        // Active filler override: when set, only these fillers are used (equal weight each).
+        // Set via SetActiveFillers() from KitchenGameManager based on SO_LevelConfig.activeFillerNames.
+        private static TileType[] _activeFillerOverride;
+        private static float[] _activeFillerCumulativeWeights;
+
         static KitchenGridGenerator()
         {
             _fillerCumulativeWeights = new float[_fillerWeights.Length];
@@ -48,6 +53,46 @@ namespace MamieCuisine.Gameplay
                 sum += _fillerWeights[i];
                 _fillerCumulativeWeights[i] = sum;
             }
+        }
+
+        /// <summary>
+        /// Sets a filtered subset of fillers for this level. Each active filler gets
+        /// equal weight (e.g., 3 fillers = 33.3% each). Only these fillers will appear
+        /// in the kitchen grid and gravity spawns.
+        /// </summary>
+        /// <param name="fillers">Non-empty array of filler TileTypes to use.</param>
+        public static void SetActiveFillers(TileType[] fillers)
+        {
+            if (fillers == null || fillers.Length == 0)
+            {
+                ClearActiveFillers();
+                return;
+            }
+
+            _activeFillerOverride = fillers;
+
+            // Build equal-weight cumulative distribution (no allocation in hot path later)
+            _activeFillerCumulativeWeights = new float[fillers.Length];
+            float weight = 1f / fillers.Length;
+            float cumulative = 0f;
+            for (int i = 0; i < fillers.Length; i++)
+            {
+                cumulative += weight;
+                _activeFillerCumulativeWeights[i] = cumulative;
+            }
+            // Ensure last entry is exactly 1.0 to avoid floating-point edge cases
+            _activeFillerCumulativeWeights[fillers.Length - 1] = 1f;
+
+            Debug.Log($"[KitchenGridGenerator] Active fillers set: [{string.Join(", ", fillers)}] ({fillers.Length} types, equal weight)");
+        }
+
+        /// <summary>
+        /// Clears the active filler override, reverting to the default weighted distribution.
+        /// </summary>
+        public static void ClearActiveFillers()
+        {
+            _activeFillerOverride = null;
+            _activeFillerCumulativeWeights = null;
         }
 
         /// <summary>
@@ -244,6 +289,7 @@ namespace MamieCuisine.Gameplay
         /// <summary>
         /// Returns a weighted random filler type that does not create a
         /// 3-in-a-row filler match at the given position.
+        /// Uses active filler override if set, otherwise defaults.
         /// </summary>
         private static TileType GetSafeFillerType(GridData grid, int col, int row)
         {
@@ -254,15 +300,16 @@ namespace MamieCuisine.Gameplay
                     return candidate;
             }
 
-            // Fallback: try each filler type explicitly
-            for (int i = 0; i < _fillerTypes.Length; i++)
+            // Fallback: try each active filler type explicitly
+            TileType[] fallbackFillers = _activeFillerOverride ?? _fillerTypes;
+            for (int i = 0; i < fallbackFillers.Length; i++)
             {
-                if (!WouldCreateFillerMatchAtPosition(grid, col, row, _fillerTypes[i]))
-                    return _fillerTypes[i];
+                if (!WouldCreateFillerMatchAtPosition(grid, col, row, fallbackFillers[i]))
+                    return fallbackFillers[i];
             }
 
-            // Last resort
-            return TileType.Ustensile;
+            // Last resort: return the first active filler
+            return fallbackFillers[0];
         }
 
         /// <summary>
@@ -408,15 +455,29 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Returns a random filler type based on weighted distribution:
-        /// Charbon 20%, Maggi 20%, Piment 15%, Eau 15%, Ustensile 30%.
+        /// Returns a random filler type. If an active filler override is set, uses
+        /// equal-weight distribution among the override fillers. Otherwise falls back
+        /// to the default weighted distribution (Charbon 25%, Maggi 25%, Eau 20%, Ustensile 30%).
         /// </summary>
         private static TileType GetRandomFiller()
         {
-            float roll = Random.value;
+            // Use override fillers if set (level-specific filler subset)
+            if (_activeFillerOverride != null)
+            {
+                float roll = Random.value;
+                for (int i = 0; i < _activeFillerCumulativeWeights.Length; i++)
+                {
+                    if (roll <= _activeFillerCumulativeWeights[i])
+                        return _activeFillerOverride[i];
+                }
+                return _activeFillerOverride[_activeFillerOverride.Length - 1];
+            }
+
+            // Default weighted distribution
+            float defaultRoll = Random.value;
             for (int i = 0; i < _fillerCumulativeWeights.Length; i++)
             {
-                if (roll <= _fillerCumulativeWeights[i])
+                if (defaultRoll <= _fillerCumulativeWeights[i])
                     return _fillerTypes[i];
             }
             return _fillerTypes[_fillerTypes.Length - 1];

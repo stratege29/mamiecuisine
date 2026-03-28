@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
+using MamieCuisine.Utils;
 
 namespace MamieCuisine.Gameplay
 {
@@ -12,8 +13,8 @@ namespace MamieCuisine.Gameplay
     /// </summary>
     public class GridView : MonoBehaviour
     {
-        [SerializeField] private float _cellSize = 0.8f;
-        [SerializeField] private float _cellSpacing = 0.05f;
+        [SerializeField] private float _cellSize = GameConstants.GRID_CELL_SIZE;
+        [SerializeField] private float _cellSpacing = GameConstants.GRID_CELL_SPACING;
 
         private GridData _gridData;
         private TilePoolManager _poolManager;

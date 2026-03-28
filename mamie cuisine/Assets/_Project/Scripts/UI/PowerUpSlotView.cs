@@ -27,6 +27,8 @@ namespace MamieCuisine.UI
 
         // State
         private System.Action _onTap;
+        private System.Action<int> _onEmptySlotTap;
+        private int _slotIndex;
         private SlotState _currentState = SlotState.Empty;
         private string _powerUpName;
         private string _effectDescription;
@@ -34,6 +36,7 @@ namespace MamieCuisine.UI
         private enum SlotState
         {
             Empty,
+            PurchasableEmpty,
             Equipped,
             Passive,
             Depleted
@@ -67,8 +70,10 @@ namespace MamieCuisine.UI
             KillTweens();
         }
 
-        public void Configure(SlotData data)
+        public void Configure(SlotData data, int slotIndex = -1)
         {
+            _slotIndex = slotIndex;
+
             if (data == null)
             {
                 SetEmpty();
@@ -76,8 +81,16 @@ namespace MamieCuisine.UI
             }
 
             _onTap = data.OnTap;
+            _onEmptySlotTap = data.OnEmptySlotTap;
             _powerUpName = data.Name;
             _effectDescription = data.EffectDescription;
+
+            // If no icon but has an empty-tap callback → purchasable empty slot
+            if (data.Icon == null && _onEmptySlotTap != null)
+            {
+                SetPurchasableEmpty();
+                return;
+            }
 
             if (_iconImage != null && data.Icon != null)
                 _iconImage.sprite = data.Icon;
@@ -110,6 +123,7 @@ namespace MamieCuisine.UI
         {
             _currentState = SlotState.Empty;
             _onTap = null;
+            _onEmptySlotTap = null;
             _powerUpName = null;
             KillTweens();
 
@@ -118,6 +132,31 @@ namespace MamieCuisine.UI
             if (_badgeRoot != null) _badgeRoot.SetActive(false);
             if (_highlightBorder != null) _highlightBorder.SetActive(false);
             if (_button != null) _button.interactable = false;
+        }
+
+        /// <summary>
+        /// Empty slot that can be tapped to purchase a power-up mid-game.
+        /// Shows a "+" icon and green tint to indicate purchasability.
+        /// </summary>
+        private void SetPurchasableEmpty()
+        {
+            _currentState = SlotState.PurchasableEmpty;
+            KillTweens();
+
+            if (_iconImage != null)
+            {
+                _iconImage.gameObject.SetActive(true);
+                // Use a "+" placeholder: white with green tint
+                _iconImage.color = new Color(0.3f, 0.85f, 0.4f, 0.8f);
+            }
+            if (_emptyOverlay != null) _emptyOverlay.SetActive(true);
+            if (_badgeRoot != null)
+            {
+                _badgeRoot.SetActive(true);
+                if (_badgeText != null) _badgeText.text = "+";
+            }
+            if (_highlightBorder != null) _highlightBorder.SetActive(false);
+            if (_button != null) _button.interactable = true;
         }
 
         private void SetEquipped(int uses)
@@ -225,6 +264,9 @@ namespace MamieCuisine.UI
                 case SlotState.Depleted:
                     PlayDepletedFeedback();
                     break;
+                case SlotState.PurchasableEmpty:
+                    PlayPurchasableEmptyFeedback();
+                    break;
                 case SlotState.Empty:
                 default:
                     break;
@@ -324,6 +366,22 @@ namespace MamieCuisine.UI
             SpawnFloatingToast("Epuise!", new Color(1f, 0.4f, 0.3f));
 
             Debug.Log($"[PowerUpSlotView] Depleted power-up tapped: {_powerUpName ?? "?"} (no uses left)");
+        }
+
+        /// <summary>
+        /// Purchasable empty slot: punch scale + invoke the mid-game purchase callback.
+        /// </summary>
+        private void PlayPurchasableEmptyFeedback()
+        {
+            _activeTween?.Kill();
+
+            // Punch scale
+            var seq = DOTween.Sequence();
+            seq.Append(transform.DOScale(Vector3.one * 1.2f, 0.1f).SetEase(Ease.OutBack));
+            seq.Append(transform.DOScale(Vector3.one, 0.12f).SetEase(Ease.InOutSine));
+            _activeTween = seq;
+
+            _onEmptySlotTap?.Invoke(_slotIndex);
         }
 
         /// <summary>

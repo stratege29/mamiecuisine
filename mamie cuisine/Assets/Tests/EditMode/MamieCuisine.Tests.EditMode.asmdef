@@ -6,7 +6,6 @@
         "MamieCuisine.Utils",
         "MamieCuisine.Data",
         "MamieCuisine.Gameplay",
-        "MamieCuisine.Gameplay.Beverage",
         "MamieCuisine.Economy",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

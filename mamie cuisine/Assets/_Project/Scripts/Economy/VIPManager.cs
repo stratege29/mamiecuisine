@@ -178,15 +178,16 @@ namespace MamieCuisine.Economy
                 return;
             }
 
-            LegendaryIngredientType[] legendaries = new[]
+            // Grant a random Epic or Legendary power-up
+            PowerUpType[] pool = new[]
             {
-                LegendaryIngredientType.Adjovan,
-                LegendaryIngredientType.Kankankan,
-                LegendaryIngredientType.SelDuVillage
+                PowerUpType.MaggiSecret,
+                PowerUpType.CanariDeGrandMere,
+                PowerUpType.MamieAdjoua
             };
 
-            LegendaryIngredientType chosen = legendaries[UnityEngine.Random.Range(0, legendaries.Length)];
-            InventoryManager.GrantLegendary(chosen, 1);
+            PowerUpType chosen = pool[UnityEngine.Random.Range(0, pool.Length)];
+            InventoryManager.GrantPowerUp(chosen, 1);
 
             string currentWeek = GetISOWeek();
             PlayerPrefs.SetString(VIP_WEEKLY_CLAIM_KEY, currentWeek);

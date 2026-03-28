@@ -232,10 +232,6 @@
 
 ---
 
-## 1.5 Tuiles Boissons (identique v2.0 — 18 ingrédients + 4 containers + 2 power-ups + 4 fillers)
-
-*(Appliquer la même direction artistique "Modern Painterly" que les ingrédients standards)*
-
 ---
 
 # ========================================
@@ -965,7 +961,6 @@ vignette, screen_flash, pause_bg, iris_mask
 |-------|---------|-----------|
 | MarcheAtlas | Ingrédients + Obstacles | 2048x2048 |
 | CuisineAtlas | Fillers + Spéciaux | 2048x2048 |
-| BeverageAtlas | Tuiles boissons + Containers | 2048x2048 |
 | UIAtlas_Icons | Icônes + Portraits mini Mamie | 2048x2048 |
 | UIAtlas_Panels | Boutons + Panels + Frames + Jauges | 2048x2048 |
 | UIAtlas_HUD | HUD, textes stylisés, badges | 1024x1024 |
@@ -979,7 +974,6 @@ Assets/_Project/Art/
 ├── Atlases/
 │   ├── MarcheAtlas.spriteatlas
 │   ├── CuisineAtlas.spriteatlas
-│   ├── BeverageAtlas.spriteatlas
 │   ├── UIAtlas_Icons.spriteatlas
 │   ├── UIAtlas_Panels.spriteatlas
 │   ├── UIAtlas_HUD.spriteatlas
@@ -1009,8 +1003,7 @@ Assets/_Project/Art/
     │   ├── Ingredients/
     │   ├── Fillers/
     │   ├── Specials/
-    │   ├── Obstacles/
-    │   └── Beverages/
+    │   └── Obstacles/
     ├── Icons/
     ├── Buttons/
     ├── Panels/
@@ -1088,7 +1081,6 @@ Assets/_Project/Art/
 | Fillers | 5 | 5 | 0 |
 | Spéciaux | 3 | 3 (+ idle anim runtime) | 0 |
 | Obstacles | 3 | 3 | 0 |
-| Boissons | ~36 | ~36 | 0 |
 | **Boutons** | **9** | **~31** | **+22** |
 | **Icônes** | **70 (35x2)** | **94 (47x2)** | **+24** |
 | **Panels/Popups** | **10** | **22 + 10 déco** | **+22** |
@@ -1169,7 +1161,6 @@ PRIORITÉ 2 — CONTENU RICHE (2-4 sprints)
 ├── 60 face parts
 ├── 4 animations Mamie (spritesheets)
 ├── 15 illustrations plats principaux (x3 variantes)
-├── 36 tuiles boissons + containers
 ├── 7 spritesheets décor animé
 ├── 11 sprites shop
 ├── 10 sprites social

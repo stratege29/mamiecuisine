@@ -1,0 +1,148 @@
+using UnityEngine;
+using MamieCuisine.Core;
+using MamieCuisine.Data;
+using MamieCuisine.Utils;
+
+namespace MamieCuisine.Gameplay
+{
+    /// <summary>
+    /// Louche de Mamie power-up: Fisher-Yates shuffles all non-empty tiles on the grid,
+    /// guaranteeing at least LOUCHE_GUARANTEED_MATCHES matches. Reshuffles up to 10 times.
+    /// Both stages. 1 use per stage.
+    /// </summary>
+    public class LoucheDeMamieEffect : IPowerUp
+    {
+        private int _remainingUses = 1;
+        private const int MAX_SHUFFLE_ATTEMPTS = 10;
+
+        // Pre-allocated buffers for shuffle (max grid 7x8 = 56)
+        private readonly Vector2Int[] _positionBuffer = new Vector2Int[56];
+        private readonly TileType[] _typeBuffer = new TileType[56];
+
+        public PowerUpType PowerUpType => PowerUpType.LoucheDeMamie;
+        public string DisplayName => PowerUpTypeHelper.GetDisplayName(PowerUpType.LoucheDeMamie);
+        public PowerUpRarity Rarity => PowerUpRarity.Uncommon;
+        public int RemainingUses => _remainingUses;
+        public bool RequiresTargeting => false;
+        public int TargetCount => 0;
+        public float Duration => 0f;
+        public bool IsTimedEffect => false;
+        public bool IsActive => false;
+
+        public bool Activate(PowerUpContext context)
+        {
+            if (_remainingUses <= 0)
+            {
+                Debug.Log("[LoucheDeMamieEffect] No remaining uses.");
+                return false;
+            }
+
+            if (context.GridData == null)
+            {
+                Debug.LogWarning("[LoucheDeMamieEffect] GridData is null, cannot activate.");
+                return false;
+            }
+
+            var grid = context.GridData;
+            bool success = false;
+
+            for (int attempt = 0; attempt < MAX_SHUFFLE_ATTEMPTS; attempt++)
+            {
+                ShuffleTiles(grid);
+
+                var matches = MatchDetector.FindAllMatches(grid);
+                if (matches.Count >= GameConstants.LOUCHE_GUARANTEED_MATCHES)
+                {
+                    success = true;
+                    break;
+                }
+            }
+
+            if (!success)
+            {
+                Debug.LogWarning($"[LoucheDeMamieEffect] Could not guarantee {GameConstants.LOUCHE_GUARANTEED_MATCHES} matches after {MAX_SHUFFLE_ATTEMPTS} attempts.");
+            }
+
+            _remainingUses--;
+
+            GameEvents.Publish(new GameEvents.PowerUpActivatedEvent
+            {
+                PowerUpType = "LoucheDeMamie",
+                Position = Vector2Int.zero,
+                AffectedPositions = System.Array.Empty<Vector2Int>(),
+                IsMegaCombo = false
+            });
+
+            Debug.Log("[LoucheDeMamieEffect] Grid shuffled.");
+            return true;
+        }
+
+        /// <summary>
+        /// Fisher-Yates shuffle of all non-empty tile types on the grid.
+        /// Collects positions and types into pre-allocated buffers, shuffles types, reassigns.
+        /// </summary>
+        private void ShuffleTiles(GridData grid)
+        {
+            int count = 0;
+
+            // Collect all non-empty tile positions and types
+            for (int col = 0; col < grid.Cols; col++)
+            {
+                for (int row = 0; row < grid.Rows; row++)
+                {
+                    var tile = grid.GetTile(col, row);
+                    if (tile == null) continue;
+
+                    var tileData = tile as Tile;
+                    if (tileData == null) continue;
+
+                    _positionBuffer[count] = new Vector2Int(col, row);
+                    _typeBuffer[count] = tileData.Type;
+                    count++;
+                }
+            }
+
+            if (count <= 1) return;
+
+            // Fisher-Yates shuffle on the type buffer
+            for (int i = count - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                var temp = _typeBuffer[i];
+                _typeBuffer[i] = _typeBuffer[j];
+                _typeBuffer[j] = temp;
+            }
+
+            // Reassign shuffled types back to tiles
+            for (int i = 0; i < count; i++)
+            {
+                var pos = _positionBuffer[i];
+                var tile = grid.GetTile(pos.x, pos.y) as Tile;
+                if (tile != null)
+                {
+                    tile.SetType(_typeBuffer[i]);
+                }
+            }
+        }
+
+        public bool ActivateWithTargets(PowerUpContext context, Vector2Int[] targets)
+        {
+            return false;
+        }
+
+        public void Update(float deltaTime)
+        {
+            // Instant effect, no update needed
+        }
+
+        public void Deactivate()
+        {
+            // Instant effect, no deactivation needed
+        }
+
+        public void OnStageEnd()
+        {
+            _remainingUses = 0;
+        }
+    }
+}

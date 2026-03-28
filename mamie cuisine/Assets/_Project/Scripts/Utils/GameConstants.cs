@@ -29,6 +29,21 @@ namespace MamieCuisine.Utils
         /// <summary>Total cells in the kitchen grid (42).</summary>
         public const int KITCHEN_TOTAL_CELLS = KITCHEN_ROWS * KITCHEN_COLS;
 
+        /// <summary>Default cell size in world units for both market and kitchen grids.</summary>
+        public const float GRID_CELL_SIZE = 0.8f;
+
+        /// <summary>Spacing between cells in world units. Lower = more compact grid.</summary>
+        public const float GRID_CELL_SPACING = 0.02f;
+
+        /// <summary>Vertical padding above grid for HUD elements (header, recipe panel).</summary>
+        public const float GRID_CAMERA_PADDING_VERTICAL = 2f;
+
+        /// <summary>Horizontal padding beside the grid.</summary>
+        public const float GRID_CAMERA_PADDING_HORIZONTAL = 0.4f;
+
+        /// <summary>Minimum orthographic camera size to prevent excessive zoom on any device.</summary>
+        public const float GRID_CAMERA_MIN_SIZE = 5.8f;
+
         #endregion
 
         #region Tile Types
@@ -213,6 +228,9 @@ namespace MamieCuisine.Utils
         /// <summary>Maximum number of automatic shuffles before declaring stage failure.</summary>
         public const int DEADLOCK_MAX_SHUFFLES = 3;
 
+        /// <summary>Whether the first shuffle is free (Coup de Main de Mamie).</summary>
+        public const bool DEADLOCK_FREE_FIRST_SHUFFLE = true;
+
         /// <summary>Duration of the shuffle animation in seconds.</summary>
         public const float DEADLOCK_SHUFFLE_DURATION = 0.5f;
 
@@ -240,10 +258,10 @@ namespace MamieCuisine.Utils
         public const float SWAP_DURATION = 0.25f;
 
         /// <summary>Duration of a tile disappearance animation (seconds).</summary>
-        public const float MATCH_DISAPPEAR_DURATION = 0.15f;
+        public const float MATCH_DISAPPEAR_DURATION = 0.10f;
 
         /// <summary>Delay between cascade steps (seconds).</summary>
-        public const float CASCADE_DELAY = 0.15f;
+        public const float CASCADE_DELAY = 0.08f;
 
         /// <summary>Speed of tile falling (units per second).</summary>
         public const float TILE_FALL_SPEED = 12f;
@@ -262,6 +280,12 @@ namespace MamieCuisine.Utils
 
         /// <summary>Duration of a mega-combo (two specials combined) animation (seconds).</summary>
         public const float MEGA_COMBO_DURATION = 0.80f;
+
+        /// <summary>Time scale during last dish celebration slow-motion.</summary>
+        public const float LAST_DISH_SLOW_MOTION_SCALE = 0.3f;
+
+        /// <summary>Duration of slow-motion in real seconds.</summary>
+        public const float LAST_DISH_SLOW_MOTION_DURATION = 0.5f;
 
         #endregion
 
@@ -317,32 +341,19 @@ namespace MamieCuisine.Utils
 
         #region Power-Up Costs (Remote Configurable)
 
-        /// <summary>Cost of Pousse-Pousse power-up (market: +5 seconds budget).</summary>
-        public const int COST_POUSSE_POUSSE = 30;
+        public const int COST_EVENTAIL_DE_MAMIE = 50;
+        public const int COST_OEIL_DE_MAMIE = 40;
+        public const int COST_CHARBON_ARDENT = 120;
+        public const int COST_LOUCHE_DE_MAMIE = 150;
+        public const int COST_PILON_DESTRUCTEUR = 200;
+        public const int COST_PIMENT_ATOMIQUE = 250;
+        public const int COST_COUP_DE_POUCE_DE_MAMIE = 180;
+        public const int COST_MAGGI_SECRET = 350;
+        public const int COST_CANARI_DE_GRAND_MERE = 300;
+        public const int COST_MAMIE_ADJOUA = 800;
 
-        /// <summary>Cost of Allume-Feu power-up (kitchen: fire starts in green zone).</summary>
-        public const int COST_ALLUME_FEU = 30;
-
-        /// <summary>Cost of Melangeur power-up (kitchen: shuffle all tiles once).</summary>
-        public const int COST_MELANGEUR = 40;
-
-        /// <summary>Cost of Oeil de Mamie power-up (hint: highlight best move).</summary>
-        public const int COST_OEIL_DE_MAMIE = 25;
-
-        /// <summary>Cost of Panier d'Avance power-up (market: start with 3 ingredients).</summary>
-        public const int COST_PANIER_DAVANCE = 50;
-
-        /// <summary>Cost of Pilon power-up (both: destroy 1 tile of choice).</summary>
-        public const int COST_PILON = 60;
-
-        /// <summary>Cost of Main de Mamie power-up (both: swap any 2 tiles freely).</summary>
-        public const int COST_MAIN_DE_MAMIE = 50;
-
-        /// <summary>Cost of Sablier power-up (kitchen: +15 fire at start).</summary>
-        public const int COST_SABLIER = 35;
-
-        /// <summary>Cost of Derniere Chance power-up (kitchen: rescue on defeat).</summary>
-        public const int COST_DERNIERE_CHANCE = 40;
+        /// <summary>Price multiplier for mid-game power-up purchases (surcoat).</summary>
+        public const float MIDGAME_POWERUP_PRICE_MULTIPLIER = 1.5f;
 
         #endregion
 
@@ -470,46 +481,6 @@ namespace MamieCuisine.Utils
 
         #endregion
 
-        #region Beverage Stage
-
-        public const float BEVERAGE_LIQUID_DROP_PER_MATCH = 0.05f;
-        public const float BEVERAGE_LIQUID_DROP_ICECUBE = 0.15f;
-        public const float BEVERAGE_FREEZE_DURATION = 3f;
-        public const float BEVERAGE_FREEZE_ELAN_COMBO = 5f;
-        public const float BEVERAGE_FREEZE_TORNADE_COMBO = 8f;
-        public const float BEVERAGE_LIQUID_DROP_EXPLOSION_COMBO = 0.30f;
-
-        public const float FAUCET_SPEED_VERY_SLOW = 0.008f;
-        public const float FAUCET_SPEED_SLOW = 0.012f;
-        public const float FAUCET_SPEED_MEDIUM = 0.018f;
-        public const float FAUCET_SPEED_FAST = 0.025f;
-        public const float FAUCET_SPEED_VERY_FAST = 0.035f;
-
-        public const int BEVERAGE_MATCH_3_SCORE = 10;
-        public const int BEVERAGE_MATCH_4_SCORE = 25;
-        public const int BEVERAGE_MATCH_5_SCORE = 50;
-        public const int BEVERAGE_ICECUBE_BONUS = 15;
-        public const int BEVERAGE_RECIPE_COMPLETE_BONUS = 200;
-        public const float BEVERAGE_CASCADE_MULTIPLIER = 1.5f;
-
-        public const float BEVERAGE_STAR_2_LIQUID_THRESHOLD = 0.60f;
-        public const float BEVERAGE_STAR_3_LIQUID_THRESHOLD = 0.40f;
-
-        public const float BEVERAGE_BONUS_1_STAR = 0.10f;
-        public const float BEVERAGE_BONUS_2_STAR = 0.20f;
-        public const float BEVERAGE_BONUS_3_STAR = 0.35f;
-        public const float BEVERAGE_BONUS_FAIL = 0.05f;
-
-        public const float ICECUBE_SPAWN_EASY = 0.20f;
-        public const float ICECUBE_SPAWN_NORMAL = 0.14f;
-        public const float ICECUBE_SPAWN_HARD = 0.11f;
-        public const float ICECUBE_SPAWN_EXPERT = 0.08f;
-
-        public const float BEVERAGE_SCORE_MULTIPLIER = MAMIE_SCORE_MULTIPLIER;
-        public const int CAURIS_BEVERAGE_BONUS = 150;
-
-        #endregion
-
         #region Tutorial
 
         /// <summary>Number of levels that include tutorial guidance (levels 1-3).</summary>
@@ -526,59 +497,46 @@ namespace MamieCuisine.Utils
 
         #endregion
 
-        #region Power-Up Settings
+        #region Power-Up Effect Settings
 
-        /// <summary>Pousse-Pousse: bonus seconds added to market budget.</summary>
-        public const float POUSSE_POUSSE_BONUS_SECONDS = 5f;
+        // Eventail de Mamie
+        public const float EVENTAIL_DURATION = 5f;
 
-        /// <summary>Allume-Feu: fire gauge start value (Good zone = 66).</summary>
-        public const float ALLUME_FEU_START_VALUE = 66f;
+        // Oeil de Mamie
+        public const int OEIL_HIGHLIGHT_COUNT = 3;
+        public const int OEIL_TURN_DURATION = 5;
+        public const float OEIL_HIGHLIGHT_VISUAL_DURATION = 3f;
 
-        /// <summary>Oeil de Mamie: number of uses per stage.</summary>
-        public const int OEIL_DE_MAMIE_USES = 2;
+        // Charbon Ardent
+        public const float CHARBON_ARDENT_FIRE_BOOST_PERCENT = 0.15f;
 
-        /// <summary>Oeil de Mamie: highlight duration in seconds.</summary>
+        // Louche de Mamie
+        public const int LOUCHE_GUARANTEED_MATCHES = 3;
+
+        // Pilon Destructeur
+        public const int PILON_DESTRUCTEUR_RADIUS = 1; // 3x3 = center +/- 1
+
+        // Piment Atomique
+        public const int PIMENT_FILLER_TRANSFORM_COUNT = 5;
+
+        // Oeil de Mamie
         public const float OEIL_DE_MAMIE_HIGHLIGHT_DURATION = 3f;
 
-        /// <summary>Panier d'Avance: count of each recipe ingredient pre-collected.</summary>
-        public const int PANIER_DAVANCE_COUNT_PER_INGREDIENT = 1;
+        // Coup de Pouce de Mamie
+        public const int COUP_DE_POUCE_SPECIAL_COUNT = 2;
 
-        /// <summary>Pilon: number of uses per stage.</summary>
-        public const int PILON_USES = 1;
+        // Canari de Grand-Mere
+        public const int CANARI_DOUBLE_MATCH_COUNT = 3;
 
-        /// <summary>Main de Mamie: number of uses per stage.</summary>
-        public const int MAIN_DE_MAMIE_USES = 1;
+        // Mamie Adjoua en Personne
+        public const float MAMIE_ADJOUA_DURATION = 10f;
+        public const float MAMIE_ADJOUA_AUTO_PLAY_INTERVAL = 1f;
 
-        /// <summary>Sablier: fire gauge boost at kitchen start.</summary>
-        public const float SABLIER_FIRE_BOOST = 15f;
-
-        /// <summary>Derniere Chance: fire gauge boost on rescue.</summary>
+        // Derniere Chance (standalone mechanic, not a power-up)
         public const float DERNIERE_CHANCE_FIRE_BOOST = 20f;
 
-        #endregion
-
-        #region Legendary Ingredient Settings
-
-        /// <summary>Cost to purchase Adjovan legendary ingredient.</summary>
-        public const int COST_LEGENDARY_ADJOVAN = 100;
-
-        /// <summary>Cost to purchase Kankankan legendary ingredient.</summary>
-        public const int COST_LEGENDARY_KANKANKAN = 150;
-
-        /// <summary>Cost to purchase Sel du Village legendary ingredient.</summary>
-        public const int COST_LEGENDARY_SEL_DU_VILLAGE = 120;
-
-        /// <summary>Kankankan: duration of fire lock effect in seconds.</summary>
-        public const float KANKANKAN_DURATION = 20f;
-
-        /// <summary>Kankankan: dish production multiplier while active.</summary>
-        public const int KANKANKAN_DISH_MULTIPLIER = 3;
-
-        /// <summary>Sel du Village: duration of double dish effect in seconds.</summary>
-        public const float SEL_DU_VILLAGE_DURATION = 15f;
-
-        /// <summary>Sel du Village: dish production multiplier while active.</summary>
-        public const int SEL_DU_VILLAGE_DISH_MULTIPLIER = 2;
+        // Slot count
+        public const int POWERUP_SLOT_COUNT = 3;
 
         #endregion
 
@@ -795,7 +753,7 @@ namespace MamieCuisine.Utils
         public const float GRAVITY_BOUNCE_HEIGHT = 0.12f;
 
         /// <summary>Gravity fall bounce duration in seconds.</summary>
-        public const float GRAVITY_BOUNCE_DURATION = 0.1f;
+        public const float GRAVITY_BOUNCE_DURATION = 0.07f;
 
         #endregion
 

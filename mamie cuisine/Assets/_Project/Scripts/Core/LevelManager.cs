@@ -27,6 +27,12 @@ namespace MamieCuisine.Core
         private const string PROGRESS_KEY = "LevelProgress";
 
         /// <summary>
+        /// O(1) lookup index mapping levelNumber -> SO_LevelConfig.
+        /// Built once during initialization from the _allLevels array.
+        /// </summary>
+        private Dictionary<int, SO_LevelConfig> _levelConfigIndex;
+
+        /// <summary>
         /// The level number selected by the player (set before starting gameplay).
         /// Defaults to -1 (not selected), which means "use highest unlocked level".
         /// Reset after being consumed by LevelFlowManager.
@@ -89,24 +95,21 @@ namespace MamieCuisine.Core
 
         /// <summary>
         /// Returns the <see cref="SO_LevelConfig"/> for the given level number (1-based).
-        /// Uses linear search on the _allLevels array matching <see cref="SO_LevelConfig.levelNumber"/>.
+        /// Uses O(1) dictionary lookup via <see cref="_levelConfigIndex"/>.
         /// Returns null if no matching config is found or if levelNumber is out of range.
         /// </summary>
         /// <param name="levelNumber">The 1-based level number to look up.</param>
         /// <returns>The matching SO_LevelConfig, or null if not found.</returns>
         public SO_LevelConfig GetLevelConfig(int levelNumber)
         {
-            if (_allLevels == null || levelNumber < 1)
+            if (_levelConfigIndex == null || levelNumber < 1)
             {
                 return null;
             }
 
-            for (int i = 0; i < _allLevels.Length; i++)
+            if (_levelConfigIndex.TryGetValue(levelNumber, out var config))
             {
-                if (_allLevels[i] != null && _allLevels[i].levelNumber == levelNumber)
-                {
-                    return _allLevels[i];
-                }
+                return config;
             }
 
             Debug.LogWarning($"[LevelManager] No config found for level {levelNumber}.");
@@ -144,6 +147,47 @@ namespace MamieCuisine.Core
         public int GetBestScore(int levelNumber)
         {
             return _progressData.GetBestScore(levelNumber);
+        }
+
+        /// <summary>
+        /// Retrieves progress data for a contiguous range of levels in a single call.
+        /// Avoids per-node allocation overhead when populating map UI with many nodes.
+        /// Arrays are allocated by this method; caller receives ownership.
+        /// </summary>
+        /// <param name="startLevel">First level number in the range (1-based, inclusive).</param>
+        /// <param name="endLevel">Last level number in the range (1-based, inclusive).</param>
+        /// <param name="stars">Output array of best star ratings (0-3) per level.</param>
+        /// <param name="scores">Output array of best scores per level.</param>
+        /// <param name="unlocked">Output array of unlock states per level.</param>
+        public void GetBatchProgress(int startLevel, int endLevel, out int[] stars, out int[] scores, out bool[] unlocked)
+        {
+            int count = Mathf.Max(0, endLevel - startLevel + 1);
+            stars = new int[count];
+            scores = new int[count];
+            unlocked = new bool[count];
+
+            for (int i = 0; i < count; i++)
+            {
+                int lvl = startLevel + i;
+                stars[i] = _progressData.GetBestStars(lvl);
+                scores[i] = _progressData.GetBestScore(lvl);
+                unlocked[i] = lvl <= _progressData.highestUnlockedLevel;
+            }
+        }
+
+        /// <summary>
+        /// Returns the sum of the player's best star ratings across all completed levels.
+        /// Useful for zone-gate checks and global progression display on the map.
+        /// </summary>
+        /// <returns>Total stars earned across all levels.</returns>
+        public int GetTotalStars()
+        {
+            int total = 0;
+            for (int i = 0; i < _progressData.bestStars.Count; i++)
+            {
+                total += _progressData.bestStars[i];
+            }
+            return total;
         }
 
         /// <summary>
@@ -241,11 +285,18 @@ namespace MamieCuisine.Core
 
         /// <summary>
         /// Called once when the singleton is first initialized.
-        /// Loads saved progress from PlayerPrefs.
+        /// Loads saved progress from PlayerPrefs and builds the level config index.
         /// </summary>
         protected override void OnSingletonInitialized()
         {
             LoadProgress();
+
+            // Build O(1) lookup dictionary from the _allLevels array
+            _levelConfigIndex = new Dictionary<int, SO_LevelConfig>();
+            if (_allLevels != null)
+                for (int i = 0; i < _allLevels.Length; i++)
+                    if (_allLevels[i] != null)
+                        _levelConfigIndex[_allLevels[i].levelNumber] = _allLevels[i];
         }
 
         #endregion

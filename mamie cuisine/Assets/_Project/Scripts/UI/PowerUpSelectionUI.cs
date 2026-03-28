@@ -10,9 +10,9 @@ namespace MamieCuisine.UI
 {
     /// <summary>
     /// Pre-stage power-up selection screen.
-    /// Shows 9 power-up catalog slots + 3 legendary slots.
-    /// Bottom bar shows 4 equipped slots where items fly in/out on equip/unequip.
-    /// Player can equip multiple power-ups (up to 4 total: power-ups + legendaries).
+    /// Shows 10 power-up catalog slots.
+    /// Bottom bar shows 3 equipped slots where items fly in/out on equip/unequip.
+    /// Player can equip up to 3 power-ups.
     ///
     /// Configured via SendMessage("Configure", Action callback) from LevelFlowManager.
     /// </summary>
@@ -20,37 +20,29 @@ namespace MamieCuisine.UI
     {
         #region Serialized Fields
 
-        [Header("Power-Up Slots (9 total)")]
-        [SerializeField] private Button _poussePousseButton;
-        [SerializeField] private Button _allumeFeuButton;
-        [SerializeField] private Button _melangeurButton;
+        [Header("Power-Up Slots (10 total)")]
+        [SerializeField] private Button _eventailDeMamieButton;
         [SerializeField] private Button _oeilDeMamieButton;
-        [SerializeField] private Button _panierDAvanceButton;
-        [SerializeField] private Button _pilonButton;
-        [SerializeField] private Button _mainDeMamieButton;
-        [SerializeField] private Button _sablierButton;
-        [SerializeField] private Button _derniereChanceButton;
+        [SerializeField] private Button _charbonArdentButton;
+        [SerializeField] private Button _loucheDeMamieButton;
+        [SerializeField] private Button _pilonDestructeurButton;
+        [SerializeField] private Button _pimentAtomiqueButton;
+        [SerializeField] private Button _coupDePouceDeMamieButton;
+        [SerializeField] private Button _maggiSecretButton;
+        [SerializeField] private Button _canariDeGrandMereButton;
+        [SerializeField] private Button _mamieAdjouaButton;
 
         [Header("Power-Up Slot Labels")]
-        [SerializeField] private Text _poussePousseLabel;
-        [SerializeField] private Text _allumeFeuLabel;
-        [SerializeField] private Text _melangeurLabel;
+        [SerializeField] private Text _eventailDeMamieLabel;
         [SerializeField] private Text _oeilDeMamieLabel;
-        [SerializeField] private Text _panierDAvanceLabel;
-        [SerializeField] private Text _pilonLabel;
-        [SerializeField] private Text _mainDeMamieLabel;
-        [SerializeField] private Text _sablierLabel;
-        [SerializeField] private Text _derniereChanceLabel;
-
-        [Header("Legendary Slots (3 total)")]
-        [SerializeField] private Button _adjovanButton;
-        [SerializeField] private Button _kankankanButton;
-        [SerializeField] private Button _selDuVillageButton;
-
-        [Header("Legendary Slot Labels")]
-        [SerializeField] private Text _adjovanLabel;
-        [SerializeField] private Text _kankankanLabel;
-        [SerializeField] private Text _selDuVillageLabel;
+        [SerializeField] private Text _charbonArdentLabel;
+        [SerializeField] private Text _loucheDeMamieLabel;
+        [SerializeField] private Text _pilonDestructeurLabel;
+        [SerializeField] private Text _pimentAtomiqueLabel;
+        [SerializeField] private Text _coupDePouceDeMamieLabel;
+        [SerializeField] private Text _maggiSecretLabel;
+        [SerializeField] private Text _canariDeGrandMereLabel;
+        [SerializeField] private Text _mamieAdjouaLabel;
 
         [Header("Control Buttons")]
         [SerializeField] private Button _continueButton;
@@ -58,15 +50,14 @@ namespace MamieCuisine.UI
 
         [Header("Selection Indicators (optional)")]
         [SerializeField] private GameObject _powerUpSelectionHighlight;
-        [SerializeField] private GameObject _legendarySelectionHighlight;
 
         [Header("Cauris Display")]
         [SerializeField] private Text _caurisText;
 
-        [Header("Equipped Slots (4 bottom slots)")]
-        [SerializeField] private Image[] _equippedSlotIcons = new Image[4];
-        [SerializeField] private Text[] _equippedSlotLabels = new Text[4];
-        [SerializeField] private GameObject[] _equippedSlotRoots = new GameObject[4];
+        [Header("Equipped Slots (3 bottom slots)")]
+        [SerializeField] private Image[] _equippedSlotIcons = new Image[3];
+        [SerializeField] private Text[] _equippedSlotLabels = new Text[3];
+        [SerializeField] private GameObject[] _equippedSlotRoots = new GameObject[3];
 
         [Header("Animation")]
         [SerializeField] private float _flyDuration = 0.35f;
@@ -78,25 +69,13 @@ namespace MamieCuisine.UI
 
         #region Private State
 
-        private Action<PowerUpType, LegendaryIngredientType> _onSelectionComplete;
-        private PowerUpType _selectedPowerUp = PowerUpType.None;
-        private LegendaryIngredientType _selectedLegendary = LegendaryIngredientType.None;
+        private Action<PowerUpType[]> _onSelectionComplete;
 
-        // Equipped items list (max 4 total: any mix of power-ups and legendaries)
-        private struct EquippedItem
-        {
-            public PowerUpType powerUp;
-            public LegendaryIngredientType legendary;
-            public bool IsPowerUp => powerUp != PowerUpType.None;
-            public bool IsLegendary => legendary != LegendaryIngredientType.None;
-            public bool IsEmpty => !IsPowerUp && !IsLegendary;
-        }
-
-        private EquippedItem[] _equippedItems = new EquippedItem[4];
+        // Equipped power-ups (max 3)
+        private PowerUpType[] _equippedItems = new PowerUpType[3];
 
         // Map catalog button → its RectTransform for fly animation source
         private readonly Dictionary<PowerUpType, RectTransform> _puButtonRects = new();
-        private readonly Dictionary<LegendaryIngredientType, RectTransform> _legButtonRects = new();
 
         #endregion
 
@@ -104,19 +83,16 @@ namespace MamieCuisine.UI
 
         private void Awake()
         {
-            SetupButton(_poussePousseButton, PowerUpType.PoussePousse);
-            SetupButton(_allumeFeuButton, PowerUpType.AllumeFeu);
-            SetupButton(_melangeurButton, PowerUpType.Melangeur);
+            SetupButton(_eventailDeMamieButton, PowerUpType.EventailDeMamie);
             SetupButton(_oeilDeMamieButton, PowerUpType.OeilDeMamie);
-            SetupButton(_panierDAvanceButton, PowerUpType.PanierDAvance);
-            SetupButton(_pilonButton, PowerUpType.Pilon);
-            SetupButton(_mainDeMamieButton, PowerUpType.MainDeMamie);
-            SetupButton(_sablierButton, PowerUpType.Sablier);
-            SetupButton(_derniereChanceButton, PowerUpType.DerniereChance);
-
-            SetupLegButton(_adjovanButton, LegendaryIngredientType.Adjovan);
-            SetupLegButton(_kankankanButton, LegendaryIngredientType.Kankankan);
-            SetupLegButton(_selDuVillageButton, LegendaryIngredientType.SelDuVillage);
+            SetupButton(_charbonArdentButton, PowerUpType.CharbonArdent);
+            SetupButton(_loucheDeMamieButton, PowerUpType.LoucheDeMamie);
+            SetupButton(_pilonDestructeurButton, PowerUpType.PilonDestructeur);
+            SetupButton(_pimentAtomiqueButton, PowerUpType.PimentAtomique);
+            SetupButton(_coupDePouceDeMamieButton, PowerUpType.CoupDePouceDeMamie);
+            SetupButton(_maggiSecretButton, PowerUpType.MaggiSecret);
+            SetupButton(_canariDeGrandMereButton, PowerUpType.CanariDeGrandMere);
+            SetupButton(_mamieAdjouaButton, PowerUpType.MamieAdjoua);
 
             if (_continueButton != null)
                 _continueButton.onClick.AddListener(OnContinueClicked);
@@ -131,20 +107,12 @@ namespace MamieCuisine.UI
             _puButtonRects[type] = btn.GetComponent<RectTransform>();
         }
 
-        private void SetupLegButton(Button btn, LegendaryIngredientType type)
-        {
-            if (btn == null) return;
-            btn.onClick.AddListener(() => OnLegendarySlotClicked(type));
-            _legButtonRects[type] = btn.GetComponent<RectTransform>();
-        }
-
         private void OnDestroy()
         {
-            Button[] all = { _poussePousseButton, _allumeFeuButton, _melangeurButton,
-                _oeilDeMamieButton, _panierDAvanceButton, _pilonButton,
-                _mainDeMamieButton, _sablierButton, _derniereChanceButton,
-                _adjovanButton, _kankankanButton, _selDuVillageButton,
-                _continueButton, _skipButton };
+            Button[] all = { _eventailDeMamieButton, _oeilDeMamieButton, _charbonArdentButton,
+                _loucheDeMamieButton, _pilonDestructeurButton, _pimentAtomiqueButton,
+                _coupDePouceDeMamieButton, _maggiSecretButton, _canariDeGrandMereButton,
+                _mamieAdjouaButton, _continueButton, _skipButton };
             foreach (var b in all)
                 if (b != null) b.onClick.RemoveAllListeners();
         }
@@ -153,13 +121,11 @@ namespace MamieCuisine.UI
 
         #region Public API
 
-        public void Configure(Action<PowerUpType, LegendaryIngredientType> onSelectionComplete)
+        public void Configure(Action<PowerUpType[]> onSelectionComplete)
         {
             Debug.Log($"[PowerUpSelectionUI] Configure() called. callback null={onSelectionComplete == null}");
             _onSelectionComplete = onSelectionComplete;
-            _selectedPowerUp = PowerUpType.None;
-            _selectedLegendary = LegendaryIngredientType.None;
-            _equippedItems = new EquippedItem[4];
+            _equippedItems = new PowerUpType[3];
 
             // Auto-find cauris text if not wired
             if (_caurisText == null)
@@ -175,7 +141,6 @@ namespace MamieCuisine.UI
             RefreshEquippedBar();
 
             if (_powerUpSelectionHighlight != null) _powerUpSelectionHighlight.SetActive(false);
-            if (_legendarySelectionHighlight != null) _legendarySelectionHighlight.SetActive(false);
 
             if (_enableDebugLogs)
                 Debug.Log("[PowerUpSelectionUI] Configured with callback");
@@ -191,12 +156,6 @@ namespace MamieCuisine.UI
                 ? PowerUpRewardManager.Instance.Progression : null;
             if (!PlayerProgressionTracker.IsPowerUpUnlocked(type, progression))
                 return;
-
-            if (type == PowerUpType.DerniereChance)
-            {
-                OnDerniereChanceSlotClicked();
-                return;
-            }
 
             int ownedCount = InventoryManager.GetPowerUpCount(type);
 
@@ -229,7 +188,7 @@ namespace MamieCuisine.UI
             if (freeSlot < 0)
             {
                 if (_enableDebugLogs)
-                    Debug.LogWarning("[PowerUpSelectionUI] All 4 slots full. Unequip something first.");
+                    Debug.LogWarning("[PowerUpSelectionUI] All 3 slots full. Unequip something first.");
                 RefreshAllSlots();
                 return;
             }
@@ -238,77 +197,23 @@ namespace MamieCuisine.UI
             RefreshAllSlots();
         }
 
-        private void OnDerniereChanceSlotClicked()
-        {
-            int owned = InventoryManager.GetPowerUpCount(PowerUpType.DerniereChance);
-            if (owned > 0)
-            {
-                if (_enableDebugLogs)
-                    Debug.Log($"[PowerUpSelectionUI] Derniere Chance already owned ({owned}). Auto-triggered on defeat.");
-                return;
-            }
-
-            int cost = PowerUpTypeHelper.GetCost(PowerUpType.DerniereChance);
-            if (InventoryManager.PurchasePowerUp(PowerUpType.DerniereChance))
-            {
-                if (_enableDebugLogs)
-                    Debug.Log($"[PowerUpSelectionUI] Purchased Derniere Chance for {cost} cauris.");
-            }
-            RefreshAllSlots();
-        }
-
-        private void OnLegendarySlotClicked(LegendaryIngredientType type)
-        {
-            int ownedCount = InventoryManager.GetLegendaryCount(type);
-
-            // If already equipped, unequip
-            int equippedIdx = FindEquippedLegendary(type);
-            if (equippedIdx >= 0)
-            {
-                UnequipLegendaryFromSlot(equippedIdx, type);
-                RefreshAllSlots();
-                return;
-            }
-
-            if (ownedCount <= 0)
-            {
-                if (_enableDebugLogs)
-                    Debug.LogWarning($"[PowerUpSelectionUI] No {type} owned.");
-                return;
-            }
-
-            int freeSlot = FindFreeSlot();
-            if (freeSlot < 0)
-            {
-                if (_enableDebugLogs)
-                    Debug.LogWarning("[PowerUpSelectionUI] All 4 slots full.");
-                return;
-            }
-
-            EquipLegendaryToSlot(freeSlot, type);
-            RefreshAllSlots();
-        }
-
         private void OnContinueClicked()
         {
-            // Build selection from equipped slots: first power-up and first legendary found
-            _selectedPowerUp = PowerUpType.None;
-            _selectedLegendary = LegendaryIngredientType.None;
-            for (int i = 0; i < 4; i++)
+            // Collect all equipped power-ups into an array
+            var result = new System.Collections.Generic.List<PowerUpType>();
+            for (int i = 0; i < 3; i++)
             {
-                if (_equippedItems[i].IsPowerUp && _selectedPowerUp == PowerUpType.None)
-                    _selectedPowerUp = _equippedItems[i].powerUp;
-                if (_equippedItems[i].IsLegendary && _selectedLegendary == LegendaryIngredientType.None)
-                    _selectedLegendary = _equippedItems[i].legendary;
+                if (_equippedItems[i] != PowerUpType.None)
+                    result.Add(_equippedItems[i]);
             }
 
-            Debug.Log($"[PowerUpSelectionUI] CONTINUE pressed. PowerUp={_selectedPowerUp}, Legendary={_selectedLegendary}, callback null={_onSelectionComplete == null}");
-            for (int i = 0; i < 4; i++)
-                Debug.Log($"[PowerUpSelectionUI] Slot[{i}]: pu={_equippedItems[i].powerUp}, leg={_equippedItems[i].legendary}");
+            Debug.Log($"[PowerUpSelectionUI] CONTINUE pressed. {result.Count} power-up(s) selected. callback null={_onSelectionComplete == null}");
+            for (int i = 0; i < 3; i++)
+                Debug.Log($"[PowerUpSelectionUI] Slot[{i}]: {_equippedItems[i]}");
 
             if (_onSelectionComplete != null)
             {
-                _onSelectionComplete.Invoke(_selectedPowerUp, _selectedLegendary);
+                _onSelectionComplete.Invoke(result.ToArray());
             }
             else
             {
@@ -322,7 +227,7 @@ namespace MamieCuisine.UI
             if (_enableDebugLogs)
                 Debug.Log("[PowerUpSelectionUI] Skipped");
 
-            _onSelectionComplete?.Invoke(PowerUpType.None, LegendaryIngredientType.None);
+            _onSelectionComplete?.Invoke(System.Array.Empty<PowerUpType>());
             gameObject.SetActive(false);
         }
 
@@ -332,31 +237,23 @@ namespace MamieCuisine.UI
 
         private int FindFreeSlot()
         {
-            for (int i = 0; i < 4; i++)
-                if (_equippedItems[i].IsEmpty) return i;
+            for (int i = 0; i < 3; i++)
+                if (_equippedItems[i] == PowerUpType.None) return i;
             return -1;
         }
 
         private int FindEquippedPowerUp(PowerUpType type)
         {
-            for (int i = 0; i < 4; i++)
-                if (_equippedItems[i].powerUp == type) return i;
-            return -1;
-        }
-
-        private int FindEquippedLegendary(LegendaryIngredientType type)
-        {
-            for (int i = 0; i < 4; i++)
-                if (_equippedItems[i].legendary == type) return i;
+            for (int i = 0; i < 3; i++)
+                if (_equippedItems[i] == type) return i;
             return -1;
         }
 
         private bool IsEquipped(PowerUpType type) => FindEquippedPowerUp(type) >= 0;
-        private bool IsEquipped(LegendaryIngredientType type) => FindEquippedLegendary(type) >= 0;
 
         private void EquipToSlot(int slotIdx, PowerUpType type)
         {
-            _equippedItems[slotIdx] = new EquippedItem { powerUp = type };
+            _equippedItems[slotIdx] = type;
 
             // Fly-in animation from catalog button to equipped slot
             if (_puButtonRects.TryGetValue(type, out var sourceRect))
@@ -375,35 +272,10 @@ namespace MamieCuisine.UI
                 StartCoroutine(FlyIcon(GetEquippedSlotRect(slotIdx), targetRect,
                     PowerUpTypeHelper.GetIcon(type), false));
 
-            _equippedItems[slotIdx] = default;
+            _equippedItems[slotIdx] = PowerUpType.None;
             RefreshEquippedBar();
             if (_enableDebugLogs)
                 Debug.Log($"[PowerUpSelectionUI] Unequipped {type} from slot {slotIdx}");
-        }
-
-        private void EquipLegendaryToSlot(int slotIdx, LegendaryIngredientType type)
-        {
-            _equippedItems[slotIdx] = new EquippedItem { legendary = type };
-
-            if (_legButtonRects.TryGetValue(type, out var sourceRect))
-                StartCoroutine(FlyIcon(sourceRect, GetEquippedSlotRect(slotIdx),
-                    PowerUpTypeHelper.GetIcon(type), true));
-
-            RefreshEquippedBar();
-            if (_enableDebugLogs)
-                Debug.Log($"[PowerUpSelectionUI] Equipped legendary {type} -> slot {slotIdx}");
-        }
-
-        private void UnequipLegendaryFromSlot(int slotIdx, LegendaryIngredientType type)
-        {
-            if (_legButtonRects.TryGetValue(type, out var targetRect))
-                StartCoroutine(FlyIcon(GetEquippedSlotRect(slotIdx), targetRect,
-                    PowerUpTypeHelper.GetIcon(type), false));
-
-            _equippedItems[slotIdx] = default;
-            RefreshEquippedBar();
-            if (_enableDebugLogs)
-                Debug.Log($"[PowerUpSelectionUI] Unequipped legendary {type} from slot {slotIdx}");
         }
 
         #endregion
@@ -468,14 +340,14 @@ namespace MamieCuisine.UI
 
         private void AutoFindEquippedSlots()
         {
-            if (_equippedSlotRoots != null && _equippedSlotRoots.Length == 4
+            if (_equippedSlotRoots != null && _equippedSlotRoots.Length == 3
                 && _equippedSlotRoots[0] != null) return; // already wired
 
-            _equippedSlotRoots = new GameObject[4];
-            _equippedSlotIcons = new Image[4];
-            _equippedSlotLabels = new Text[4];
+            _equippedSlotRoots = new GameObject[3];
+            _equippedSlotIcons = new Image[3];
+            _equippedSlotLabels = new Text[3];
 
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 3; i++)
             {
                 var go = FindChildRecursive(transform, $"EquippedSlot_{i}");
                 if (go == null) continue;
@@ -505,14 +377,14 @@ namespace MamieCuisine.UI
 
         private void RefreshEquippedBar()
         {
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 3; i++)
             {
                 if (_equippedSlotRoots == null || i >= _equippedSlotRoots.Length
                     || _equippedSlotRoots[i] == null) continue;
 
-                var item = _equippedItems[i];
+                var equipped = _equippedItems[i];
 
-                if (item.IsEmpty)
+                if (equipped == PowerUpType.None)
                 {
                     // Show empty "+"
                     if (_equippedSlotIcons != null && i < _equippedSlotIcons.Length && _equippedSlotIcons[i] != null)
@@ -527,18 +399,8 @@ namespace MamieCuisine.UI
                 }
                 else
                 {
-                    Sprite icon = null;
-                    string name = "";
-                    if (item.IsPowerUp)
-                    {
-                        icon = PowerUpTypeHelper.GetIcon(item.powerUp);
-                        name = PowerUpTypeHelper.GetDisplayName(item.powerUp);
-                    }
-                    else if (item.IsLegendary)
-                    {
-                        icon = PowerUpTypeHelper.GetIcon(item.legendary);
-                        name = PowerUpTypeHelper.GetDisplayName(item.legendary);
-                    }
+                    Sprite icon = PowerUpTypeHelper.GetIcon(equipped);
+                    string displayName = PowerUpTypeHelper.GetDisplayName(equipped);
 
                     if (_equippedSlotIcons != null && i < _equippedSlotIcons.Length && _equippedSlotIcons[i] != null)
                     {
@@ -547,7 +409,7 @@ namespace MamieCuisine.UI
                     }
                     if (_equippedSlotLabels != null && i < _equippedSlotLabels.Length && _equippedSlotLabels[i] != null)
                     {
-                        _equippedSlotLabels[i].text = name;
+                        _equippedSlotLabels[i].text = displayName;
                         _equippedSlotLabels[i].color = Color.white;
                     }
                 }
@@ -575,19 +437,16 @@ namespace MamieCuisine.UI
             if (_caurisText != null)
                 _caurisText.text = CaurisManager.Balance.ToString();
 
-            RefreshPowerUpSlot(PowerUpType.PoussePousse, _poussePousseLabel, _poussePousseButton);
-            RefreshPowerUpSlot(PowerUpType.AllumeFeu, _allumeFeuLabel, _allumeFeuButton);
-            RefreshPowerUpSlot(PowerUpType.Melangeur, _melangeurLabel, _melangeurButton);
+            RefreshPowerUpSlot(PowerUpType.EventailDeMamie, _eventailDeMamieLabel, _eventailDeMamieButton);
             RefreshPowerUpSlot(PowerUpType.OeilDeMamie, _oeilDeMamieLabel, _oeilDeMamieButton);
-            RefreshPowerUpSlot(PowerUpType.PanierDAvance, _panierDAvanceLabel, _panierDAvanceButton);
-            RefreshPowerUpSlot(PowerUpType.Pilon, _pilonLabel, _pilonButton);
-            RefreshPowerUpSlot(PowerUpType.MainDeMamie, _mainDeMamieLabel, _mainDeMamieButton);
-            RefreshPowerUpSlot(PowerUpType.Sablier, _sablierLabel, _sablierButton);
-            RefreshPowerUpSlot(PowerUpType.DerniereChance, _derniereChanceLabel, _derniereChanceButton);
-
-            RefreshLegendarySlot(LegendaryIngredientType.Adjovan, _adjovanLabel, _adjovanButton);
-            RefreshLegendarySlot(LegendaryIngredientType.Kankankan, _kankankanLabel, _kankankanButton);
-            RefreshLegendarySlot(LegendaryIngredientType.SelDuVillage, _selDuVillageLabel, _selDuVillageButton);
+            RefreshPowerUpSlot(PowerUpType.CharbonArdent, _charbonArdentLabel, _charbonArdentButton);
+            RefreshPowerUpSlot(PowerUpType.LoucheDeMamie, _loucheDeMamieLabel, _loucheDeMamieButton);
+            RefreshPowerUpSlot(PowerUpType.PilonDestructeur, _pilonDestructeurLabel, _pilonDestructeurButton);
+            RefreshPowerUpSlot(PowerUpType.PimentAtomique, _pimentAtomiqueLabel, _pimentAtomiqueButton);
+            RefreshPowerUpSlot(PowerUpType.CoupDePouceDeMamie, _coupDePouceDeMamieLabel, _coupDePouceDeMamieButton);
+            RefreshPowerUpSlot(PowerUpType.MaggiSecret, _maggiSecretLabel, _maggiSecretButton);
+            RefreshPowerUpSlot(PowerUpType.CanariDeGrandMere, _canariDeGrandMereLabel, _canariDeGrandMereButton);
+            RefreshPowerUpSlot(PowerUpType.MamieAdjoua, _mamieAdjouaLabel, _mamieAdjouaButton);
         }
 
         private void RefreshPowerUpSlot(PowerUpType type, Text label, Button button)
@@ -628,33 +487,6 @@ namespace MamieCuisine.UI
                 bool canAfford = CaurisManager.CanAfford(cost);
                 label.text = canAfford ? $"{cost}c - Acheter" : $"{cost}c";
                 button.interactable = canAfford;
-            }
-        }
-
-        private void RefreshLegendarySlot(LegendaryIngredientType type, Text label, Button button)
-        {
-            if (label == null || button == null) return;
-
-            int owned = InventoryManager.GetLegendaryCount(type);
-            bool equipped = IsEquipped(type);
-
-            if (equipped)
-            {
-                label.text = "EQUIPE";
-                label.color = new Color(0.8f, 0.5f, 1f);
-                button.interactable = true;
-            }
-            else if (owned > 0)
-            {
-                label.text = $"x{owned} - Equiper";
-                label.color = Color.white;
-                button.interactable = true;
-            }
-            else
-            {
-                label.text = "Aucun";
-                label.color = new Color(0.5f, 0.5f, 0.5f);
-                button.interactable = false;
             }
         }
 

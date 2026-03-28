@@ -8,7 +8,7 @@ namespace MamieCuisine.UI
     /// <summary>
     /// Shows a one-time tutorial overlay the first time a player uses each power-up type.
     /// Uses PlayerPrefs to track which tutorials have been shown.
-    /// Subscribes to PowerUpActivatedEvent and LegendaryActivatedEvent.
+    /// Subscribes to PowerUpActivatedEvent.
     ///
     /// Setup: Attach to a Canvas GameObject with overlay panel, title text, description text,
     /// and a "Got it!" dismiss button.
@@ -40,23 +40,19 @@ namespace MamieCuisine.UI
         private void OnEnable()
         {
             GameEvents.Subscribe<GameEvents.PowerUpActivatedEvent>(OnPowerUpActivated);
-            GameEvents.Subscribe<GameEvents.LegendaryActivatedEvent>(OnLegendaryActivated);
         }
 
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.PowerUpActivatedEvent>(OnPowerUpActivated);
-            GameEvents.Unsubscribe<GameEvents.LegendaryActivatedEvent>(OnLegendaryActivated);
         }
 
         private void OnPowerUpActivated(GameEvents.PowerUpActivatedEvent evt)
         {
-            TryShowTutorial(evt.PowerUpType, GetPowerUpDescription(evt.PowerUpType));
-        }
-
-        private void OnLegendaryActivated(GameEvents.LegendaryActivatedEvent evt)
-        {
-            TryShowTutorial(evt.LegendaryType, GetLegendaryDescription(evt.LegendaryType));
+            string description = "";
+            if (System.Enum.TryParse<PowerUpType>(evt.PowerUpType, out var type))
+                description = PowerUpTypeHelper.GetDescription(type);
+            TryShowTutorial(evt.PowerUpType, description);
         }
 
         private void TryShowTutorial(string key, string description)
@@ -96,32 +92,5 @@ namespace MamieCuisine.UI
             Time.timeScale = 1f;
         }
 
-        private static string GetPowerUpDescription(string powerUpType)
-        {
-            return powerUpType switch
-            {
-                "PoussePousse" => "Ajoute 5 secondes a ton budget au marche !",
-                "AllumeFeu" => "Le feu demarre dans la zone verte. Cuisiner sera plus facile !",
-                "Melangeur" => "Melange toutes les tuiles de la grille. Utile quand tu es bloque !",
-                "OeilDeMamie" => "Montre le meilleur coup disponible. Utilise-le quand tu hesites !",
-                "PanierDAvance" => "Tu commences le marche avec des ingredients deja collectes !",
-                "Pilon" => "Tape sur une tuile pour la detruire ! Choisis bien.",
-                "MainDeMamie" => "Echange librement 2 tuiles de ton choix !",
-                "Sablier" => "Le feu recoit un boost de +15 au debut de la cuisine !",
-                "DerniereChance" => "Si le feu s'eteint, tu as une chance de continuer !",
-                _ => "Un pouvoir special pour t'aider !"
-            };
-        }
-
-        private static string GetLegendaryDescription(string legendaryType)
-        {
-            return legendaryType switch
-            {
-                "Adjovan" => "Ingredient joker ! Il remplace n'importe quel ingredient dans une recette.",
-                "Kankankan" => "Le feu est bloque au maximum pendant 20 secondes et les plats comptent triple !",
-                "SelDuVillage" => "Chaque plat produit compte double pendant 15 secondes !",
-                _ => "Un ingredient legendaire avec un pouvoir unique !"
-            };
-        }
     }
 }

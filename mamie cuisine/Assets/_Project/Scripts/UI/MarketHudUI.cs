@@ -93,6 +93,7 @@ namespace MamieCuisine.UI
             SetupBasketTopBar();
             SetupMovesCounter();
             SetupCaurisCounter();
+            SetupMamieDisplay();
         }
 
         private void Update()
@@ -168,6 +169,10 @@ namespace MamieCuisine.UI
 
         private void OnGameStateChanged(GameEvents.GameStateChangedEvent evt)
         {
+            // Ignore pause transitions — HUD stays visible while paused
+            if (evt.NewState == GameState.Paused || evt.PreviousState == GameState.Paused)
+                return;
+
             if (evt.NewState == GameState.Market)
                 Show();
             else if (evt.PreviousState == GameState.Market)
@@ -231,8 +236,8 @@ namespace MamieCuisine.UI
             }
 
             // Full-width bar anchored to top, pushed down below header
-            float topOffset = _basketTopOffset > 0f ? _basketTopOffset : 94f;
-            float barHeight = _basketBarHeight > 10f ? _basketBarHeight : 120f;
+            float topOffset = 94f;
+            float barHeight = 120f;
 
             rect.anchorMin        = new Vector2(0f, 1f);
             rect.anchorMax        = new Vector2(1f, 1f);
@@ -407,6 +412,58 @@ namespace MamieCuisine.UI
 
             _powerUpSlotsHUD = PowerUpSlotsHUDFactory.Create(transform);
             Debug.Log("[MarketHudUI] Created PowerUpSlotsHUD at runtime");
+        }
+
+        /// <summary>
+        /// Creates a RawImage next to the power-up slots to display the Live2D Mamie portrait.
+        /// </summary>
+        private void SetupMamieDisplay()
+        {
+            var renderSetup = FindFirstObjectByType<MamieLive2DRenderSetup>();
+            if (renderSetup == null) return;
+
+            // Enable the RT camera (it's hidden by default for hostess screens)
+            renderSetup.EnableRenderCamera();
+
+            // Build the display next to power-ups (bottom-left)
+            var mamieGO = new GameObject("MamieHudDisplay");
+            mamieGO.transform.SetParent(transform, false);
+
+            var rect = mamieGO.AddComponent<RectTransform>();
+            rect.anchorMin        = new Vector2(0f, 0f);
+            rect.anchorMax        = new Vector2(0f, 0f);
+            rect.pivot            = new Vector2(0f, 0f);
+            rect.anchoredPosition = new Vector2(16f, 16f);
+            rect.sizeDelta        = new Vector2(100f, 140f);
+
+            var rawImage = mamieGO.AddComponent<RawImage>();
+            rawImage.raycastTarget = false;
+
+            if (renderSetup.RenderTex != null)
+            {
+                rawImage.texture = renderSetup.RenderTex;
+                Debug.Log("[MarketHudUI] Mamie display wired to RenderTexture");
+            }
+            else
+            {
+                StartCoroutine(WaitForMamieRT(rawImage, renderSetup));
+            }
+        }
+
+        private System.Collections.IEnumerator WaitForMamieRT(RawImage target, MamieLive2DRenderSetup setup)
+        {
+            for (int i = 0; i < 60; i++)
+            {
+                yield return null;
+                if (setup.RenderTex != null)
+                {
+                    target.texture = setup.RenderTex;
+                    setup.EnableRenderCamera();
+                    Debug.Log("[MarketHudUI] Mamie display wired (delayed)");
+                    yield break;
+                }
+            }
+            Debug.LogWarning("[MarketHudUI] Could not find MamieLive2D_RT after 60 frames");
         }
 
         #endregion

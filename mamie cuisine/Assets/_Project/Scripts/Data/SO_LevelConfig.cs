@@ -36,6 +36,20 @@ namespace MamieCuisine.Data
         [Tooltip("Base fire decay speed override (units/second). 0 = use GameConstants default (2.0/s). Remote configurable.")]
         public float fireDecaySpeed;
 
+        [Header("Kitchen Fillers")]
+        [Tooltip("Active filler names for this level's kitchen grid (e.g. Charbon, Maggi, Eau, Ustensile). Empty = all fillers.")]
+        public string[] activeFillerNames;
+
+        [Header("Kitchen Advanced Tuning")]
+        [Tooltip("Override ingredient spawn rarity for gravity refill (0-1). 0 = use default (0.20). Higher = more ingredients spawned during gravity.")]
+        public float ingredientRarity;
+
+        [Tooltip("Override kitchen grid columns. 0 = use default (6).")]
+        public int kitchenCols;
+
+        [Tooltip("Override kitchen grid rows. 0 = use default (7).")]
+        public int kitchenRows;
+
         [Header("Star Thresholds (overrides GameConstants if > 0)")]
         [Tooltip("Score needed for 1 star. 0 = use GameConstants default.")]
         public int star1Threshold;
@@ -97,10 +111,6 @@ namespace MamieCuisine.Data
 
         [Tooltip("Ingredient names for the Mamie challenge recipe (overrides dish.requiredIngredients if not empty).")]
         public List<string> mamieRecipeOverride = new List<string>();
-
-        [Header("Beverage Stage (Stage 3 - replaces Mamie Challenge)")]
-        [Tooltip("Beverage data for this level. If set, the beverage stage plays after kitchen instead of Mamie challenge.")]
-        public SO_BeverageData beverageData;
     }
 
     /// <summary>

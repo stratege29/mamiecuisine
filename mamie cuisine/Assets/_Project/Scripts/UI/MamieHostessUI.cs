@@ -167,18 +167,6 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Shows the pre-beverage hostess screen (Kitchen done → now make the drink!).
-        /// </summary>
-        public void ShowPreBeverage(SO_MamieData mamie, string beverageName, Action onComplete)
-        {
-            string dialogue = mamie.preBeverageDialogues != null && mamie.preBeverageDialogues.Count > 0
-                ? mamie.preBeverageDialogues[UnityEngine.Random.Range(0, mamie.preBeverageDialogues.Count)]
-                : $"Maintenant prépare le {beverageName} !";
-
-            ShowScreen(mamie, dialogue, beverageName, _talkingSprite, onComplete);
-        }
-
-        /// <summary>
         /// Shows the defeat hostess screen.
         /// </summary>
         public void ShowDefeat(SO_MamieData mamie, Action onComplete)
@@ -217,15 +205,6 @@ namespace MamieCuisine.UI
         public void ShowPostKitchenSM(object[] args)
         {
             ShowPostKitchen((SO_MamieData)args[0], (int)args[1], (Action)args[2]);
-        }
-
-        /// <summary>
-        /// SendMessage wrapper for ShowPreBeverage.
-        /// args: object[] { SO_MamieData, string beverageName, Action onComplete }
-        /// </summary>
-        public void ShowPreBeverageSM(object[] args)
-        {
-            ShowPreBeverage((SO_MamieData)args[0], (string)args[1], (Action)args[2]);
         }
 
         /// <summary>

@@ -1,7 +1,9 @@
 using UnityEngine;
+using UnityEngine.UI;
 using DG.Tweening;
 using TMPro;
 using MamieCuisine.Core;
+using MamieCuisine.Utils;
 
 namespace MamieCuisine.VFX
 {
@@ -9,36 +11,29 @@ namespace MamieCuisine.VFX
     /// Persistent combo multiplier display ("x2", "x3", ...) that stays visible
     /// during cascades and pulses on each new combo level.
     ///
-    /// Subscribes to CascadeComboEvent and ComboEvent:
-    ///   - Shows/updates the multiplier text on each combo increment
-    ///   - Pulses scale on each new level
-    ///   - Grows text size and changes color with higher combos
-    ///   - Hides after a timeout when no new combo arrives
+    /// Uses a Screen Space - Overlay Canvas (sortingOrder 200) so the text
+    /// always renders in front of the HUD header and grid.
     ///
-    /// Requires a world-space or screen-space TextMeshPro assigned in Inspector,
-    /// or auto-creates one via FloatingTextManager's canvas.
-    ///
-    /// Attach to a persistent gameplay GameObject.
+    /// Subscribes to CascadeComboEvent and ComboEvent.
     /// </summary>
     public class ComboMultiplierDisplay : MonoBehaviour
     {
         [Header("Display")]
-        [Tooltip("Assign a dedicated TMP for the combo counter. If null, creates one at runtime.")]
-        [SerializeField] private TextMeshPro _comboText;
-
-        [Tooltip("World position for the combo display (above grid center).")]
-        [SerializeField] private Vector3 _displayPosition = new Vector3(0f, 5f, 0f);
+        [Tooltip("Screen-space Y anchor for the combo text (0 = bottom, 0.5 = center). " +
+                 "Placed at screen center by default.")]
+        [SerializeField] private float _screenAnchorY = 0.55f;
 
         [Header("Timing")]
         [Tooltip("Seconds after last combo before the display fades out.")]
         [SerializeField] private float _hideDelay = 1.5f;
 
-        [Header("Colors")]
-        [SerializeField] private Color _colorX2 = new Color(0.5f, 0.8f, 1f);
-        [SerializeField] private Color _colorX3 = new Color(0.8f, 0.3f, 1f);
-        [SerializeField] private Color _colorX4 = new Color(1f, 0.6f, 0.1f);
-        [SerializeField] private Color _colorX5Plus = new Color(1f, 0.15f, 0.1f);
+        [Header("Font")]
+        [SerializeField] private float _baseFontSize = 72f;
 
+        // Colors driven by GameUIColors (centralized palette)
+
+        private TextMeshProUGUI _comboText;
+        private Canvas _overlayCanvas;
         private int _currentCombo;
         private float _lastComboTime;
         private bool _isVisible;
@@ -60,15 +55,12 @@ namespace MamieCuisine.VFX
 
         private void Start()
         {
-            if (_comboText == null)
-                CreateComboText();
-
+            CreateOverlayUI();
             _comboText.gameObject.SetActive(false);
         }
 
         private void Update()
         {
-            // Auto-hide after timeout
             if (_isVisible && Time.time - _lastComboTime > _hideDelay)
             {
                 HideCombo();
@@ -93,40 +85,35 @@ namespace MamieCuisine.VFX
             _currentCombo = comboLevel;
             _lastComboTime = Time.time;
 
-            // Update text and color
             _comboText.text = $"x{_currentCombo}";
             _comboText.color = ComboToColor(_currentCombo);
 
-            // Scale grows with combo level
             float targetScale = 1f + (_currentCombo - 2) * 0.15f;
             targetScale = Mathf.Clamp(targetScale, 1f, 2f);
 
             if (!_isVisible)
             {
-                // First appearance: scale from 0
                 _comboText.gameObject.SetActive(true);
-                _comboText.transform.localScale = Vector3.zero;
+                _comboText.rectTransform.localScale = Vector3.zero;
                 _isVisible = true;
 
                 KillTweens();
-                _comboText.transform
+                _comboText.rectTransform
                     .DOScale(Vector3.one * targetScale, 0.2f)
                     .SetEase(Ease.OutBack);
             }
             else
             {
-                // Pulse on combo increment
                 KillTweens();
-                _pulseTween = _comboText.transform
+                _pulseTween = _comboText.rectTransform
                     .DOPunchScale(Vector3.one * 0.3f, 0.25f, 1, 0.5f)
                     .OnComplete(() =>
                     {
                         if (_comboText != null)
-                            _comboText.transform.localScale = Vector3.one * targetScale;
+                            _comboText.rectTransform.localScale = Vector3.one * targetScale;
                     });
             }
 
-            // Reset alpha in case we were fading
             Color c = _comboText.color;
             c.a = 1f;
             _comboText.color = c;
@@ -142,7 +129,7 @@ namespace MamieCuisine.VFX
                 () => _comboText.color,
                 c => _comboText.color = c,
                 0f, 0.4f
-            ).SetTarget(_comboText).OnComplete(() =>
+            ).SetTarget(_comboText.rectTransform).OnComplete(() =>
             {
                 if (_comboText != null)
                     _comboText.gameObject.SetActive(false);
@@ -151,10 +138,10 @@ namespace MamieCuisine.VFX
 
         private Color ComboToColor(int combo)
         {
-            if (combo >= 5) return _colorX5Plus;
-            if (combo >= 4) return _colorX4;
-            if (combo >= 3) return _colorX3;
-            return _colorX2;
+            if (combo >= 5) return GameUIColors.ComboX5Plus;
+            if (combo >= 4) return GameUIColors.ComboX4;
+            if (combo >= 3) return GameUIColors.ComboX3;
+            return GameUIColors.ComboX2;
         }
 
         private void KillTweens()
@@ -165,17 +152,42 @@ namespace MamieCuisine.VFX
             _fadeTween = null;
         }
 
-        private void CreateComboText()
+        private void CreateOverlayUI()
         {
-            var go = new GameObject("ComboMultiplierText");
-            go.transform.SetParent(transform);
-            go.transform.position = _displayPosition;
+            // Create a dedicated overlay canvas above the HUD (sortingOrder 200)
+            var canvasGO = new GameObject("ComboMultiplier_Canvas");
+            canvasGO.transform.SetParent(transform);
 
-            _comboText = go.AddComponent<TextMeshPro>();
-            _comboText.fontSize = 6f;
-            _comboText.alignment = TextAlignmentOptions.Center;
-            _comboText.raycastTarget = false;
-            _comboText.fontStyle = FontStyles.Bold;
+            _overlayCanvas = canvasGO.AddComponent<Canvas>();
+            _overlayCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _overlayCanvas.sortingOrder = 200;
+
+            var scaler = canvasGO.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080, 1920);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            // Create the text element
+            var textGO = new GameObject("ComboText");
+            textGO.transform.SetParent(canvasGO.transform, false);
+
+            _comboText = textGO.AddComponent<TextMeshProUGUI>();
+            TextStyleHelper.SetupOverlayText(_comboText, _baseFontSize, FontManager.Get(FontManager.Bangers));
+            TextStyleHelper.SetOutline(_comboText, 0.3f, GameUIColors.OutlineComboMultiplier);
+
+            // Position at center-ish of screen
+            var rt = _comboText.rectTransform;
+            rt.anchorMin = new Vector2(0.5f, _screenAnchorY);
+            rt.anchorMax = new Vector2(0.5f, _screenAnchorY);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(400f, 100f);
+        }
+
+        private void OnDestroy()
+        {
+            KillTweens();
+            if (_overlayCanvas != null)
+                Destroy(_overlayCanvas.gameObject);
         }
     }
 }

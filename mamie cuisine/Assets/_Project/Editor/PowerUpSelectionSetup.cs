@@ -38,14 +38,14 @@ namespace MamieCuisine.Editor
             new(0.95f,0.75f,0.50f), new(0.45f,0.78f,0.90f), new(0.90f,0.30f,0.50f),
         };
         static readonly string[] PU_NAMES = {
-            "Pousse-pousse","Allume-feu","Melangeur",
-            "Oeil de Mamie","Panier d'avance","Pilon",
-            "Main de Mamie","Sablier","Derniere Chance"
+            "Eventail de Mamie","Oeil de Mamie","Charbon Ardent",
+            "Louche de Mamie","Pilon Destructeur","Piment Atomique",
+            "Coup de Pouce","Maggi Secret","Canari de Grand-Mere"
         };
         static readonly string[] PU_STAGES = {
-            "Marche","Cuisine","Cuisine",
+            "Cuisine","M+C","Cuisine",
             "M+C","Marche","M+C",
-            "M+C","Cuisine","Cuisine"
+            "Marche","Cuisine","Cuisine"
         };
         static readonly string[] LEG_NAMES = {"Adjovan","Kankankan","Sel du Village"};
         static readonly Color[] LEG_COLORS = {
@@ -147,9 +147,9 @@ namespace MamieCuisine.Editor
             puGrid.AddComponent<LayoutElement>().preferredHeight = 570;
 
             PowerUpType[] puTypes = {
-                PowerUpType.PoussePousse, PowerUpType.AllumeFeu, PowerUpType.Melangeur,
-                PowerUpType.OeilDeMamie, PowerUpType.PanierDAvance, PowerUpType.Pilon,
-                PowerUpType.MainDeMamie, PowerUpType.Sablier, PowerUpType.DerniereChance
+                PowerUpType.EventailDeMamie, PowerUpType.OeilDeMamie, PowerUpType.CharbonArdent,
+                PowerUpType.LoucheDeMamie, PowerUpType.PilonDestructeur, PowerUpType.PimentAtomique,
+                PowerUpType.CoupDePouceDeMamie, PowerUpType.MaggiSecret, PowerUpType.CanariDeGrandMere
             };
             var puButtons = new Button[9];
             var puLabels = new Text[9];
@@ -172,19 +172,10 @@ namespace MamieCuisine.Editor
             var legGrid = Grid(main.transform, "LegendaryGrid", 3, 14, new Vector2(320, 180));
             legGrid.AddComponent<LayoutElement>().preferredHeight = 192;
 
-            LegendaryIngredientType[] legTypes = {
-                LegendaryIngredientType.Adjovan,
-                LegendaryIngredientType.Kankankan,
-                LegendaryIngredientType.SelDuVillage
-            };
-            var legButtons = new Button[3];
-            var legLabels = new Text[3];
-            for (int i = 0; i < 3; i++)
-            {
-                var (b, l) = Card(legGrid.transform, legTypes[i].ToString(), LEG_NAMES[i], "", LEG_COLORS[i]);
-                legButtons[i] = b;
-                legLabels[i] = l;
-            }
+            // Legendaries removed in power-up refactor — MamieAdjoua is now in the main power-up grid.
+            // Keep the grid node for layout but don't populate cards.
+            var legButtons = new Button[0];
+            var legLabels = new Text[0];
 
             // ════════════════════════════════════════════
             // 6. SPACER
@@ -284,17 +275,11 @@ namespace MamieCuisine.Editor
                 so.FindProperty(pl[i]).objectReferenceValue = puLabels[i];
             }
 
-            so.FindProperty("_adjovanButton").objectReferenceValue = legButtons[0];
-            so.FindProperty("_kankankanButton").objectReferenceValue = legButtons[1];
-            so.FindProperty("_selDuVillageButton").objectReferenceValue = legButtons[2];
-            so.FindProperty("_adjovanLabel").objectReferenceValue = legLabels[0];
-            so.FindProperty("_kankankanLabel").objectReferenceValue = legLabels[1];
-            so.FindProperty("_selDuVillageLabel").objectReferenceValue = legLabels[2];
+            // Legendary buttons/labels removed in power-up refactor
 
             so.FindProperty("_continueButton").objectReferenceValue = btnContinue;
             so.FindProperty("_skipButton").objectReferenceValue = btnSkip;
             so.FindProperty("_powerUpSelectionHighlight").objectReferenceValue = puHi;
-            so.FindProperty("_legendarySelectionHighlight").objectReferenceValue = legHi;
             so.FindProperty("_caurisText").objectReferenceValue = caurisTxt.GetComponent<Text>();
 
             // Equipped slots

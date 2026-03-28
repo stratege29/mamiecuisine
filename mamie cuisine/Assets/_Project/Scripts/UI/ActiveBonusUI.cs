@@ -12,6 +12,7 @@ namespace MamieCuisine.UI
     ///   - Maggi: "NEXT x2" golden badge (shown/hidden instantly)
     ///   - Piment: "x2" label with countdown timer and fill bar
     ///
+    /// Active power-up timer display uses PowerUpTimerUpdateEvent and PowerUpDeactivatedEvent.
     /// Controlled by KitchenGameManager via FillerEffectManager callbacks.
     /// </summary>
     public class ActiveBonusUI : MonoBehaviour
@@ -82,12 +83,10 @@ namespace MamieCuisine.UI
 
         private void OnEnable()
         {
-            GameEvents.Subscribe<GameEvents.LegendaryActivatedEvent>(OnLegendaryActivated);
         }
 
         private void OnDisable()
         {
-            GameEvents.Unsubscribe<GameEvents.LegendaryActivatedEvent>(OnLegendaryActivated);
         }
 
         #endregion
@@ -295,16 +294,6 @@ namespace MamieCuisine.UI
         #endregion
 
         #region Event Handlers
-
-        /// <summary>
-        /// Handles LegendaryActivatedEvent. Shows the legendary bonus badge.
-        /// </summary>
-        private void OnLegendaryActivated(GameEvents.LegendaryActivatedEvent evt)
-        {
-            ShowLegendaryBonus(evt.LegendaryType, evt.Duration);
-
-            Debug.Log($"[ActiveBonusUI] Legendary activated: {evt.LegendaryType} ({evt.Duration}s)");
-        }
 
         #endregion
 

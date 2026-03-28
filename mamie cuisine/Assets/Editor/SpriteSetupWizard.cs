@@ -203,20 +203,14 @@ namespace MamieCuisine.Editor
 
                 EditorGUILayout.EndHorizontal();
 
-                // Generate missing specials
+                // Info about missing specials
                 if (specialSpriteCount < 3)
                 {
                     EditorGUILayout.Space(5);
                     EditorGUILayout.HelpBox(
-                        $"Missing {3 - specialSpriteCount} special sprite(s). Generate placeholders?",
+                        $"Missing {3 - specialSpriteCount} special sprite(s). Place them in Assets/_Project/Sprites/Tiles/Specials/.",
                         MessageType.Warning
                     );
-
-                    if (GUILayout.Button("Generate Placeholder Specials", GUILayout.Height(25)))
-                    {
-                        CreatePlaceholderSpecials.GeneratePlaceholders();
-                        RefreshStatus();
-                    }
                 }
 
                 EditorGUILayout.EndVertical();

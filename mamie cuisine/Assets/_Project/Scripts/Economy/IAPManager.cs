@@ -233,10 +233,10 @@ namespace MamieCuisine.Economy
                 }
                 else if (productId == POWER_PACK)
                 {
-                    // Power pack: 3x PoussePousse, 3x AllumeFeu, 2x Melangeur, 200 cauris
-                    InventoryManager.GrantPowerUp(PowerUpType.PoussePousse, 3);
-                    InventoryManager.GrantPowerUp(PowerUpType.AllumeFeu, 3);
-                    InventoryManager.GrantPowerUp(PowerUpType.Melangeur, 2);
+                    // Power pack: 3x EventailDeMamie, 3x OeilDeMamie, 2x LoucheDeMamie, 200 cauris
+                    InventoryManager.GrantPowerUp(PowerUpType.EventailDeMamie, 3);
+                    InventoryManager.GrantPowerUp(PowerUpType.OeilDeMamie, 3);
+                    InventoryManager.GrantPowerUp(PowerUpType.LoucheDeMamie, 2);
                     CaurisManager.Earn(200, "IAP:power_pack");
                 }
                 else if (productId == VIP_MONTHLY)

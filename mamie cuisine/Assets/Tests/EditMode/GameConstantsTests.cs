@@ -279,31 +279,29 @@ namespace MamieCuisine.Tests.EditMode
         [Test]
         public void PowerUpCosts_ArePositive()
         {
-            // Assert
-            Assert.Greater(GameConstants.COST_POUSSE_POUSSE, 0,
-                "Pousse-Pousse cost should be positive.");
-            Assert.Greater(GameConstants.COST_ALLUME_FEU, 0,
-                "Allume-Feu cost should be positive.");
-            Assert.Greater(GameConstants.COST_MELANGEUR, 0,
-                "Melangeur cost should be positive.");
+            Assert.Greater(GameConstants.COST_EVENTAIL_DE_MAMIE, 0,
+                "Eventail de Mamie cost should be positive.");
             Assert.Greater(GameConstants.COST_OEIL_DE_MAMIE, 0,
                 "Oeil de Mamie cost should be positive.");
-            Assert.Greater(GameConstants.COST_PANIER_DAVANCE, 0,
-                "Panier d'Avance cost should be positive.");
+            Assert.Greater(GameConstants.COST_CHARBON_ARDENT, 0,
+                "Charbon Ardent cost should be positive.");
+            Assert.Greater(GameConstants.COST_LOUCHE_DE_MAMIE, 0,
+                "Louche de Mamie cost should be positive.");
+            Assert.Greater(GameConstants.COST_PILON_DESTRUCTEUR, 0,
+                "Pilon Destructeur cost should be positive.");
         }
 
         [Test]
-        public void PowerUpCosts_PanierDAvanceIsHighest()
+        public void PowerUpCosts_MamieAdjouaIsHighest()
         {
-            // Assert - Panier d'Avance should be the most expensive pre-game power-up
-            Assert.Greater(GameConstants.COST_PANIER_DAVANCE, GameConstants.COST_POUSSE_POUSSE,
-                "Panier d'Avance should cost more than Pousse-Pousse.");
-            Assert.Greater(GameConstants.COST_PANIER_DAVANCE, GameConstants.COST_ALLUME_FEU,
-                "Panier d'Avance should cost more than Allume-Feu.");
-            Assert.Greater(GameConstants.COST_PANIER_DAVANCE, GameConstants.COST_MELANGEUR,
-                "Panier d'Avance should cost more than Melangeur.");
-            Assert.Greater(GameConstants.COST_PANIER_DAVANCE, GameConstants.COST_OEIL_DE_MAMIE,
-                "Panier d'Avance should cost more than Oeil de Mamie.");
+            Assert.Greater(GameConstants.COST_MAMIE_ADJOUA, GameConstants.COST_EVENTAIL_DE_MAMIE,
+                "Mamie Adjoua should cost more than Eventail de Mamie.");
+            Assert.Greater(GameConstants.COST_MAMIE_ADJOUA, GameConstants.COST_OEIL_DE_MAMIE,
+                "Mamie Adjoua should cost more than Oeil de Mamie.");
+            Assert.Greater(GameConstants.COST_MAMIE_ADJOUA, GameConstants.COST_CHARBON_ARDENT,
+                "Mamie Adjoua should cost more than Charbon Ardent.");
+            Assert.Greater(GameConstants.COST_MAMIE_ADJOUA, GameConstants.COST_LOUCHE_DE_MAMIE,
+                "Mamie Adjoua should cost more than Louche de Mamie.");
         }
 
         #endregion

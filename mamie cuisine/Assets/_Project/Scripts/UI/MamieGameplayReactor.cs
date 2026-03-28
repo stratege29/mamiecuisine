@@ -189,8 +189,8 @@ namespace MamieCuisine.UI
 
         private void OnVoiceComment(GameEvents.VoiceCommentEvent evt)
         {
-            // Match trigger types to expressions
-            // Using direct string comparison - these are fixed protocol strings
+            // All voice comments trigger Talking expression (Mamie is speaking)
+            // then fall back to a contextual expression
             if (evt.TriggerType == "Inactivite")
             {
                 TriggerReaction(MamieExpression.Surprise, WaitTwoSeconds);
@@ -201,10 +201,22 @@ namespace MamieCuisine.UI
                 TriggerReaction(MamieExpression.Anger, WaitTwoSeconds);
                 LogDebug("VoiceComment (FeuBaisse) -> Anger 2s");
             }
-            else if (evt.TriggerType == "BonCoup" || evt.TriggerType == "Combo")
+            else if (evt.TriggerType == "CoupsBas")
             {
-                TriggerReaction(MamieExpression.Smile, WaitReactionDefault);
-                LogDebug("VoiceComment (BonCoup/Combo) -> Smile 1.5s");
+                TriggerReaction(MamieExpression.Moue, WaitTwoSeconds);
+                LogDebug("VoiceComment (CoupsBas) -> Moue 2s");
+            }
+            else if (evt.TriggerType == "Echec")
+            {
+                TriggerReaction(MamieExpression.Moue, WaitTwoSeconds);
+                LogDebug("VoiceComment (Echec) -> Moue 2s");
+            }
+            else
+            {
+                // BonCoup, Combo, BonAchat, PanierMiPlein, CaisseDetruite,
+                // ComboMarket, PlatProduit — all positive → Talking then Smile
+                TriggerReaction(MamieExpression.Talking, WaitTwoSeconds);
+                LogDebug($"VoiceComment ({evt.TriggerType}) -> Talking 2s");
             }
         }
 
@@ -224,6 +236,7 @@ namespace MamieCuisine.UI
                 case MamieExpression.Surprise: return 4;
                 case MamieExpression.Anger:    return 3;
                 case MamieExpression.Moue:     return 2;
+                case MamieExpression.Talking:  return 1;
                 case MamieExpression.Smile:    return 1;
                 case MamieExpression.Neutral:  return 0;
                 default:                       return 0;

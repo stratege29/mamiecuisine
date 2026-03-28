@@ -9,8 +9,6 @@ namespace MamieCuisine.UI
     /// Defeat screen displayed when a level is failed.
     ///
     /// Kitchen defeat → shows _retryKitchenButton + _retryMarketButton
-    /// Beverage defeat → shows _retryBeverageButton + _retryMarketButton
-    ///                   (hides _retryKitchenButton)
     /// </summary>
     public class DefeatScreenUI : MonoBehaviour
     {
@@ -22,9 +20,6 @@ namespace MamieCuisine.UI
 
         [Header("Buttons — Kitchen defeat")]
         [SerializeField] private Button _retryKitchenButton;
-
-        [Header("Buttons — Beverage defeat")]
-        [SerializeField] private Button _retryBeverageButton;
 
         [Header("Buttons — Always visible")]
         [SerializeField] private Button _retryMarketButton;
@@ -45,9 +40,6 @@ namespace MamieCuisine.UI
             if (_retryKitchenButton != null)
                 _retryKitchenButton.onClick.AddListener(OnRetryKitchenClicked);
 
-            if (_retryBeverageButton != null)
-                _retryBeverageButton.onClick.AddListener(OnRetryBeverageClicked);
-
             if (_retryMarketButton != null)
                 _retryMarketButton.onClick.AddListener(OnRetryMarketClicked);
 
@@ -59,9 +51,6 @@ namespace MamieCuisine.UI
         {
             if (_retryKitchenButton != null)
                 _retryKitchenButton.onClick.RemoveListener(OnRetryKitchenClicked);
-
-            if (_retryBeverageButton != null)
-                _retryBeverageButton.onClick.RemoveListener(OnRetryBeverageClicked);
 
             if (_retryMarketButton != null)
                 _retryMarketButton.onClick.RemoveListener(OnRetryMarketClicked);
@@ -87,28 +76,22 @@ namespace MamieCuisine.UI
             }
 
             _currentData = data;
-            bool isBeverage = data.StageName == "Beverage";
 
             // Message
             if (_messageText != null)
-                _messageText.text = isBeverage
-                    ? "Le jus a débordé !"
-                    : GetFailureMessage(data.Reason);
+                _messageText.text = GetFailureMessage(data.Reason);
 
             // Score
             if (_scoreText != null)
                 _scoreText.text = $"Score: {data.Score}";
 
-            // Show the right retry button, hide the other
+            // Show kitchen retry button
             if (_retryKitchenButton != null)
-                _retryKitchenButton.gameObject.SetActive(!isBeverage);
-
-            if (_retryBeverageButton != null)
-                _retryBeverageButton.gameObject.SetActive(isBeverage);
+                _retryKitchenButton.gameObject.SetActive(true);
 
             gameObject.SetActive(true);
 
-            Debug.Log($"[DefeatScreenUI] Stage={data.StageName}, isBeverage={isBeverage}");
+            Debug.Log($"[DefeatScreenUI] Stage={data.StageName}");
         }
 
         #endregion
@@ -119,12 +102,6 @@ namespace MamieCuisine.UI
         {
             Debug.Log("[DefeatScreenUI] Retry Kitchen clicked");
             SendToFlow("OnRetryKitchen");
-        }
-
-        private void OnRetryBeverageClicked()
-        {
-            Debug.Log("[DefeatScreenUI] Retry Beverage clicked");
-            SendToFlow("OnRetryBeverage");
         }
 
         private void OnRetryMarketClicked()

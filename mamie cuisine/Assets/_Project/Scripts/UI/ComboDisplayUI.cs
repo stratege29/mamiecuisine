@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.UI;
 using TMPro;
 using DG.Tweening;
 using MamieCuisine.Core;
@@ -26,12 +25,10 @@ namespace MamieCuisine.UI
         [Header("Normal Combo")]
         [SerializeField] private float _comboDuration = 1.5f;
         [SerializeField] private float _comboFontSize = 48f;
-        [SerializeField] private Color _comboColor = new Color(1f, 0.6f, 0.1f);
 
         [Header("DJAKOUADJO! (Mega Combo)")]
         [SerializeField] private float _megaDuration = 2.5f;
         [SerializeField] private float _megaFontSize = 72f;
-        [SerializeField] private Color _megaColor = new Color(1f, 0.2f, 0.1f);
         [SerializeField] private float _shakeIntensity = 5f;
 
         private float _timer;
@@ -50,7 +47,14 @@ namespace MamieCuisine.UI
                 _canvasGroup.alpha = 0f;
 
             if (_comboText != null)
+            {
+                var bangersFont = FontManager.Get(FontManager.Bangers);
+                if (bangersFont != null)
+                    _comboText.font = bangersFont;
+
+                TextStyleHelper.SetOutline(_comboText, 0.3f, GameUIColors.OutlineComboDisplay);
                 _comboText.gameObject.SetActive(false);
+            }
         }
 
         private void Update()
@@ -117,18 +121,20 @@ namespace MamieCuisine.UI
 
             if (evt.IsMegaCombo)
             {
-                _comboText.text     = "DJAKOUADJO!!";
+                string[] megaTexts = { "DJAKOUADJO!!", "GBAGBA!!", "C'EST GÂTÉ!!" };
+                _comboText.text     = megaTexts[Random.Range(0, megaTexts.Length)];
                 _comboText.fontSize = _megaFontSize;
-                _comboText.color    = _megaColor;
+                _comboText.color    = GameUIColors.ComboMega;
                 _currentDuration    = _megaDuration;
                 _isShaking          = true;
                 _originalPosition   = _comboText.rectTransform.localPosition;
             }
             else
             {
-                _comboText.text     = $"COMBO x{evt.CascadeDepth}!";
+                string[] comboTexts = { $"COMBO x{evt.CascadeDepth}!", "ÇA CHAFFE!", "ON GÈRE!" };
+                _comboText.text     = comboTexts[Random.Range(0, comboTexts.Length)];
                 _comboText.fontSize = _comboFontSize;
-                _comboText.color    = _comboColor;
+                _comboText.color    = GameUIColors.ComboNormal;
                 _currentDuration    = _comboDuration;
             }
 

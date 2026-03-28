@@ -3,120 +3,167 @@ using UnityEngine;
 namespace MamieCuisine.Data
 {
     /// <summary>
-    /// All purchasable power-up types. Values are stable IDs for serialization.
+    /// All power-up types. Values are stable IDs for serialization.
+    /// IDs start at 101 to avoid collision with old serialized data.
     /// </summary>
     public enum PowerUpType
     {
         None = 0,
-        PoussePousse = 1,   // Market: +5s budget
-        AllumeFeu = 2,      // Kitchen: fire starts in green zone
-        Melangeur = 3,      // Kitchen: shuffle all tiles once
-        OeilDeMamie = 4,    // Both: highlight best move, 2 uses
-        PanierDAvance = 5,  // Market: start with 3 pre-collected ingredients
-        Pilon = 6,          // Both: destroy 1 tile of choice, 1 use
-        MainDeMamie = 7,    // Both: swap any 2 tiles (free swap), 1 use
-        Sablier = 8,        // Kitchen: +15 fire at start (passive)
-        DerniereChance = 9  // Kitchen: rescue popup on defeat, +20 fire
+        EventailDeMamie = 101,      // Kitchen: fire gauge locked at max for 5s
+        OeilDeMamie = 102,          // Both: highlight 3 best moves for 5 turns
+        CharbonArdent = 103,        // Kitchen: destroy all Charbon fillers + 15% fire boost
+        LoucheDeMamie = 104,        // Both: shuffle tiles + guarantee 3 matches
+        PilonDestructeur = 105,     // Market: destroy 3x3 zone (targeting)
+        PimentAtomique = 106,       // Both: Market=cross destroy, Kitchen=5 fillers->ingredients
+        CoupDePouceDeMamie = 107,   // Market: spawn 2 random special tiles
+        MaggiSecret = 108,          // Kitchen: all Maggi fillers -> recipe ingredients
+        CanariDeGrandMere = 109,    // Kitchen: next 3 matches count double
+        MamieAdjoua = 110           // Both: AI auto-play for 10s
     }
 
     /// <summary>
-    /// Legendary ingredient types. Rare consumables with powerful effects.
+    /// Power-up rarity tiers. Determines drop rates, UI color borders, and pricing.
     /// </summary>
-    public enum LegendaryIngredientType
+    public enum PowerUpRarity
     {
-        None = 0,
-        Adjovan = 1,       // Joker: wildcard ingredient in recipe matches
-        Kankankan = 2,     // Fire lock at max for 20s, dishes x3
-        SelDuVillage = 3   // Double dish production for 15s
+        Common = 0,
+        Uncommon = 1,
+        Rare = 2,
+        Epic = 3,
+        Legendary = 4
     }
 
     /// <summary>
-    /// Helpers for PowerUpType and LegendaryIngredientType.
+    /// Which game stage(s) a power-up can be used in.
+    /// </summary>
+    public enum PowerUpStage
+    {
+        Market,
+        Kitchen,
+        Both
+    }
+
+    /// <summary>
+    /// Helpers for PowerUpType metadata (cost, name, stage, rarity, icons).
     /// </summary>
     public static class PowerUpTypeHelper
     {
-        /// <summary>Returns the cost in cauris for a given power-up type.</summary>
         public static int GetCost(PowerUpType type)
         {
             return type switch
             {
-                PowerUpType.PoussePousse => MamieCuisine.Utils.GameConstants.COST_POUSSE_POUSSE,
-                PowerUpType.AllumeFeu => MamieCuisine.Utils.GameConstants.COST_ALLUME_FEU,
-                PowerUpType.Melangeur => MamieCuisine.Utils.GameConstants.COST_MELANGEUR,
-                PowerUpType.OeilDeMamie => MamieCuisine.Utils.GameConstants.COST_OEIL_DE_MAMIE,
-                PowerUpType.PanierDAvance => MamieCuisine.Utils.GameConstants.COST_PANIER_DAVANCE,
-                PowerUpType.Pilon => MamieCuisine.Utils.GameConstants.COST_PILON,
-                PowerUpType.MainDeMamie => MamieCuisine.Utils.GameConstants.COST_MAIN_DE_MAMIE,
-                PowerUpType.Sablier => MamieCuisine.Utils.GameConstants.COST_SABLIER,
-                PowerUpType.DerniereChance => MamieCuisine.Utils.GameConstants.COST_DERNIERE_CHANCE,
+                PowerUpType.EventailDeMamie => Utils.GameConstants.COST_EVENTAIL_DE_MAMIE,
+                PowerUpType.OeilDeMamie => Utils.GameConstants.COST_OEIL_DE_MAMIE,
+                PowerUpType.CharbonArdent => Utils.GameConstants.COST_CHARBON_ARDENT,
+                PowerUpType.LoucheDeMamie => Utils.GameConstants.COST_LOUCHE_DE_MAMIE,
+                PowerUpType.PilonDestructeur => Utils.GameConstants.COST_PILON_DESTRUCTEUR,
+                PowerUpType.PimentAtomique => Utils.GameConstants.COST_PIMENT_ATOMIQUE,
+                PowerUpType.CoupDePouceDeMamie => Utils.GameConstants.COST_COUP_DE_POUCE_DE_MAMIE,
+                PowerUpType.MaggiSecret => Utils.GameConstants.COST_MAGGI_SECRET,
+                PowerUpType.CanariDeGrandMere => Utils.GameConstants.COST_CANARI_DE_GRAND_MERE,
+                PowerUpType.MamieAdjoua => Utils.GameConstants.COST_MAMIE_ADJOUA,
                 _ => 0
             };
         }
 
-        /// <summary>Returns the display name for a given power-up type.</summary>
         public static string GetDisplayName(PowerUpType type)
         {
             return type switch
             {
-                PowerUpType.PoussePousse => "Pousse-pousse",
-                PowerUpType.AllumeFeu => "Allume-feu",
-                PowerUpType.Melangeur => "Melangeur",
+                PowerUpType.EventailDeMamie => "Eventail de Mamie",
                 PowerUpType.OeilDeMamie => "Oeil de Mamie",
-                PowerUpType.PanierDAvance => "Panier d'avance",
-                PowerUpType.Pilon => "Pilon",
-                PowerUpType.MainDeMamie => "Main de Mamie",
-                PowerUpType.Sablier => "Sablier",
-                PowerUpType.DerniereChance => "Derniere Chance",
+                PowerUpType.CharbonArdent => "Charbon Ardent",
+                PowerUpType.LoucheDeMamie => "Louche de Mamie",
+                PowerUpType.PilonDestructeur => "Pilon Destructeur",
+                PowerUpType.PimentAtomique => "Piment Atomique",
+                PowerUpType.CoupDePouceDeMamie => "Coup de Pouce de Mamie",
+                PowerUpType.MaggiSecret => "Maggi Secret",
+                PowerUpType.CanariDeGrandMere => "Canari de Grand-Mere",
+                PowerUpType.MamieAdjoua => "Mamie Adjoua en Personne",
                 _ => "Aucun"
             };
         }
 
-        /// <summary>Returns the target stage for a given power-up type.</summary>
-        public static string GetTargetStage(PowerUpType type)
+        public static string GetDescription(PowerUpType type)
         {
             return type switch
             {
-                PowerUpType.PoussePousse => "Market",
-                PowerUpType.AllumeFeu => "Kitchen",
-                PowerUpType.Melangeur => "Kitchen",
-                PowerUpType.OeilDeMamie => "Both",
-                PowerUpType.PanierDAvance => "Market",
-                PowerUpType.Pilon => "Both",
-                PowerUpType.MainDeMamie => "Both",
-                PowerUpType.Sablier => "Kitchen",
-                PowerUpType.DerniereChance => "Kitchen",
-                _ => "None"
+                PowerUpType.EventailDeMamie => "Maintient la jauge de feu au max pendant 5s",
+                PowerUpType.OeilDeMamie => "Surligne les 3 meilleurs coups pendant 5 tours",
+                PowerUpType.CharbonArdent => "Detruit tous les Charbon + 15% boost feu",
+                PowerUpType.LoucheDeMamie => "Melange le plateau, garantit 3 matchs",
+                PowerUpType.PilonDestructeur => "Detruit une zone 3x3",
+                PowerUpType.PimentAtomique => "Marche: croix / Cuisine: transforme 5 fillers",
+                PowerUpType.CoupDePouceDeMamie => "Genere 2 tuiles speciales",
+                PowerUpType.MaggiSecret => "Transforme tous les Maggi en ingredients",
+                PowerUpType.CanariDeGrandMere => "Les 3 prochains matchs comptent double",
+                PowerUpType.MamieAdjoua => "Mamie joue a ta place pendant 10s!",
+                _ => ""
             };
         }
 
-        /// <summary>Returns the cost in cauris for a given legendary ingredient type.</summary>
-        public static int GetCost(LegendaryIngredientType type)
+        public static PowerUpStage GetTargetStage(PowerUpType type)
         {
             return type switch
             {
-                LegendaryIngredientType.Adjovan => MamieCuisine.Utils.GameConstants.COST_LEGENDARY_ADJOVAN,
-                LegendaryIngredientType.Kankankan => MamieCuisine.Utils.GameConstants.COST_LEGENDARY_KANKANKAN,
-                LegendaryIngredientType.SelDuVillage => MamieCuisine.Utils.GameConstants.COST_LEGENDARY_SEL_DU_VILLAGE,
-                _ => 0
+                PowerUpType.EventailDeMamie => PowerUpStage.Kitchen,
+                PowerUpType.OeilDeMamie => PowerUpStage.Both,
+                PowerUpType.CharbonArdent => PowerUpStage.Kitchen,
+                PowerUpType.LoucheDeMamie => PowerUpStage.Both,
+                PowerUpType.PilonDestructeur => PowerUpStage.Market,
+                PowerUpType.PimentAtomique => PowerUpStage.Both,
+                PowerUpType.CoupDePouceDeMamie => PowerUpStage.Market,
+                PowerUpType.MaggiSecret => PowerUpStage.Kitchen,
+                PowerUpType.CanariDeGrandMere => PowerUpStage.Kitchen,
+                PowerUpType.MamieAdjoua => PowerUpStage.Both,
+                _ => PowerUpStage.Both
             };
         }
 
-        /// <summary>Returns the display name for a legendary ingredient.</summary>
-        public static string GetDisplayName(LegendaryIngredientType type)
+        public static PowerUpRarity GetRarity(PowerUpType type)
         {
             return type switch
             {
-                LegendaryIngredientType.Adjovan => "Adjovan",
-                LegendaryIngredientType.Kankankan => "Kankankan",
-                LegendaryIngredientType.SelDuVillage => "Sel du Village",
-                _ => "Aucun"
+                PowerUpType.EventailDeMamie => PowerUpRarity.Common,
+                PowerUpType.OeilDeMamie => PowerUpRarity.Common,
+                PowerUpType.CharbonArdent => PowerUpRarity.Uncommon,
+                PowerUpType.LoucheDeMamie => PowerUpRarity.Uncommon,
+                PowerUpType.PilonDestructeur => PowerUpRarity.Rare,
+                PowerUpType.PimentAtomique => PowerUpRarity.Rare,
+                PowerUpType.CoupDePouceDeMamie => PowerUpRarity.Rare,
+                PowerUpType.MaggiSecret => PowerUpRarity.Epic,
+                PowerUpType.CanariDeGrandMere => PowerUpRarity.Epic,
+                PowerUpType.MamieAdjoua => PowerUpRarity.Legendary,
+                _ => PowerUpRarity.Common
+            };
+        }
+
+        /// <summary>Returns a UI color for the rarity border.</summary>
+        public static Color GetRarityColor(PowerUpRarity rarity)
+        {
+            return rarity switch
+            {
+                PowerUpRarity.Common => new Color(0.7f, 0.7f, 0.7f),       // gray
+                PowerUpRarity.Uncommon => new Color(0.2f, 0.8f, 0.2f),     // green
+                PowerUpRarity.Rare => new Color(0.3f, 0.5f, 1f),           // blue
+                PowerUpRarity.Epic => new Color(0.7f, 0.2f, 0.9f),         // purple
+                PowerUpRarity.Legendary => new Color(1f, 0.84f, 0f),       // gold
+                _ => Color.white
             };
         }
 
         /// <summary>
-        /// Loads the icon sprite for a power-up from Resources/PowerUpIcons/{type}.
-        /// Falls back to a colored placeholder if no sprite asset found.
+        /// Returns whether the power-up is compatible with a given stage.
         /// </summary>
+        public static bool IsCompatibleWithStage(PowerUpType type, string stageType)
+        {
+            var stage = GetTargetStage(type);
+            if (stage == PowerUpStage.Both) return true;
+            if (stage == PowerUpStage.Market && stageType == "Market") return true;
+            if (stage == PowerUpStage.Kitchen && stageType == "Kitchen") return true;
+            return false;
+        }
+
         public static Sprite GetIcon(PowerUpType type)
         {
             if (type == PowerUpType.None) return null;
@@ -124,50 +171,49 @@ namespace MamieCuisine.Data
             return sprite != null ? sprite : CreatePlaceholder(GetPlaceholderColor(type));
         }
 
-        /// <summary>
-        /// Loads the icon sprite for a legendary from Resources/LegendaryIcons/{type}.
-        /// Falls back to a colored placeholder if no sprite asset found.
-        /// </summary>
-        public static Sprite GetIcon(LegendaryIngredientType type)
+        public static int GetMidGameCost(PowerUpType type)
         {
-            if (type == LegendaryIngredientType.None) return null;
-            var sprite = Resources.Load<Sprite>($"LegendaryIcons/{type}");
-            return sprite != null ? sprite : CreatePlaceholder(GetPlaceholderColor(type));
+            int baseCost = GetCost(type);
+            return Mathf.CeilToInt(baseCost * Utils.GameConstants.MIDGAME_POWERUP_PRICE_MULTIPLIER);
         }
 
-        /// <summary>Returns a distinct placeholder color per power-up type.</summary>
+        /// <summary>
+        /// Returns active power-ups available for mid-game purchase in a given stage.
+        /// Excludes Mamie Adjoua (too powerful for mid-game).
+        /// </summary>
+        public static PowerUpType[] GetMidGamePowerUps(string stageType)
+        {
+            var result = new System.Collections.Generic.List<PowerUpType>();
+            foreach (PowerUpType type in System.Enum.GetValues(typeof(PowerUpType)))
+            {
+                if (type == PowerUpType.None) continue;
+                // Mamie Adjoua is legendary, not available mid-game
+                if (type == PowerUpType.MamieAdjoua) continue;
+
+                if (IsCompatibleWithStage(type, stageType))
+                    result.Add(type);
+            }
+            return result.ToArray();
+        }
+
         private static Color GetPlaceholderColor(PowerUpType type)
         {
             return type switch
             {
-                PowerUpType.PoussePousse => new Color(0.2f, 0.8f, 0.2f),   // green
-                PowerUpType.AllumeFeu => new Color(1f, 0.4f, 0.1f),        // orange
-                PowerUpType.Melangeur => new Color(0.3f, 0.6f, 1f),        // blue
-                PowerUpType.OeilDeMamie => new Color(1f, 0.85f, 0f),       // yellow
-                PowerUpType.PanierDAvance => new Color(0.6f, 0.3f, 0.1f),  // brown
-                PowerUpType.Pilon => new Color(0.8f, 0.2f, 0.2f),          // red
-                PowerUpType.MainDeMamie => new Color(0.9f, 0.5f, 0.8f),    // pink
-                PowerUpType.Sablier => new Color(0.5f, 0.8f, 0.9f),        // cyan
-                PowerUpType.DerniereChance => new Color(0.6f, 0.2f, 0.8f), // purple
+                PowerUpType.EventailDeMamie => new Color(0.5f, 0.8f, 0.9f),    // cyan (fan/wind)
+                PowerUpType.OeilDeMamie => new Color(1f, 0.85f, 0f),           // yellow (eye)
+                PowerUpType.CharbonArdent => new Color(1f, 0.4f, 0.1f),        // orange (fire)
+                PowerUpType.LoucheDeMamie => new Color(0.6f, 0.3f, 0.1f),      // brown (wood)
+                PowerUpType.PilonDestructeur => new Color(0.5f, 0.5f, 0.5f),    // gray (stone)
+                PowerUpType.PimentAtomique => new Color(0.9f, 0.1f, 0.1f),     // red (pepper)
+                PowerUpType.CoupDePouceDeMamie => new Color(0.9f, 0.5f, 0.8f), // pink (help)
+                PowerUpType.MaggiSecret => new Color(1f, 0.9f, 0f),            // maggi yellow
+                PowerUpType.CanariDeGrandMere => new Color(0.7f, 0.4f, 0.2f),  // terracotta
+                PowerUpType.MamieAdjoua => new Color(1f, 0.84f, 0f),           // gold (legendary)
                 _ => Color.gray
             };
         }
 
-        /// <summary>Returns a distinct placeholder color per legendary type.</summary>
-        private static Color GetPlaceholderColor(LegendaryIngredientType type)
-        {
-            return type switch
-            {
-                LegendaryIngredientType.Adjovan => new Color(1f, 0.84f, 0f),     // gold
-                LegendaryIngredientType.Kankankan => new Color(0.85f, 0.1f, 0f),  // crimson
-                LegendaryIngredientType.SelDuVillage => new Color(0.9f, 0.9f, 1f), // white-blue
-                _ => Color.gray
-            };
-        }
-
-        /// <summary>
-        /// Creates a 32x32 colored sprite at runtime for placeholder display.
-        /// </summary>
         private static Sprite CreatePlaceholder(Color color)
         {
             var tex = new Texture2D(32, 32, TextureFormat.RGBA32, false);

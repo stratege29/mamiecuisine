@@ -5,9 +5,9 @@ namespace MamieCuisine.Core
     /// Managed by GameManager. Transitions publish GameStateChangedEvent.
     ///
     /// State flow:
-    /// Boot -> MainMenu -> Loading -> Market -> Kitchen -> Beverage -> Results -> MainMenu
-    ///                                   ^                                      |
-    ///                                   +--------------------------------------+
+    /// Boot -> MainMenu -> Map -> Loading -> Market -> Kitchen -> Results -> Map
+    ///                      ^                                                 |
+    ///                      +-------------------------------------------------+
     ///
     /// Any state can transition to Paused and back.
     /// </summary>
@@ -20,14 +20,14 @@ namespace MamieCuisine.Core
         Boot = 0,
 
         /// <summary>
-        /// Main menu / map screen. Player browses levels and settings.
-        /// Transitions to: Loading (when a level is selected).
+        /// Main menu / home screen. Player sees play button and settings.
+        /// Transitions to: Map (when player taps play or level select).
         /// </summary>
         MainMenu = 1,
 
         /// <summary>
         /// Loading screen between states. Scene loading in progress.
-        /// Transitions to: Market, Kitchen, Beverage, or MainMenu.
+        /// Transitions to: Market, Kitchen, or MainMenu.
         /// </summary>
         Loading = 2,
 
@@ -39,16 +39,15 @@ namespace MamieCuisine.Core
 
         /// <summary>
         /// Kitchen stage gameplay. Recipe-match to produce dishes with fire gauge.
-        /// Transitions to: Loading (going to Beverage) or Results.
+        /// Transitions to: Results.
         /// </summary>
         Kitchen = 4,
 
         /// <summary>
-        /// Beverage stage gameplay. Match-3 in shaped container with rising liquid.
-        /// Replaces the former MamieChallenge stage.
-        /// Transitions to: Results.
+        /// World map screen. Player browses zones, views level nodes, and selects a level to play.
+        /// Transitions to: Loading (when a level is selected), MainMenu (back button).
         /// </summary>
-        Beverage = 5,
+        Map = 5,
 
         /// <summary>
         /// Results screen after completing or failing a level.

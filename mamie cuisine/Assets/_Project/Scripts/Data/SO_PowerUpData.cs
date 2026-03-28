@@ -15,13 +15,19 @@ namespace MamieCuisine.Data
         [TextArea(2, 4)]
         public string description;
 
+        [Header("Rarity & Stage")]
+        public PowerUpRarity rarity;
+        public PowerUpStage stage;
+
         [Header("Economy")]
         public int costCauris;
 
         [Header("Gameplay")]
-        [Tooltip("Market, Kitchen, or Both")]
-        public string targetStage = "Kitchen";
         public int usesPerStage = 1;
+        public bool requiresTargeting;
+        public int targetCount;
+        [Tooltip("Duration in seconds for timed effects (0 = instant)")]
+        public float duration;
 
         [Header("Visuals")]
         public Sprite icon;

@@ -58,6 +58,10 @@ namespace MamieCuisine.UI
 
         private void Awake()
         {
+            // Force values — old serialized values override C# defaults
+            _iconSize = 72f;
+            _countFontSize = 22f;
+
             _ingredientRows = new Dictionary<string, IngredientRow>();
             EnsureIngredientContainer();
             SetupContainerLayout();

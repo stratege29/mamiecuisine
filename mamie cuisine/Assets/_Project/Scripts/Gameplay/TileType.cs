@@ -83,37 +83,7 @@ namespace MamieCuisine.Gameplay
         Carotte = 45,
 
         // === Caisse (Market obstacle - Sprint 19) ===
-        Caisse = 50,
-
-        // === Beverage power-ups (100-101) ===
-        Glacon = 100,
-        Souffle = 101,
-
-        // === Beverage ingredients (102-119) ===
-        BevSucre = 102,
-        BevCitron = 103,
-        BevMiel = 104,
-        BevHibiscus = 105,
-        BevGingembre = 106,
-        BevMangue = 107,
-        BevTamarin = 108,
-        BevMenthe = 109,
-        BevCorossol = 110,
-        BevBaobab = 111,
-        BevAnanas = 112,
-        BevLait = 113,
-        BevCouscousMil = 114,
-        BevFeuilleDThe = 115,
-        BevCafe = 116,
-        BevPiment = 117,
-        BevGrainDeMil = 118,
-        BevNoixDeCoco = 119,
-
-        // === Beverage fillers (130-133) ===
-        BevPepin = 130,
-        BevPeauDeFruit = 131,
-        BevGrumeau = 132,
-        BevMousse = 133
+        Caisse = 50
     }
 
     /// <summary>
@@ -175,34 +145,7 @@ namespace MamieCuisine.Gameplay
             // Others
             { TileType.Obstacle, "Obstacle" },
             { TileType.Adjovan, "Adjovan" },
-            { TileType.Caisse, "Caisse" },
-            // Beverage power-ups
-            { TileType.Glacon, "Glaçon" },
-            { TileType.Souffle, "Bev.Souffle" },
-            // Beverage ingredients
-            { TileType.BevSucre, "Bev.Sucre" },
-            { TileType.BevCitron, "Bev.Citron" },
-            { TileType.BevMiel, "Bev.Miel" },
-            { TileType.BevHibiscus, "Bev.Hibiscus" },
-            { TileType.BevGingembre, "Bev.Gingembre" },
-            { TileType.BevMangue, "Bev.Mangue" },
-            { TileType.BevTamarin, "Bev.Tamarin" },
-            { TileType.BevMenthe, "Bev.Menthe" },
-            { TileType.BevCorossol, "Bev.Corossol" },
-            { TileType.BevBaobab, "Bev.Baobab" },
-            { TileType.BevAnanas, "Bev.Ananas" },
-            { TileType.BevLait, "Bev.Lait" },
-            { TileType.BevCouscousMil, "Bev.CouscousMil" },
-            { TileType.BevFeuilleDThe, "Bev.FeuilleDThe" },
-            { TileType.BevCafe, "Bev.Café" },
-            { TileType.BevPiment, "Bev.Piment" },
-            { TileType.BevGrainDeMil, "Bev.GrainDeMil" },
-            { TileType.BevNoixDeCoco, "Bev.NoixDeCoco" },
-            // Beverage fillers
-            { TileType.BevPepin, "Bev.Pépin" },
-            { TileType.BevPeauDeFruit, "Bev.PeauDeFruit" },
-            { TileType.BevGrumeau, "Bev.Grumeau" },
-            { TileType.BevMousse, "Bev.Mousse" }
+            { TileType.Caisse, "Caisse" }
         };
 
         private static readonly Dictionary<string, TileType> _nameToType = new()
@@ -255,34 +198,7 @@ namespace MamieCuisine.Gameplay
             { "Explosion", TileType.Explosion },
             { "Obstacle", TileType.Obstacle },
             { "Adjovan", TileType.Adjovan },
-            { "Caisse", TileType.Caisse },
-            // Beverage power-ups
-            { "Glaçon", TileType.Glacon },
-            { "Bev.Souffle", TileType.Souffle },
-            // Beverage ingredients
-            { "Bev.Sucre", TileType.BevSucre },
-            { "Bev.Citron", TileType.BevCitron },
-            { "Bev.Miel", TileType.BevMiel },
-            { "Bev.Hibiscus", TileType.BevHibiscus },
-            { "Bev.Gingembre", TileType.BevGingembre },
-            { "Bev.Mangue", TileType.BevMangue },
-            { "Bev.Tamarin", TileType.BevTamarin },
-            { "Bev.Menthe", TileType.BevMenthe },
-            { "Bev.Corossol", TileType.BevCorossol },
-            { "Bev.Baobab", TileType.BevBaobab },
-            { "Bev.Ananas", TileType.BevAnanas },
-            { "Bev.Lait", TileType.BevLait },
-            { "Bev.CouscousMil", TileType.BevCouscousMil },
-            { "Bev.FeuilleDThe", TileType.BevFeuilleDThe },
-            { "Bev.Café", TileType.BevCafe },
-            { "Bev.Piment", TileType.BevPiment },
-            { "Bev.GrainDeMil", TileType.BevGrainDeMil },
-            { "Bev.NoixDeCoco", TileType.BevNoixDeCoco },
-            // Beverage fillers
-            { "Bev.Pépin", TileType.BevPepin },
-            { "Bev.PeauDeFruit", TileType.BevPeauDeFruit },
-            { "Bev.Grumeau", TileType.BevGrumeau },
-            { "Bev.Mousse", TileType.BevMousse }
+            { "Caisse", TileType.Caisse }
         };
 
         /// <summary>All valid ingredient TileTypes used for grid population and recipe matching.</summary>
@@ -362,33 +278,6 @@ namespace MamieCuisine.Gameplay
         public static bool IsLegendary(TileType type)
         {
             return type == TileType.Adjovan;
-        }
-
-        /// <summary>Returns true if the tile is a beverage-specific tile (value >= 100).</summary>
-        public static bool IsBeverageTile(TileType type)
-        {
-            int v = (int)type;
-            return v >= 100;
-        }
-
-        /// <summary>Returns true if the tile is a beverage ingredient (102-119).</summary>
-        public static bool IsBeverageIngredient(TileType type)
-        {
-            int v = (int)type;
-            return v >= 102 && v <= 119;
-        }
-
-        /// <summary>Returns true if the tile is Glaçon (cold) or Souffle (hot) power-up.</summary>
-        public static bool IsIceCube(TileType type)
-        {
-            return type == TileType.Glacon || type == TileType.Souffle;
-        }
-
-        /// <summary>Returns true if the tile is a beverage filler (130-133).</summary>
-        public static bool IsBeverageFiller(TileType type)
-        {
-            int v = (int)type;
-            return v >= 130 && v <= 133;
         }
 
         public static TileType FromName(string name)
@@ -482,33 +371,6 @@ namespace MamieCuisine.Gameplay
                 TileType.Obstacle => new Color(0.3f, 0.3f, 0.3f),
                 TileType.Caisse => new Color(0.6f, 0.4f, 0.2f),
                 TileType.Adjovan => new Color(1f, 0.843f, 0f),
-                // Beverage power-ups
-                TileType.Glacon => new Color(0.529f, 0.808f, 0.980f),
-                TileType.Souffle => new Color(0.9f, 0.9f, 0.95f),
-                // Beverage ingredients
-                TileType.BevSucre => new Color(0.996f, 0.996f, 0.996f),
-                TileType.BevCitron => new Color(0.980f, 0.929f, 0.110f),
-                TileType.BevMiel => new Color(0.933f, 0.710f, 0.133f),
-                TileType.BevHibiscus => new Color(0.804f, 0.122f, 0.220f),
-                TileType.BevGingembre => new Color(0.871f, 0.722f, 0.400f),
-                TileType.BevMangue => new Color(1.000f, 0.800f, 0.200f),
-                TileType.BevTamarin => new Color(0.545f, 0.271f, 0.075f),
-                TileType.BevMenthe => new Color(0.314f, 0.784f, 0.471f),
-                TileType.BevCorossol => new Color(0.498f, 0.733f, 0.298f),
-                TileType.BevBaobab => new Color(0.871f, 0.784f, 0.620f),
-                TileType.BevAnanas => new Color(0.976f, 0.855f, 0.184f),
-                TileType.BevLait => new Color(0.961f, 0.961f, 0.941f),
-                TileType.BevCouscousMil => new Color(0.871f, 0.784f, 0.620f),
-                TileType.BevFeuilleDThe => new Color(0.361f, 0.525f, 0.243f),
-                TileType.BevCafe => new Color(0.396f, 0.263f, 0.129f),
-                TileType.BevPiment => new Color(1.000f, 0.271f, 0.000f),
-                TileType.BevGrainDeMil => new Color(0.757f, 0.604f, 0.420f),
-                TileType.BevNoixDeCoco => new Color(0.961f, 0.961f, 0.863f),
-                // Beverage fillers
-                TileType.BevPepin => new Color(0.2f, 0.2f, 0.2f),
-                TileType.BevPeauDeFruit => new Color(0.7f, 0.6f, 0.5f),
-                TileType.BevGrumeau => new Color(0.6f, 0.5f, 0.4f),
-                TileType.BevMousse => new Color(0.9f, 0.85f, 0.8f),
                 _ => Color.gray
             };
         }

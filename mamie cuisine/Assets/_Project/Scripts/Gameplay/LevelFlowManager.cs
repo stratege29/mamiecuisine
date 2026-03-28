@@ -49,16 +49,15 @@ namespace MamieCuisine.Gameplay
         public KitchenEndReason Reason;
         public string DishName;
         public int Score;
-        /// <summary>"Beverage" when defeat comes from the beverage stage; empty otherwise.</summary>
         public string StageName;
     }
 
     /// <summary>
     /// Central orchestrator for the complete level flow:
-    ///   Intro → Market → Kitchen → Beverage → Victory / Defeat
+    ///   Intro → Market → Kitchen → Victory / Defeat
     ///
     /// Attached to the root GameObject of the LevelPlay scene.
-    /// Coordinates MarketGameManager, KitchenGameManager, BeverageGameManager,
+    /// Coordinates MarketGameManager, KitchenGameManager,
     /// GameSessionService, and GameManager state transitions.
     /// </summary>
     public class LevelFlowManager : MonoBehaviour
@@ -75,7 +74,6 @@ namespace MamieCuisine.Gameplay
             Market,
             MarketRecap,
             Kitchen,
-            Beverage,
             Victory,
             Defeat
         }
@@ -87,19 +85,19 @@ namespace MamieCuisine.Gameplay
         [Header("Level Configuration")]
         [SerializeField] private SO_LevelConfig _levelConfig;
 
+        [Header("Splash Screen")]
+        [SerializeField] [Tooltip("Canvas_Splash GameObject with SplashScreenUI. If null, boot proceeds immediately.")]
+        private GameObject _splashScreenObject;
+
         [Header("Section Root GameObjects")]
         [SerializeField] private GameObject _marketSection;
         [SerializeField] private GameObject _kitchenSection;
-        [SerializeField] private GameObject _beverageSection;
         [SerializeField] private GameObject _mamieSection;
         [SerializeField] private GameObject _resultsSection;
 
         [Header("Result Screens (children of ResultsSection)")]
         [SerializeField] private GameObject _victoryScreen;
         [SerializeField] private GameObject _defeatScreen;
-
-        [Header("Beverage Stage")]
-        [SerializeField] private GameObject _beverageHudCanvas;
 
         [Header("Managers")]
         [SerializeField] private MarketGameManager _marketManager;
@@ -129,8 +127,6 @@ namespace MamieCuisine.Gameplay
         [SerializeField] private bool _enableDebugLogs = true;
         [SerializeField] [Tooltip("Auto-equip a power-up for testing (Editor/Dev only)")]
         private PowerUpType _debugAutoEquipPowerUp = PowerUpType.None;
-        [SerializeField] [Tooltip("Auto-equip a legendary for testing (Editor/Dev only)")]
-        private LegendaryIngredientType _debugAutoEquipLegendary = LegendaryIngredientType.None;
 
         #endregion
 
@@ -140,18 +136,13 @@ namespace MamieCuisine.Gameplay
         private Dictionary<string, int> _basketData;
         private int _kitchenScore;
         private int _kitchenStars;
-        private int _beverageScore;
-        private int _beverageStars;
-        private int _beverageCaurisBonus;
 
         // Sprint 10: Level-wide score aggregation (weakest link rule)
         private LevelScoreManager _levelScoreManager;
 
-        // Power-up / legendary selections for the current level
-        private PowerUpType _equippedPowerUpType = PowerUpType.None;
-        private LegendaryIngredientType _equippedLegendaryType = LegendaryIngredientType.None;
-        private IPowerUp _equippedPowerUp;
-        private ILegendaryEffect _equippedLegendary;
+        // Power-up selections for the current level (3 slots, no legendaries)
+        private PowerUpType[] _equippedPowerUpTypes = new PowerUpType[3];
+        private IPowerUp[] _equippedPowerUps = new IPowerUp[3];
 
         #endregion
 
@@ -194,7 +185,6 @@ namespace MamieCuisine.Gameplay
             SetSectionActive(_marketSection, false);
             SetSectionActive(_kitchenSection, false);
             SetSectionActive(_mamieSection, false);
-            SetSectionActive(_beverageSection, false);
             SetSectionActive(_resultsSection, false);
 
             // If GameManager exists, check if a level was pre-selected from the map.
@@ -210,8 +200,31 @@ namespace MamieCuisine.Gameplay
                     return;
                 }
 
-                GameManager.Instance.OnBootComplete();
-                LogDebug("Boot complete -> MainMenu. Waiting for level selection.");
+                // Auto-find Canvas_Splash if not wired in inspector.
+                if (_splashScreenObject == null)
+                {
+                    var found = GameObject.Find("Canvas_Splash");
+                    if (found != null)
+                    {
+                        _splashScreenObject = found;
+                        LogDebug("Auto-found Canvas_Splash in scene.");
+                    }
+                }
+
+                // Show splash screen before transitioning to MainMenu.
+                // If no splash screen is found, proceed immediately.
+                if (_splashScreenObject != null)
+                {
+                    LogDebug("Showing splash screen before boot complete...");
+                    _splashScreenObject.SetActive(true);
+                    _splashScreenObject.SendMessage("Show",
+                        SendMessageOptions.DontRequireReceiver);
+                }
+                else
+                {
+                    GameManager.Instance.OnBootComplete();
+                    LogDebug("Boot complete -> MainMenu. Waiting for level selection.");
+                }
                 return;
             }
 
@@ -223,11 +236,13 @@ namespace MamieCuisine.Gameplay
         private void OnEnable()
         {
             GameEvents.Subscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
+            GameEvents.Subscribe<GameEvents.LevelRetryRequestedEvent>(OnLevelRetryRequested);
         }
 
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
+            GameEvents.Unsubscribe<GameEvents.LevelRetryRequestedEvent>(OnLevelRetryRequested);
         }
 
         private void OnDestroy()
@@ -250,12 +265,17 @@ namespace MamieCuisine.Gameplay
                 SetSectionActive(_marketSection, false);
                 SetSectionActive(_kitchenSection, false);
                 SetSectionActive(_mamieSection, false);
-                SetSectionActive(_beverageSection, false);
                 SetSectionActive(_resultsSection, false);
                 _currentFlowState = FlowState.Idle;
 
                 ResolveAndStartLevel();
             }
+        }
+
+        private void OnLevelRetryRequested(GameEvents.LevelRetryRequestedEvent evt)
+        {
+            LogDebug("Level retry requested from pause menu");
+            RetryLevel();
         }
 
         /// <summary>
@@ -395,14 +415,12 @@ namespace MamieCuisine.Gameplay
             _basketData = null;
             _kitchenScore = 0;
             _kitchenStars = 0;
-            _beverageScore = 0;
-            _beverageStars = 0;
-            _beverageCaurisBonus = 0;
             _levelScoreManager = new LevelScoreManager();
-            _equippedPowerUpType = PowerUpType.None;
-            _equippedLegendaryType = LegendaryIngredientType.None;
-            _equippedPowerUp = null;
-            _equippedLegendary = null;
+            for (int i = 0; i < 3; i++)
+            {
+                _equippedPowerUpTypes[i] = PowerUpType.None;
+                _equippedPowerUps[i] = null;
+            }
 
             // Set current Mamie for voice manager
             if (_voiceManager != null && _levelConfig.mamie != null)
@@ -412,10 +430,10 @@ namespace MamieCuisine.Gameplay
 
             // Intro phase is now merged into the map popup (LevelInfoPopupUI).
             // Debug auto-equip if configured (works even without selection UI)
-            if ((_debugAutoEquipPowerUp != PowerUpType.None || _debugAutoEquipLegendary != LegendaryIngredientType.None)
-                && _equippedPowerUp == null && _equippedLegendary == null)
+            if (_debugAutoEquipPowerUp != PowerUpType.None
+                && _equippedPowerUps[0] == null && _equippedPowerUps[1] == null && _equippedPowerUps[2] == null)
             {
-                LogDebug($"[DEBUG] Auto-equipping PowerUp={_debugAutoEquipPowerUp}, Legendary={_debugAutoEquipLegendary}");
+                LogDebug($"[DEBUG] Auto-equipping PowerUp={_debugAutoEquipPowerUp}");
                 ApplyDebugAutoEquip();
             }
 
@@ -441,7 +459,6 @@ namespace MamieCuisine.Gameplay
             SetSectionActive(_marketSection, false);
             SetSectionActive(_kitchenSection, false);
             SetSectionActive(_mamieSection, false);
-            SetSectionActive(_beverageSection, false);
             SetSectionActive(_resultsSection, false);
 
             // Reset managers
@@ -496,10 +513,10 @@ namespace MamieCuisine.Gameplay
         private void OnPreMarketHostessComplete()
         {
             // Debug auto-equip: skip selection UI and equip directly
-            if ((_debugAutoEquipPowerUp != PowerUpType.None || _debugAutoEquipLegendary != LegendaryIngredientType.None)
-                && _equippedPowerUp == null && _equippedLegendary == null)
+            if (_debugAutoEquipPowerUp != PowerUpType.None
+                && _equippedPowerUps[0] == null && _equippedPowerUps[1] == null && _equippedPowerUps[2] == null)
             {
-                LogDebug($"[DEBUG] Auto-equipping PowerUp={_debugAutoEquipPowerUp}, Legendary={_debugAutoEquipLegendary}");
+                LogDebug($"[DEBUG] Auto-equipping PowerUp={_debugAutoEquipPowerUp}");
                 ApplyDebugAutoEquip();
                 StartMarketPhase();
                 return;
@@ -516,23 +533,25 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Debug helper: auto-equips power-up and legendary without consuming inventory.
-        /// Set _debugAutoEquipPowerUp / _debugAutoEquipLegendary in Inspector to test.
+        /// Debug helper: auto-equips power-up into slot 0 without consuming inventory.
+        /// Set _debugAutoEquipPowerUp in Inspector to test.
         /// </summary>
         private void ApplyDebugAutoEquip()
         {
             if (_debugAutoEquipPowerUp != PowerUpType.None)
             {
-                _equippedPowerUpType = _debugAutoEquipPowerUp;
-                _equippedPowerUp = PowerUpFactory.Create(_debugAutoEquipPowerUp);
-                LogDebug($"[DEBUG] Equipped power-up: {PowerUpTypeHelper.GetDisplayName(_debugAutoEquipPowerUp)}");
-            }
-
-            if (_debugAutoEquipLegendary != LegendaryIngredientType.None)
-            {
-                _equippedLegendaryType = _debugAutoEquipLegendary;
-                _equippedLegendary = LegendaryEffectFactory.Create(_debugAutoEquipLegendary);
-                LogDebug($"[DEBUG] Equipped legendary: {PowerUpTypeHelper.GetDisplayName(_debugAutoEquipLegendary)}");
+                var powerUp = PowerUpFactory.Create(_debugAutoEquipPowerUp);
+                if (powerUp != null)
+                {
+                    _equippedPowerUpTypes[0] = _debugAutoEquipPowerUp;
+                    _equippedPowerUps[0] = powerUp;
+                    LogDebug($"[DEBUG] Equipped power-up in slot 0: {PowerUpTypeHelper.GetDisplayName(_debugAutoEquipPowerUp)}");
+                }
+                else
+                {
+                    UnityEngine.Debug.LogWarning($"[LevelFlowManager] Debug auto-equip: unknown PowerUpType {(int)_debugAutoEquipPowerUp}. Reset it in Inspector.");
+                    _debugAutoEquipPowerUp = PowerUpType.None;
+                }
             }
         }
 
@@ -551,36 +570,31 @@ namespace MamieCuisine.Gameplay
             if (_powerUpSelectionSection != null)
             {
                 _powerUpSelectionSection.BroadcastMessage("Configure",
-                    new System.Action<PowerUpType, LegendaryIngredientType>(OnPowerUpSelected),
+                    new System.Action<PowerUpType[]>(OnPowerUpSelected),
                     SendMessageOptions.DontRequireReceiver);
             }
         }
 
         /// <summary>
-        /// Called when the player confirms their power-up and legendary selection.
+        /// Called when the player confirms their power-up selection (up to 3 slots).
         /// Creates the effect instances and proceeds to the market phase.
         /// </summary>
-        private void OnPowerUpSelected(PowerUpType powerUpType, LegendaryIngredientType legendaryType)
+        private void OnPowerUpSelected(PowerUpType[] selectedTypes)
         {
-            _equippedPowerUpType = powerUpType;
-            _equippedLegendaryType = legendaryType;
-
-            // Create power-up instance
-            if (powerUpType != PowerUpType.None)
+            for (int i = 0; i < 3; i++)
             {
-                _equippedPowerUp = PowerUpFactory.Create(powerUpType);
-                // Consume from inventory
-                InventoryManager.ConsumePowerUp(powerUpType);
-                LogDebug($"Equipped power-up: {PowerUpTypeHelper.GetDisplayName(powerUpType)}");
-            }
-
-            // Create legendary instance
-            if (legendaryType != LegendaryIngredientType.None)
-            {
-                _equippedLegendary = LegendaryEffectFactory.Create(legendaryType);
-                // Consume from inventory
-                InventoryManager.ConsumeLegendary(legendaryType);
-                LogDebug($"Equipped legendary: {PowerUpTypeHelper.GetDisplayName(legendaryType)}");
+                var type = (i < selectedTypes.Length) ? selectedTypes[i] : PowerUpType.None;
+                _equippedPowerUpTypes[i] = type;
+                if (type != PowerUpType.None)
+                {
+                    _equippedPowerUps[i] = PowerUpFactory.Create(type);
+                    InventoryManager.ConsumePowerUp(type);
+                    LogDebug($"Equipped power-up slot {i}: {PowerUpTypeHelper.GetDisplayName(type)}");
+                }
+                else
+                {
+                    _equippedPowerUps[i] = null;
+                }
             }
 
             SetSectionActive(_powerUpSelectionSection, false);
@@ -640,15 +654,14 @@ namespace MamieCuisine.Gameplay
                 _marketManager.ConfigureFromLevel(moves, GetMarketTileTypes(), marketRecipe,
                     parasites, caisseCount, caisseHealth, caurisBudget);
 
-                // Pass equipped power-up if it targets Market stage
-                if (_equippedPowerUp != null)
+                // Pass equipped power-ups that target Market stage
+                var marketPowerUps = new IPowerUp[3];
+                for (int i = 0; i < 3; i++)
                 {
-                    string stage = PowerUpTypeHelper.GetTargetStage(_equippedPowerUpType);
-                    if (stage == "Market" || stage == "Both")
-                    {
-                        _marketManager.SetEquippedPowerUp(_equippedPowerUp);
-                    }
+                    if (_equippedPowerUps[i] != null && Data.PowerUpTypeHelper.IsCompatibleWithStage(_equippedPowerUpTypes[i], "Market"))
+                        marketPowerUps[i] = _equippedPowerUps[i];
                 }
+                _marketManager.SetEquippedPowerUps(marketPowerUps);
 
                 // Disable auto-initialize so we control the timing
                 // MarketGameManager._autoInitialize is serialized; we rely on it being false
@@ -787,29 +800,33 @@ namespace MamieCuisine.Gameplay
                 TileType[] recipeTiles = ConvertRecipeToTileTypes(_levelConfig.dish.requiredIngredients);
 
                 // Configure kitchen parameters before activation
+                // Convert filler names (strings) to TileType[] for gameplay layer
+                TileType[] activeFillers = ConvertFillerNamesToTileTypes(_levelConfig.activeFillerNames);
+
                 _kitchenManager.ConfigureFromLevel(
                     _levelConfig.dish.dishName,
                     _levelConfig.targetDishes,
                     _levelConfig.fireStartValue,
                     _levelConfig.fireDecayMultiplier,
-                    recipeTiles
+                    recipeTiles,
+                    activeFillers,
+                    _levelConfig.ingredientRarity
                 );
 
-                // Pass equipped power-up if it targets Kitchen stage
-                if (_equippedPowerUp != null)
+                // Apply grid size override if configured
+                if (_levelConfig.kitchenCols > 0 && _levelConfig.kitchenRows > 0)
                 {
-                    string stage = PowerUpTypeHelper.GetTargetStage(_equippedPowerUpType);
-                    if (stage == "Kitchen" || stage == "Both")
-                    {
-                        _kitchenManager.SetEquippedPowerUp(_equippedPowerUp);
-                    }
+                    _kitchenManager.SetGridSize(_levelConfig.kitchenCols, _levelConfig.kitchenRows);
                 }
 
-                // Pass equipped legendary effect
-                if (_equippedLegendary != null)
+                // Pass equipped power-ups that target Kitchen stage
+                var kitchenPowerUps = new IPowerUp[3];
+                for (int i = 0; i < 3; i++)
                 {
-                    _kitchenManager.SetEquippedLegendary(_equippedLegendary);
+                    if (_equippedPowerUps[i] != null && Data.PowerUpTypeHelper.IsCompatibleWithStage(_equippedPowerUpTypes[i], "Kitchen"))
+                        kitchenPowerUps[i] = _equippedPowerUps[i];
                 }
+                _kitchenManager.SetEquippedPowerUps(kitchenPowerUps);
 
                 // Subscribe to kitchen end event
                 _kitchenManager.OnKitchenEnded += OnKitchenEnded;
@@ -876,10 +893,7 @@ namespace MamieCuisine.Gameplay
 
             if (reason == KitchenEndReason.DishTargetReached)
             {
-                if (_levelConfig.beverageData != null)
-                    ShowPreBeverageHostess();
-                else
-                    EnterVictory(_levelScoreManager.TotalScore, _levelScoreManager.LevelStars);
+                EnterVictory(_levelScoreManager.TotalScore, _levelScoreManager.LevelStars);
             }
             else
             {
@@ -888,198 +902,6 @@ namespace MamieCuisine.Gameplay
         }
 
         #endregion
-
-        #region Beverage Phase
-
-        /// <summary>
-        /// Shows the pre-beverage Mamie hostess screen, then starts the beverage phase.
-        /// </summary>
-        private void ShowPreBeverageHostess()
-        {
-            string beverageName = _levelConfig.beverageData != null
-                ? _levelConfig.beverageData.beverageName
-                : "boisson";
-
-            if (_mamieHostessUIObject != null && _levelConfig.mamie != null)
-            {
-                _mamieHostessUIObject.SendMessage("ShowPreBeverageSM",
-                    new object[] { _levelConfig.mamie, beverageName, new System.Action(StartBeveragePhase) },
-                    SendMessageOptions.DontRequireReceiver);
-            }
-            else
-            {
-                StartBeveragePhase();
-            }
-        }
-
-        private void StartBeveragePhase()
-        {
-            if (_beverageSection == null)
-            {
-                Debug.LogWarning("[LevelFlowManager] _beverageSection is NULL. Skipping Beverage stage -> Victory.");
-                EnterVictory(_levelScoreManager.TotalScore, _levelScoreManager.LevelStars);
-                return;
-            }
-
-            _currentFlowState = FlowState.Beverage;
-            LogDebug("Phase: Beverage");
-
-            // Transition game state — force through Loading if not in Kitchen
-            var currentState = GameManager.Instance.CurrentState;
-            Debug.Log($"[LevelFlowManager] Beverage: current GameState={currentState}");
-            if (currentState != GameState.Kitchen)
-            {
-                bool toLoading = GameManager.Instance.ChangeState(GameState.Loading);
-                Debug.Log($"[LevelFlowManager] Beverage: {currentState}->Loading = {toLoading}");
-            }
-            bool toBeverage = GameManager.Instance.ChangeState(GameState.Beverage);
-            Debug.Log($"[LevelFlowManager] Beverage: ->Beverage = {toBeverage}, final state={GameManager.Instance.CurrentState}");
-
-            // Subscribe to stage end event
-            GameEvents.Subscribe<GameEvents.StageEndedEvent>(OnBeverageStageEnded);
-
-            // Activate beverage section, configure data, then initialize
-            StartCoroutine(ActivateAndInitializeBeverage());
-        }
-
-        private System.Collections.IEnumerator ActivateAndInitializeBeverage()
-        {
-            Debug.Log($"[LevelFlowManager] ActivateAndInitializeBeverage: section={_beverageSection?.name}, beverageData={_levelConfig.beverageData?.beverageName}");
-
-            // Step 1: Activate the HUD canvas FIRST so BeverageHudUI.OnEnable fires
-            // and subscribes to events BEFORE any game objects are activated.
-            // This must happen before BeverageSection activates (which publishes nothing yet).
-            GameObject hudCanvas = FindBeverageHudCanvas();
-            if (hudCanvas != null && !hudCanvas.activeSelf)
-            {
-                hudCanvas.SetActive(true);
-                Debug.Log($"[LevelFlowManager] BeverageHudCanvas activated first: {hudCanvas.name}");
-            }
-
-            // Step 2: Activate the section
-            SetSectionActive(_beverageSection, true);
-
-            // Step 3: Configure beverage manager with data
-            _beverageSection.BroadcastMessage("SetBeverageData", _levelConfig.beverageData,
-                SendMessageOptions.DontRequireReceiver);
-
-            // Step 4: Wait TWO frames — first frame lets Awake/Start run,
-            // second frame lets OnEnable subscriptions fully settle.
-            yield return null;
-            yield return null;
-
-            Debug.Log("[LevelFlowManager] ActivateAndInitializeBeverage: publishing StageStartedEvent(Beverage)");
-            GameEvents.Publish(new GameEvents.StageStartedEvent
-            {
-                StageType = "Beverage",
-                LevelNumber = _levelConfig.levelNumber
-            });
-
-            // Fallback: if BeverageHudUI missed the event, call Show() directly via BroadcastMessage
-            yield return null;
-            if (hudCanvas != null)
-            {
-                hudCanvas.BroadcastMessage("Show", SendMessageOptions.DontRequireReceiver);
-                Debug.Log("[LevelFlowManager] BeverageHudCanvas Show() called directly as fallback.");
-            }
-        }
-
-        /// <summary>
-        /// Finds the BeverageHud canvas: uses _beverageHudCanvas field if assigned,
-        /// otherwise searches by name "BeverageHud_Canvas" among all canvases.
-        /// </summary>
-        private GameObject FindBeverageHudCanvas()
-        {
-            try
-            {
-                if (_beverageHudCanvas != null)
-                    return _beverageHudCanvas;
-            }
-            catch (System.Exception) { /* stale reference — fall through */ }
-
-            var allCanvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            foreach (var canvas in allCanvases)
-            {
-                if (canvas.gameObject.name == "BeverageHud_Canvas")
-                    return canvas.gameObject;
-            }
-            Debug.LogWarning("[LevelFlowManager] BeverageHud_Canvas not found in scene.");
-            return null;
-        }
-
-        private void OnBeverageStageEnded(GameEvents.StageEndedEvent evt)
-        {
-            if (evt.StageType != "Beverage") return;
-
-            LogDebug($"Beverage ended: Success={evt.IsSuccess}, Stars={evt.StarsEarned}, Score={evt.Score}");
-
-            _beverageScore = evt.Score;
-            _beverageStars = evt.StarsEarned;
-
-            // Record beverage stage result in LevelScoreManager
-            _levelScoreManager.RecordStageResult("Beverage", evt.Score, evt.StarsEarned);
-
-            // Unsubscribe
-            GameEvents.Unsubscribe<GameEvents.StageEndedEvent>(OnBeverageStageEnded);
-
-            // Deactivate beverage section
-            SetSectionActive(_beverageSection, false);
-
-            if (evt.IsSuccess)
-            {
-                // Earn beverage bonus cauris
-                _beverageCaurisBonus = GameConstants.CAURIS_BEVERAGE_BONUS;
-                CaurisManager.Earn(_beverageCaurisBonus,
-                    $"BeverageBonus:Level{_levelConfig.levelNumber}");
-
-                EnterVictory(_levelScoreManager.TotalScore, _levelScoreManager.LevelStars);
-            }
-            else
-            {
-                EnterBeverageDefeat();
-            }
-        }
-
-        private void EnterBeverageDefeat()
-        {
-            _currentFlowState = FlowState.Defeat;
-            LogDebug("Phase: Defeat (Beverage - overflow)");
-
-            // Transition game state
-            GameManager.Instance.ChangeState(GameState.Results);
-
-            // Beverage failure: free retry (same as Mamie challenge)
-            GameEvents.Publish(new GameEvents.LevelFailedEvent
-            {
-                LevelNumber = _levelConfig.levelNumber,
-                StageName = "Beverage",
-                FailReason = "LiquidOverflow"
-            });
-
-            var defeatData = new DefeatData
-            {
-                Reason = KitchenEndReason.Manual,
-                DishName = _levelConfig.dish.dishName,
-                Score = _kitchenScore,
-                StageName = "Beverage"
-            };
-
-            ShowResultsScreen(defeatData);
-        }
-
-        /// <summary>
-        /// Retries just the beverage stage (free retry).
-        /// Called by DefeatScreenUI "Recommencer la Boisson" button.
-        /// </summary>
-        public void OnRetryBeverage()
-        {
-            LogDebug("Retrying beverage stage (free retry)...");
-            SetSectionActive(_resultsSection, false);
-            StartBeveragePhase();
-        }
-
-        #endregion
-
 
         #region Victory
 
@@ -1164,7 +986,7 @@ namespace MamieCuisine.Gameplay
             {
                 Score = score,
                 Stars = stars,
-                CaurisEarned = caurisEarned + _beverageCaurisBonus,
+                CaurisEarned = caurisEarned,
                 DishName = dishName,
                 LevelNumber = _levelConfig.levelNumber,
 
@@ -1246,7 +1068,8 @@ namespace MamieCuisine.Gameplay
             {
                 Reason = reason,
                 DishName = _levelConfig.dish != null ? _levelConfig.dish.dishName : "???",
-                Score = score
+                Score = score,
+                StageName = "Kitchen"
             };
 
             ShowResultsScreen(defeatData);
@@ -1309,6 +1132,20 @@ namespace MamieCuisine.Gameplay
         #endregion
 
         #region SendMessage Handlers (called by UI via SendMessage)
+
+        /// <summary>
+        /// Called when SplashScreenUI finishes (via Action callback).
+        /// Completes the boot sequence and transitions to MainMenu.
+        /// </summary>
+        private void OnSplashComplete()
+        {
+            LogDebug("Splash complete -> Boot complete -> MainMenu.");
+            if (_splashScreenObject != null)
+                _splashScreenObject.SetActive(false);
+
+            if (GameManager.Instance != null)
+                GameManager.Instance.OnBootComplete();
+        }
 
         private void OnNoLivesReturn()
         {
@@ -1440,6 +1277,26 @@ namespace MamieCuisine.Gameplay
                 }
             }
             return types;
+        }
+
+        /// <summary>
+        /// Converts filler name strings from SO_LevelConfig to TileType array.
+        /// Returns null if input is null or empty (meaning "use all defaults").
+        /// </summary>
+        private TileType[] ConvertFillerNamesToTileTypes(string[] names)
+        {
+            if (names == null || names.Length == 0) return null;
+
+            var types = new System.Collections.Generic.List<TileType>(names.Length);
+            foreach (var name in names)
+            {
+                if (string.IsNullOrEmpty(name)) continue;
+                if (System.Enum.TryParse<TileType>(name, out var tileType))
+                    types.Add(tileType);
+                else
+                    Debug.LogWarning($"[LevelFlowManager] Unknown filler name: '{name}'");
+            }
+            return types.Count > 0 ? types.ToArray() : null;
         }
 
         /// <summary>
@@ -1602,7 +1459,7 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         private void EnsureHudCanvasesActive()
         {
-            string[] hudCanvasNames = { "KitchenHud_Canvas", "MarketHud_Canvas", "BeverageHud_Canvas" };
+            string[] hudCanvasNames = { "KitchenHud_Canvas", "MarketHud_Canvas", "MamieBubble_Canvas" };
             var allCanvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             foreach (var canvas in allCanvases)
             {
@@ -1640,8 +1497,6 @@ namespace MamieCuisine.Gameplay
                 _mamieManager.SendMessage("UnsubscribeAll", SendMessageOptions.DontRequireReceiver);
             }
 
-            // Beverage stage uses event bus, unsubscribe defensively
-            GameEvents.Unsubscribe<GameEvents.StageEndedEvent>(OnBeverageStageEnded);
         }
 
         /// <summary>

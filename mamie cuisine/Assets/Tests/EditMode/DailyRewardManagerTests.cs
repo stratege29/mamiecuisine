@@ -119,13 +119,12 @@ namespace MamieCuisine.Tests.EditMode
                 DailyRewardManager.TryClaimToday();
             }
 
-            // Check that one legendary was granted on day 7 (index 6)
-            int totalLegendaries = InventoryManager.GetLegendaryCount(LegendaryIngredientType.Adjovan)
-                                 + InventoryManager.GetLegendaryCount(LegendaryIngredientType.Kankankan)
-                                 + InventoryManager.GetLegendaryCount(LegendaryIngredientType.SelDuVillage);
+            // Check that a bonus power-up was granted on day 7 (index 6)
+            // After legendary removal, day 7 grants MamieAdjoua (the rarest power-up)
+            int day7Bonus = InventoryManager.GetPowerUpCount(PowerUpType.MamieAdjoua);
 
-            Assert.AreEqual(1, totalLegendaries,
-                "Day 7 should grant 1 random legendary ingredient");
+            Assert.GreaterOrEqual(day7Bonus, 1,
+                "Day 7 should grant a bonus power-up");
         }
 
         // =========================

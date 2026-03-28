@@ -1,50 +1,35 @@
 using UnityEngine;
 using MamieCuisine.Core;
-using MamieCuisine.Data;
-using MamieCuisine.Economy;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.Gameplay
 {
     /// <summary>
     /// Manages the "Derniere Chance" rescue mechanic.
-    /// When the kitchen fire extinguishes, this system intercepts the defeat flow
-    /// and offers the player a chance to continue by consuming a Derniere Chance item.
-    ///
-    /// Unlike regular power-ups, Derniere Chance is NOT equipped pre-stage.
-    /// It triggers automatically at defeat if the player has any in inventory.
-    /// Similar to Candy Crush's "+5 moves" continue popup.
-    ///
-    /// Integration: KitchenGameManager calls TryRescue() before entering defeat.
-    /// If a rescue is available, the game pauses and a popup appears.
+    /// Standalone mechanic (not a power-up). Triggers at defeat if player has items.
+    /// Uses its own PlayerPrefs key for inventory count.
     /// </summary>
     public static class DerniereChanceManager
     {
-        /// <summary>
-        /// Returns true if the player has at least one Derniere Chance in inventory.
-        /// </summary>
-        public static bool IsAvailable
-        {
-            get
-            {
-                return InventoryManager.GetPowerUpCount(PowerUpType.DerniereChance) > 0;
-            }
-        }
+        private const string PREFS_KEY = "DerniereChanceCount";
 
-        /// <summary>
-        /// Returns the current count of Derniere Chance items in inventory.
-        /// </summary>
-        public static int Count => InventoryManager.GetPowerUpCount(PowerUpType.DerniereChance);
+        public static bool IsAvailable => Count > 0;
+
+        public static int Count => PlayerPrefs.GetInt(PREFS_KEY, 0);
 
         private static bool _isProcessingRescue = false;
 
+        /// <summary>Grants items (e.g. from rewards, purchases).</summary>
+        public static void Grant(int amount)
+        {
+            int current = Count;
+            PlayerPrefs.SetInt(PREFS_KEY, current + amount);
+            PlayerPrefs.Save();
+        }
+
         /// <summary>
         /// Consumes one Derniere Chance and boosts the fire gauge.
-        /// Call this when the player accepts the rescue popup.
-        /// Guarded against concurrent calls in the same frame.
         /// </summary>
-        /// <param name="fireGauge">The fire gauge to boost.</param>
-        /// <returns>True if rescue was applied, false if no items available.</returns>
         public static bool UseRescue(FireGaugeManager fireGauge)
         {
             if (_isProcessingRescue) return false;
@@ -65,22 +50,16 @@ namespace MamieCuisine.Gameplay
                 }
 
                 // Consume from inventory
-                bool consumed = InventoryManager.ConsumePowerUp(PowerUpType.DerniereChance);
-                if (!consumed)
-                {
-                    Debug.LogWarning("[DerniereChanceManager] Failed to consume Derniere Chance.");
-                    return false;
-                }
+                int current = Count;
+                PlayerPrefs.SetInt(PREFS_KEY, current - 1);
+                PlayerPrefs.Save();
 
                 // Boost fire gauge
                 fireGauge.AddBoost(GameConstants.DERNIERE_CHANCE_FIRE_BOOST);
-
-                // Restart fire decay
                 fireGauge.ResumeFire();
 
                 int remaining = Count;
 
-                // Publish event
                 GameEvents.Publish(new GameEvents.DerniereChanceUsedEvent
                 {
                     RemainingCount = remaining

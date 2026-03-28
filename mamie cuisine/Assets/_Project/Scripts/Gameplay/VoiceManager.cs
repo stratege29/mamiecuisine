@@ -45,6 +45,10 @@ namespace MamieCuisine.Gameplay
         private bool _inactivityTriggered;
         private bool _isActive;
         private bool _fireLowTriggered;
+        // Market state
+        private string _currentStageType;
+        private bool _panierMiPleinTriggered;
+        private bool _coupsBasTriggered;
 
         #endregion
 
@@ -59,6 +63,11 @@ namespace MamieCuisine.Gameplay
             GameEvents.Subscribe<GameEvents.LevelFailedEvent>(OnLevelFailed);
             GameEvents.Subscribe<GameEvents.StageStartedEvent>(OnStageStarted);
             GameEvents.Subscribe<GameEvents.StageEndedEvent>(OnStageEnded);
+            // Market events
+            GameEvents.Subscribe<GameEvents.MarketBudgetChangedEvent>(OnMarketBudgetChanged);
+            // Power-up events
+            GameEvents.Subscribe<GameEvents.PowerUpActivatedEvent>(OnPowerUpActivated);
+            GameEvents.Subscribe<GameEvents.PowerUpActivationFailedEvent>(OnPowerUpFailed);
         }
 
         private void OnDisable()
@@ -70,6 +79,11 @@ namespace MamieCuisine.Gameplay
             GameEvents.Unsubscribe<GameEvents.LevelFailedEvent>(OnLevelFailed);
             GameEvents.Unsubscribe<GameEvents.StageStartedEvent>(OnStageStarted);
             GameEvents.Unsubscribe<GameEvents.StageEndedEvent>(OnStageEnded);
+            // Market events
+            GameEvents.Unsubscribe<GameEvents.MarketBudgetChangedEvent>(OnMarketBudgetChanged);
+            // Power-up events
+            GameEvents.Unsubscribe<GameEvents.PowerUpActivatedEvent>(OnPowerUpActivated);
+            GameEvents.Unsubscribe<GameEvents.PowerUpActivationFailedEvent>(OnPowerUpFailed);
         }
 
         private void Update()
@@ -134,9 +148,26 @@ namespace MamieCuisine.Gameplay
         {
             RegisterInput();
 
-            if (evt.IsRecipeMatch && !evt.IsCascade)
+            if (_currentStageType == "Market")
             {
-                TryTriggerComment("BonCoup");
+                // Market: caisse destroyed
+                if (evt.MatchType == "CaisseDestroyed")
+                {
+                    TryTriggerComment("CaisseDetruite");
+                }
+                // Market: any normal match → "BonAchat"
+                else if (!evt.IsCascade)
+                {
+                    TryTriggerComment("BonAchat");
+                }
+            }
+            else
+            {
+                // Kitchen: recipe match comment
+                if (evt.IsRecipeMatch && !evt.IsCascade)
+                {
+                    TryTriggerComment("BonCoup");
+                }
             }
         }
 
@@ -144,7 +175,23 @@ namespace MamieCuisine.Gameplay
         {
             if (evt.CascadeDepth >= GameConstants.VOICE_COMBO_THRESHOLD)
             {
-                TryTriggerComment("Combo");
+                // Use market-specific combo phrase when in market
+                if (_currentStageType == "Market")
+                    TryTriggerComment("ComboMarket");
+                else
+                    TryTriggerComment("Combo");
+            }
+        }
+
+        private void OnMarketBudgetChanged(GameEvents.MarketBudgetChangedEvent evt)
+        {
+            if (_currentStageType != "Market") return;
+
+            // Warn when moves/budget is running low (25% remaining)
+            if (!_coupsBasTriggered && evt.NormalizedRemaining <= 0.25f && evt.NormalizedRemaining > 0f)
+            {
+                _coupsBasTriggered = true;
+                ForceComment("CoupsBas");
             }
         }
 
@@ -174,20 +221,41 @@ namespace MamieCuisine.Gameplay
 
         private void OnStageStarted(GameEvents.StageStartedEvent evt)
         {
-            if (evt.StageType == "Kitchen" || evt.StageType == "Beverage")
+            if (evt.StageType == "Kitchen" || evt.StageType == "MamieChallenge" || evt.StageType == "Market")
             {
+                _currentStageType = evt.StageType;
+                _panierMiPleinTriggered = false;
+                _coupsBasTriggered = false;
                 SetActive(true);
-
                 if (_enableDebugLogs)
-                {
                     Debug.Log($"[VoiceManager] Activated for stage: {evt.StageType}");
-                }
+
             }
         }
 
         private void OnStageEnded(GameEvents.StageEndedEvent evt)
         {
             SetActive(false);
+        }
+
+        private void OnPowerUpFailed(GameEvents.PowerUpActivationFailedEvent evt)
+        {
+            if (evt.Reason == "PasAssezCauris")
+                ForceComment("PasAssezCauris");
+        }
+
+        private void OnPowerUpActivated(GameEvents.PowerUpActivatedEvent evt)
+        {
+            // Mid-game purchase → distinct dialogue
+            if (evt.PowerUpType != null && evt.PowerUpType.StartsWith("MidGamePurchase_"))
+            {
+                ForceComment("PowerUpAchat");
+            }
+            else
+            {
+                // Standard power-up activation (bypass cooldown — power-ups are rare & impactful)
+                ForceComment("PowerUp");
+            }
         }
 
         #endregion
@@ -201,8 +269,10 @@ namespace MamieCuisine.Gameplay
         {
             if (!_isActive || _currentMamie == null) return;
 
-            // Check cooldown
-            float cooldown = Random.Range(GameConstants.VOICE_COOLDOWN_MIN, GameConstants.VOICE_COOLDOWN_MAX);
+            // Market uses shorter cooldown (faster-paced phase)
+            float cooldownMin = _currentStageType == "Market" ? 8f : GameConstants.VOICE_COOLDOWN_MIN;
+            float cooldownMax = _currentStageType == "Market" ? 12f : GameConstants.VOICE_COOLDOWN_MAX;
+            float cooldown = Random.Range(cooldownMin, cooldownMax);
             if (Time.time - _lastCommentTime < cooldown) return;
 
             PlayComment(triggerType);
@@ -227,21 +297,13 @@ namespace MamieCuisine.Gameplay
 
             _lastCommentTime = Time.time;
 
-            // Publish voice comment event
+            // Publish voice comment event (consumed by MamieBubbleUI + MamieGameplayReactor)
             GameEvents.Publish(new GameEvents.VoiceCommentEvent
             {
                 TriggerType = triggerType,
                 PhraseText = phrase,
                 AudioClipKey = $"{_currentMamie.mamieName}_{triggerType}",
                 MamieName = _currentMamie.mamieName
-            });
-
-            // Publish subtitle event
-            GameEvents.Publish(new GameEvents.SubtitleEvent
-            {
-                Show = true,
-                Text = phrase,
-                Duration = GameConstants.SUBTITLE_DEFAULT_DURATION
             });
 
             if (_enableDebugLogs)

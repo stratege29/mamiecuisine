@@ -2,6 +2,7 @@ using UnityEngine;
 using TMPro;
 using DG.Tweening;
 using MamieCuisine.Core;
+using MamieCuisine.Utils;
 
 namespace MamieCuisine.UI
 {
@@ -46,19 +47,7 @@ namespace MamieCuisine.UI
         [SerializeField] private float _duration = 1.0f;
         [SerializeField] private float _scaleInDuration = 0.12f;
 
-        [Header("Score Tier Colors")]
-        [Tooltip("Points < 50")]
-        [SerializeField] private Color _colorTier0 = Color.white;
-        [Tooltip("Points 50-99")]
-        [SerializeField] private Color _colorTier1 = new Color(1f, 1f, 0.7f);
-        [Tooltip("Points 100-199")]
-        [SerializeField] private Color _colorTier2 = new Color(1f, 0.9f, 0.2f);
-        [Tooltip("Points 200+")]
-        [SerializeField] private Color _colorTier3 = new Color(1f, 0.75f, 0.1f);
-
-        [Header("Recipe Override Color")]
-        [Tooltip("Overrides tier color when IsRecipeMatch is true.")]
-        [SerializeField] private Color _recipeMatchColor = new Color(1f, 0.85f, 0.2f);
+        // Score tier colors driven by GameUIColors (centralized palette)
 
         // -----------------------------------------------------------------
         // Private state
@@ -85,7 +74,8 @@ namespace MamieCuisine.UI
                 for (int i = 0; i < _poolSize; i++)
                 {
                     TextMeshProUGUI popup = Instantiate(_popupPrefab, _popupContainer);
-                    popup.raycastTarget = false;
+                    TextStyleHelper.SetupOverlayText(popup, popup.fontSize, FontManager.Get(FontManager.Fredoka));
+                    TextStyleHelper.SetOutline(popup, 0.2f, GameUIColors.OutlineScorePopup);
                     popup.gameObject.SetActive(false);
                     _pool[i] = popup;
                 }
@@ -125,7 +115,7 @@ namespace MamieCuisine.UI
 
             // Color: recipe matches always use the recipe override; otherwise tier by score
             popup.color = evt.IsRecipeMatch
-                ? _recipeMatchColor
+                ? GameUIColors.ScoreRecipe
                 : ScoreToColor(evt.Points);
 
             // Scale: logarithmic growth for visual weight
@@ -242,10 +232,10 @@ namespace MamieCuisine.UI
         /// </summary>
         private Color ScoreToColor(int points)
         {
-            if (points >= 200) return _colorTier3;
-            if (points >= 100) return _colorTier2;
-            if (points >= 50)  return _colorTier1;
-            return _colorTier0;
+            if (points >= 200) return GameUIColors.ScoreTier3;
+            if (points >= 100) return GameUIColors.ScoreTier2;
+            if (points >= 50)  return GameUIColors.ScoreTier1;
+            return GameUIColors.ScoreTier0;
         }
 
         /// <summary>

@@ -36,7 +36,7 @@ namespace MamieCuisine.Gameplay
         // 60s+: fast
 
         // Progressive decay multipliers
-        private const float DECAY_PHASE_1_MULT = 0.6f;  // Slow
+        private const float DECAY_PHASE_1_MULT = 0.8f;  // Slow
         private const float DECAY_PHASE_2_MULT = 1.0f;  // Normal
         private const float DECAY_PHASE_3_MULT = 1.5f;  // Fast
 

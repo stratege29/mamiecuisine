@@ -8,7 +8,18 @@
       "Read(//dev/**)",
       "Bash(tail -1 echo --- grep -B 10 \"^--- !u!224 &1570938781\" '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/Scenes/LevelPlay.unity')",
       "Bash(tail -1 echo --- grep -B 10 \"^--- !u!224 &434691318\" '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/Scenes/LevelPlay.unity')",
-      "Read(//Users/arnaudkossea/development/Mamie cuisine/**)"
+      "Read(//Users/arnaudkossea/development/Mamie cuisine/**)",
+      "Bash(do grep:*)",
+      "Bash(rm -f _Project/Scripts/Data/SO_BeverageData.cs _Project/Scripts/Data/SO_BeverageData.cs.meta _Project/Scripts/Data/SO_ContainerGridData.cs _Project/Scripts/Data/SO_ContainerGridData.cs.meta _Project/Scripts/UI/BeverageHudUI.cs _Project/Scripts/UI/BeverageHudUI.cs.meta _Project/Scripts/UI/BeverageRecapUI.cs _Project/Scripts/UI/BeverageRecapUI.cs.meta _Project/Scripts/UI/LiquidFillUI.cs _Project/Scripts/UI/LiquidFillUI.cs.meta _Project/Scripts/UI/FaucetUI.cs _Project/Scripts/UI/FaucetUI.cs.meta _Project/Editor/BeverageSetupEditor.cs _Project/Editor/BeverageSetupEditor.cs.meta _Project/Editor/BeverageUXSetupEditor.cs _Project/Editor/BeverageUXSetupEditor.cs.meta _Project/Editor/BeverageDebugEditor.cs _Project/Editor/BeverageDebugEditor.cs.meta Editor/BeverageCounterPrefabSetup.cs Editor/BeverageCounterPrefabSetup.cs.meta Tests/EditMode/BeverageGridTests.cs Tests/EditMode/BeverageGridTests.cs.meta Tests/EditMode/BeverageScoringTests.cs Tests/EditMode/BeverageScoringTests.cs.meta Tests/EditMode/TileTypeHelperBeverageTests.cs Tests/EditMode/TileTypeHelperBeverageTests.cs.meta _Project/Prefabs/UI/BeverageCounterRow.prefab _Project/Prefabs/UI/BeverageCounterRow.prefab.meta)",
+      "Bash(rm -rf _Project/Data/Beverages _Project/Data/Beverages.meta)",
+      "Bash(do echo:*)",
+      "WebFetch(domain:fonts.google.com)",
+      "Bash(unzip -l /tmp/fredoka.zip)",
+      "Bash(cp /tmp/FredokaOne-Regular.ttf \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Fonts/FredokaOne-Regular.ttf\")",
+      "Bash(cp /tmp/Bangers-Regular.ttf \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Fonts/Bangers-Regular.ttf\")",
+      "Bash(sed -i '' '3175s/m_IsActive: 1/m_IsActive: 0/' \"mamie cuisine/Assets/Scenes/LevelPlay.unity\")",
+      "Bash(sed -i '' '52970s/m_IsActive: 1/m_IsActive: 0/' \"mamie cuisine/Assets/Scenes/LevelPlay.unity\")",
+      "Bash(for f:*)"
     ]
   }
 }

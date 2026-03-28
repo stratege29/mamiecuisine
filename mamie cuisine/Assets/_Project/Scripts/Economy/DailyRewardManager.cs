@@ -224,8 +224,8 @@ namespace MamieCuisine.Economy
             return dayIndex switch
             {
                 3 => "OeilDeMamie",      // Day 4
-                5 => "Melangeur",        // Day 6
-                6 => "RandomLegendary",  // Day 7
+                5 => "LoucheDeMamie",    // Day 6
+                6 => "RandomRare",       // Day 7
                 _ => ""
             };
         }
@@ -238,20 +238,22 @@ namespace MamieCuisine.Economy
                     InventoryManager.GrantPowerUp(PowerUpType.OeilDeMamie, 1);
                     break;
 
-                case "Melangeur":
-                    InventoryManager.GrantPowerUp(PowerUpType.Melangeur, 1);
+                case "LoucheDeMamie":
+                    InventoryManager.GrantPowerUp(PowerUpType.LoucheDeMamie, 1);
                     break;
 
-                case "RandomLegendary":
-                    // Grant a random legendary ingredient
-                    var legendaries = new[] {
-                        LegendaryIngredientType.Adjovan,
-                        LegendaryIngredientType.Kankankan,
-                        LegendaryIngredientType.SelDuVillage
+                case "RandomRare":
+                    // Grant a random Rare+ power-up
+                    var rarePool = new[] {
+                        PowerUpType.PilonDestructeur,
+                        PowerUpType.PimentAtomique,
+                        PowerUpType.CoupDePouceDeMamie,
+                        PowerUpType.MaggiSecret,
+                        PowerUpType.CanariDeGrandMere
                     };
-                    int randomIndex = UnityEngine.Random.Range(0, legendaries.Length);
-                    InventoryManager.GrantLegendary(legendaries[randomIndex], 1);
-                    Debug.Log($"[DailyRewardManager] Granted random legendary: {legendaries[randomIndex]}");
+                    int randomIndex = UnityEngine.Random.Range(0, rarePool.Length);
+                    InventoryManager.GrantPowerUp(rarePool[randomIndex], 1);
+                    Debug.Log($"[DailyRewardManager] Granted random rare+: {rarePool[randomIndex]}");
                     break;
             }
         }
