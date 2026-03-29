@@ -123,6 +123,17 @@ jobs:
             echo "::warning::APK size ($APK_SIZE_MB MB) exceeds target of 80 MB for budget phones!"
           fi
 
+      - name: Distribute via Firebase App Distribution
+        uses: wzieba/Firebase-Distribution-Github-Action@v1
+        with:
+          appId: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
+          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          groups: internal-testers
+          file: builds/Android/MamieCuisine.apk
+          releaseNotes: |
+            Build from commit ${{ github.sha }}
+            Branch: ${{ github.ref_name }}
+
   build-ios:
     name: Build iOS
     runs-on: macos-latest
@@ -167,3 +178,14 @@ jobs:
         run: |
           BUILD_SIZE=$(du -sh builds/iOS | cut -f1)
           echo "iOS Build Size: $BUILD_SIZE"
+
+      - name: Distribute via Firebase App Distribution
+        uses: wzieba/Firebase-Distribution-Github-Action@v1
+        with:
+          appId: ${{ secrets.FIREBASE_IOS_APP_ID }}
+          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          groups: internal-testers
+          file: builds/iOS/MamieCuisine.ipa
+          releaseNotes: |
+            iOS Build from commit ${{ github.sha }}
+            Branch: ${{ github.ref_name }}

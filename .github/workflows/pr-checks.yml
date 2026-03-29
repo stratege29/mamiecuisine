@@ -131,6 +131,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Check for debug logs
         run: |
@@ -169,3 +171,65 @@ jobs:
           else
             echo "All files have corresponding .meta files"
           fi
+
+  static-analysis:
+    name: SonarCloud Analysis
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: SonarCloud Scan
+        uses: SonarSource/sonarcloud-github-action@v3
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.projectKey=mamie-cuisine
+            -Dsonar.organization=${{ secrets.SONAR_ORGANIZATION }}
+
+      - name: C# complexity and duplication check
+        run: |
+          echo "=== Code Complexity Report ==="
+
+          # Check for excessively long files (> 500 lines)
+          echo "--- Files exceeding 500 lines ---"
+          long_files=0
+          while IFS= read -r file; do
+            lines=$(wc -l < "$file")
+            if [ "$lines" -gt 500 ]; then
+              echo "::warning::$file has $lines lines (max recommended: 500)"
+              long_files=$((long_files + 1))
+            fi
+          done < <(find Assets/_Project/Scripts -name "*.cs" -type f 2>/dev/null || true)
+          echo "Found $long_files files exceeding 500 lines"
+
+          # Check for deeply nested code (4+ levels of indentation)
+          echo "--- Deeply nested code (4+ levels) ---"
+          deep_nesting=$(grep -rn '^\s\{16,\}' Assets/_Project/Scripts --include="*.cs" | wc -l || true)
+          if [ "$deep_nesting" -gt 0 ]; then
+            echo "::warning::Found $deep_nesting lines with deep nesting (4+ levels). Consider refactoring."
+          fi
+
+          # Check for duplicate code patterns (identical consecutive blocks)
+          echo "--- Large methods (> 80 lines) ---"
+          current_file=""
+          method_lines=0
+          method_name=""
+          while IFS= read -r line; do
+            file=$(echo "$line" | cut -d: -f1)
+            content=$(echo "$line" | cut -d: -f2-)
+            if echo "$content" | grep -qE '^\s*(public|private|protected|internal)\s+.*\('; then
+              if [ $method_lines -gt 80 ] && [ -n "$method_name" ]; then
+                echo "::warning::$current_file: method near '$method_name' is $method_lines lines long"
+              fi
+              method_lines=0
+              method_name=$(echo "$content" | sed 's/.*\s\(\w\+\)\s*(.*/\1/')
+              current_file="$file"
+            fi
+            method_lines=$((method_lines + 1))
+          done < <(grep -rn '' Assets/_Project/Scripts --include="*.cs" 2>/dev/null | head -50000 || true)
+
+          echo "=== Analysis Complete ==="
