@@ -85,6 +85,12 @@ namespace MamieCuisine.VFX
                         Destroy(instance);
                 });
 
+            // Two full counter-clockwise rotations as the tile converges — the spiral effect.
+            instance.transform
+                .DORotate(new Vector3(0f, 0f, -720f), AnimDuration, RotateMode.FastBeyond360)
+                .SetEase(Ease.InCubic)
+                .SetDelay(delay);
+
             // Shrink the sprite as it converges.
             instance.transform
                 .DOScale(Vector3.zero, AnimDuration * 0.8f)

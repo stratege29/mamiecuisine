@@ -276,8 +276,10 @@ namespace MamieCuisine.Editor
             if (IsPlayMode()) return;
 
             CreateVFXPrefabs();
+            CreatePowerUpVFXPrefabs();
             CreateVFXGameObjects();
             WireVFXComponents();
+            WirePowerUpVFX();
         }
 
         // ------------------------------------------------------------------
@@ -674,6 +676,264 @@ namespace MamieCuisine.Editor
                     AssetDatabase.CreateFolder(current, parts[i]);
                 current = next;
             }
+        }
+
+        // ------------------------------------------------------------------
+        //  5b. Create Power-Up VFX Prefabs + Wire to PowerUpVFXController
+        // ------------------------------------------------------------------
+
+        // Each power-up VFX definition: (serialized field name, prefab name, particle color, burst count, lifetime)
+        private static readonly (string fieldName, string prefabName, Color color, int burstCount, float lifetime)[] POWERUP_VFX_DEFS =
+        {
+            ("_eventailDeMamieVFX",     "VFX_PowerUp_EventailDeMamie",     new Color(0.6f, 0.9f, 1f),    12, 0.6f),   // Cooling fan — light blue burst
+            ("_oeilDeMamieVFX",         "VFX_PowerUp_OeilDeMamie",         new Color(1f, 1f, 0.4f),       8, 0.5f),   // Eye — yellow sparkle
+            ("_charbonArdentVFX",       "VFX_PowerUp_CharbonArdent",       new Color(1f, 0.3f, 0.05f),   15, 0.5f),   // Burning charcoal — deep orange
+            ("_loucheDeMamieVFX",       "VFX_PowerUp_LoucheDeMamie",       new Color(0.9f, 0.8f, 0.3f),  10, 0.4f),   // Ladle shuffle — golden swirl
+            ("_pilonDestructeurVFX",    "VFX_PowerUp_PilonDestructeur",    new Color(0.8f, 0.5f, 0.2f),  20, 0.4f),   // Mortar impact — brown slam
+            ("_pimentAtomiqueVFX",      "VFX_PowerUp_PimentAtomique",      new Color(1f, 0.15f, 0.05f),  18, 0.5f),   // Atomic pepper — intense red
+            ("_coupDePouceDeMamieVFX",  "VFX_PowerUp_CoupDePouceDeMamie",  new Color(0.9f, 0.7f, 1f),    12, 0.6f),   // Helping hand — soft purple
+            ("_maggiSecretVFX",         "VFX_PowerUp_MaggiSecret",         new Color(1f, 0.9f, 0.1f),    14, 0.5f),   // Maggi cube — bright yellow
+            ("_canariDeGrandMereVFX",   "VFX_PowerUp_CanariDeGrandMere",   new Color(1f, 0.6f, 0.15f),   10, 0.8f),   // Grandmother's pot — warm orange glow
+            ("_mamieAdjouaVFX",         "VFX_PowerUp_MamieAdjoua",         new Color(1f, 0.85f, 0.5f),   25, 1.0f),   // Legendary Mamie — golden radiant
+            ("_derniereChanceVFX",      "VFX_PowerUp_DerniereChance",      new Color(1f, 1f, 1f),        30, 0.8f),   // Last chance — bright white flash
+        };
+
+        [MenuItem("Mamie Cuisine/VFX/5 - Create Power-Up VFX Prefabs")]
+        public static void CreatePowerUpVFXPrefabs()
+        {
+            CreatePowerUpVFXPrefabsInternal(forceRecreate: false);
+        }
+
+        [MenuItem("Mamie Cuisine/VFX/5b - Force Recreate Power-Up VFX Prefabs")]
+        public static void ForceRecreatePowerUpVFXPrefabs()
+        {
+            CreatePowerUpVFXPrefabsInternal(forceRecreate: true);
+        }
+
+        private static void CreatePowerUpVFXPrefabsInternal(bool forceRecreate)
+        {
+            EnsureFolder(PREFAB_PATH);
+
+            int created = 0;
+            var urpMat = FindURPParticleMaterial();
+            if (urpMat == null)
+                Debug.LogError("[VFXSetup] Could not find URP particle material! Power-up particles will be invisible.");
+
+            foreach (var def in POWERUP_VFX_DEFS)
+            {
+                string path = PREFAB_PATH + def.prefabName + ".prefab";
+
+                if (forceRecreate && AssetDatabase.LoadAssetAtPath<GameObject>(path) != null)
+                {
+                    AssetDatabase.DeleteAsset(path);
+                }
+                else if (!forceRecreate && AssetDatabase.LoadAssetAtPath<GameObject>(path) != null)
+                {
+                    Debug.Log($"[VFXSetup] Power-Up prefab already exists: {def.prefabName}");
+                    continue;
+                }
+
+                var go = new GameObject(def.prefabName);
+                var ps = go.AddComponent<ParticleSystem>();
+
+                // Emission: single burst
+                var emission = ps.emission;
+                emission.rateOverTime = 0f;
+                emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)def.burstCount) });
+
+                // Main module
+                var main = ps.main;
+                main.duration = def.lifetime;
+                main.startLifetime = def.lifetime;
+                main.startSpeed = new ParticleSystem.MinMaxCurve(2f, 4f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.2f, 0.4f);
+                main.startColor = def.color;
+                main.loop = false;
+                main.playOnAwake = true; // Plays on Instantiate, destroyed after 2s by PowerUpVFXController
+                main.maxParticles = def.burstCount * 2;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.stopAction = ParticleSystemStopAction.None;
+                main.gravityModifier = 0.15f;
+
+                // Shape: hemisphere (upward burst)
+                var shape = ps.shape;
+                shape.shapeType = ParticleSystemShapeType.Hemisphere;
+                shape.radius = 0.4f;
+
+                // Size over lifetime: shrink to zero
+                var sol = ps.sizeOverLifetime;
+                sol.enabled = true;
+                sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
+
+                // Color over lifetime: hold then fade alpha
+                var col = ps.colorOverLifetime;
+                col.enabled = true;
+                var gradient = new Gradient();
+                gradient.SetKeys(
+                    new[] { new GradientColorKey(def.color, 0f), new GradientColorKey(def.color, 1f) },
+                    new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 0.6f), new GradientAlphaKey(0f, 1f) }
+                );
+                col.color = gradient;
+
+                // Renderer: URP material
+                var renderer = go.GetComponent<ParticleSystemRenderer>();
+                renderer.renderMode = ParticleSystemRenderMode.Billboard;
+                renderer.sortingOrder = 110; // Above tiles and base VFX
+                if (urpMat != null)
+                    renderer.sharedMaterial = urpMat;
+
+                // Save prefab
+                PrefabUtility.SaveAsPrefabAsset(go, path);
+                UnityEngine.Object.DestroyImmediate(go);
+                created++;
+                Debug.Log($"[VFXSetup] Created power-up VFX prefab: {def.prefabName}");
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            EditorUtility.DisplayDialog("Power-Up VFX Prefabs",
+                $"Created {created} power-up VFX prefab(s) in {PREFAB_PATH}\n\n" +
+                "Next: Run 'Mamie Cuisine > VFX > 6 - Wire Power-Up VFX'",
+                "OK");
+        }
+
+        // ------------------------------------------------------------------
+        //  6. Wire PowerUpVFXController in scene
+        // ------------------------------------------------------------------
+
+        [MenuItem("Mamie Cuisine/VFX/6 - Wire Power-Up VFX")]
+        public static void WirePowerUpVFX()
+        {
+            if (IsPlayMode()) return;
+
+            int wired = WirePowerUpVFXController();
+
+            EditorUtility.DisplayDialog("Wire Power-Up VFX",
+                $"Done! {wired} field(s) wired on PowerUpVFXController.\n\nSave the scene (Cmd+S) to persist.",
+                "OK");
+        }
+
+        private static int WirePowerUpVFXController()
+        {
+            var type = FindType("PowerUpVFXController");
+            if (type == null)
+            {
+                Debug.LogWarning("[VFXSetup] PowerUpVFXController type not found. Compile scripts first.");
+                return 0;
+            }
+
+            var comp = UnityEngine.Object.FindAnyObjectByType(type, FindObjectsInactive.Include) as Component;
+            if (comp == null)
+            {
+                Debug.LogWarning("[VFXSetup] PowerUpVFXController not found in scene. " +
+                                 "Run 'Mamie Cuisine > VFX > 3 - Create VFX GameObjects in Scene' first.");
+                return 0;
+            }
+
+            var so = new SerializedObject(comp);
+            int wired = 0;
+
+            foreach (var def in POWERUP_VFX_DEFS)
+            {
+                var prop = so.FindProperty(def.fieldName);
+                if (prop == null)
+                {
+                    Debug.LogWarning($"[VFXSetup] Field '{def.fieldName}' not found on PowerUpVFXController.");
+                    continue;
+                }
+                if (prop.objectReferenceValue != null)
+                {
+                    Debug.Log($"[VFXSetup] PowerUpVFXController.{def.fieldName} already wired.");
+                    continue;
+                }
+
+                string path = PREFAB_PATH + def.prefabName + ".prefab";
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab == null)
+                {
+                    Debug.LogWarning($"[VFXSetup] Prefab not found: {path}. Run 'Create Power-Up VFX Prefabs' first.");
+                    continue;
+                }
+
+                prop.objectReferenceValue = prefab;
+                wired++;
+                Debug.Log($"[VFXSetup] PowerUpVFXController.{def.fieldName} -> {def.prefabName}");
+            }
+
+            so.ApplyModifiedProperties();
+            EditorUtility.SetDirty(comp);
+            SafeMarkDirty(comp);
+
+            return wired;
+        }
+
+        // ------------------------------------------------------------------
+        //  7. Verify Power-Up VFX
+        // ------------------------------------------------------------------
+
+        [MenuItem("Mamie Cuisine/VFX/7 - Verify Power-Up VFX")]
+        public static void VerifyPowerUpVFX()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("=== Power-Up VFX Verification ===\n");
+            int issues = 0;
+
+            // Check prefabs
+            sb.AppendLine("[Power-Up VFX Prefabs]");
+            foreach (var def in POWERUP_VFX_DEFS)
+            {
+                string path = PREFAB_PATH + def.prefabName + ".prefab";
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null)
+                    sb.AppendLine($"  OK  {def.prefabName}");
+                else
+                {
+                    sb.AppendLine($"  MISSING  {def.prefabName}");
+                    issues++;
+                }
+            }
+
+            // Check wiring
+            sb.AppendLine("\n[PowerUpVFXController Wiring]");
+            var type = FindType("PowerUpVFXController");
+            if (type != null)
+            {
+                var comp = UnityEngine.Object.FindAnyObjectByType(type, FindObjectsInactive.Include);
+                if (comp != null)
+                {
+                    var so = new SerializedObject(comp);
+                    foreach (var def in POWERUP_VFX_DEFS)
+                    {
+                        var prop = so.FindProperty(def.fieldName);
+                        if (prop != null && prop.objectReferenceValue != null)
+                            sb.AppendLine($"  OK  {def.fieldName} -> {prop.objectReferenceValue.name}");
+                        else
+                        {
+                            sb.AppendLine($"  NOT WIRED  {def.fieldName}");
+                            issues++;
+                        }
+                    }
+                }
+                else
+                {
+                    sb.AppendLine("  NOT IN SCENE  PowerUpVFXController");
+                    issues++;
+                }
+            }
+            else
+            {
+                sb.AppendLine("  TYPE NOT FOUND  PowerUpVFXController");
+                issues++;
+            }
+
+            sb.AppendLine($"\n--- {(issues == 0 ? "All Power-Up VFX checks passed!" : $"{issues} issue(s) found")} ---");
+
+            Debug.Log(sb.ToString());
+            EditorUtility.DisplayDialog("Power-Up VFX Verification",
+                issues == 0
+                    ? "All 11 power-up VFX prefabs created and wired!"
+                    : $"{issues} issue(s) found. Check the Console for details.",
+                "OK");
         }
 
         // ==================================================================

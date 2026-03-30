@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
 
@@ -28,6 +29,10 @@ namespace MamieCuisine.UI
 
         [Header("Interaction")]
         [SerializeField] private Button _replayButton;
+
+        [Header("Stamp Animation")]
+        [SerializeField] private RectTransform _contentPanel;
+        [SerializeField] private Image _unlockFlash;
 
         [Header("Locked State")]
         [SerializeField] private GameObject _lockedOverlay;
@@ -119,6 +124,33 @@ namespace MamieCuisine.UI
             if (_mamieCommentText != null)
             {
                 _mamieCommentText.text = comment;
+            }
+        }
+
+        /// <summary>
+        /// Plays a stamp-like unlock animation: the page content scales up dramatically
+        /// then slams down with a shake, simulating a rubber stamp being pressed.
+        /// </summary>
+        public void PlayStampUnlockAnimation()
+        {
+            if (_contentPanel == null) return;
+
+            var seq = DOTween.Sequence();
+
+            // 1. Scale up dramatically (stamp lifted)
+            seq.Append(_contentPanel.DOScale(1.4f, 0.15f).SetEase(Ease.OutQuad));
+
+            // 2. Slam down (stamp pressed)
+            seq.Append(_contentPanel.DOScale(1.0f, 0.08f).SetEase(Ease.InQuad));
+
+            // 3. Shake on impact
+            seq.Append(_contentPanel.DOShakePosition(0.3f, 8f, 20, 90f, false, true));
+
+            // 4. Brief flash (white overlay alpha 0→0.6→0)
+            if (_unlockFlash != null)
+            {
+                seq.Join(_unlockFlash.DOFade(0.6f, 0.05f));
+                seq.Append(_unlockFlash.DOFade(0f, 0.25f));
             }
         }
 

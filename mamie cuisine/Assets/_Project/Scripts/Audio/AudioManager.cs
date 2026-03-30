@@ -171,7 +171,7 @@ namespace MamieCuisine.Audio
         /// Play a one-shot SFX from the pool with priority support.
         /// Higher priority sounds can steal from lower priority sources.
         /// </summary>
-        public void PlaySFX(AudioClip clip, float volumeScale = 1f, int priority = 1)
+        public void PlaySFX(AudioClip clip, float volumeScale = 1f, int priority = 1, float pitch = 1f)
         {
             if (clip == null) return;
 
@@ -180,7 +180,7 @@ namespace MamieCuisine.Audio
             {
                 if (!_sfxPool[i].isPlaying)
                 {
-                    PlaySFXOnSource(i, clip, volumeScale, priority);
+                    PlaySFXOnSource(i, clip, volumeScale, priority, pitch);
                     return;
                 }
             }
@@ -201,14 +201,15 @@ namespace MamieCuisine.Audio
             // Only steal if our priority is higher
             if (priority > lowestPriority)
             {
-                PlaySFXOnSource(lowestPriorityIndex, clip, volumeScale, priority);
+                PlaySFXOnSource(lowestPriorityIndex, clip, volumeScale, priority, pitch);
             }
         }
 
-        private void PlaySFXOnSource(int index, AudioClip clip, float volumeScale, int priority)
+        private void PlaySFXOnSource(int index, AudioClip clip, float volumeScale, int priority, float pitch = 1f)
         {
             _sfxPool[index].clip = clip;
             _sfxPool[index].volume = _sfxVolume * volumeScale;
+            _sfxPool[index].pitch = pitch;
             _sfxPool[index].Play();
             _sfxPriorities[index] = priority;
         }

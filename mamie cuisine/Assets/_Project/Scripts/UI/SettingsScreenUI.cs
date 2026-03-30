@@ -282,7 +282,7 @@ namespace MamieCuisine.UI
         public void Show()
         {
             gameObject.SetActive(true);
-            LoadSettings();
+            EnsureBackground();
 
             if (_enableDebugLogs)
             {
@@ -301,6 +301,29 @@ namespace MamieCuisine.UI
             {
                 Debug.Log("[SettingsScreenUI] Settings screen hidden");
             }
+        }
+
+        /// <summary>
+        /// Ensures the settings screen has an opaque background.
+        /// </summary>
+        private void EnsureBackground()
+        {
+            Transform parent = transform.Find("SafeArea") ?? transform;
+            if (parent.Find("SettingsBackground") != null) return;
+
+            var bgGO = new GameObject("SettingsBackground");
+            bgGO.transform.SetParent(parent, false);
+            bgGO.transform.SetAsFirstSibling();
+
+            var bgRect = bgGO.AddComponent<RectTransform>();
+            bgRect.anchorMin = Vector2.zero;
+            bgRect.anchorMax = Vector2.one;
+            bgRect.offsetMin = Vector2.zero;
+            bgRect.offsetMax = Vector2.zero;
+
+            var bgImage = bgGO.AddComponent<Image>();
+            bgImage.color = new Color(0.92f, 0.87f, 0.76f, 1f); // Warm beige
+            bgImage.raycastTarget = true; // Block clicks through to map
         }
 
         #endregion

@@ -77,7 +77,31 @@ namespace MamieCuisine.Gameplay
 
                 var pos = candidates[i];
                 var randomSpecial = SpecialTypes[Random.Range(0, SpecialTypes.Length)];
-                (grid.GetTile(pos.x, pos.y) as Tile)?.SetType(randomSpecial);
+
+                // Convert TileType enum to SpecialTileType for factory creation
+                var specialType = randomSpecial switch
+                {
+                    TileType.Elan => SpecialTileType.Elan,
+                    TileType.Tornade => SpecialTileType.Tornade,
+                    TileType.Explosion => SpecialTileType.Explosion,
+                    _ => SpecialTileType.None
+                };
+
+                if (specialType != SpecialTileType.None)
+                {
+                    bool isHorizontal = Random.value > 0.5f; // Random orientation for Elan
+                    var specialTile = SpecialTileFactory.CreateSpecial(specialType, pos, isHorizontal);
+                    grid.SetTile(pos.x, pos.y, specialTile);
+
+                    // Publish creation event for VFX/SFX
+                    GameEvents.Publish(new GameEvents.SpecialTileCreatedEvent
+                    {
+                        SpecialType = SpecialTileFactory.GetSpecialName(specialType),
+                        Position = pos,
+                        IsHorizontal = isHorizontal
+                    });
+                }
+
                 affected[i] = pos;
             }
 

@@ -80,6 +80,7 @@ namespace MamieCuisine.UI
 
         private Vector3 _steamInitialPosition;
         private float _steamAnimationTime;
+        private CanvasGroup _canvasGroup;
 
         #endregion
 
@@ -87,6 +88,16 @@ namespace MamieCuisine.UI
 
         private void Awake()
         {
+            // Ensure CanvasGroup exists for visibility control (never use SetActive)
+            _canvasGroup = GetComponent<CanvasGroup>();
+            if (_canvasGroup == null)
+                _canvasGroup = gameObject.AddComponent<CanvasGroup>();
+
+            // Start hidden — Show() will be called on GameState.MainMenu
+            _canvasGroup.alpha = 0f;
+            _canvasGroup.blocksRaycasts = false;
+            _canvasGroup.interactable = false;
+
             if (_steamImage != null)
             {
                 _steamInitialPosition = _steamImage.transform.localPosition;
@@ -132,6 +143,7 @@ namespace MamieCuisine.UI
         private void OnEnable()
         {
             GameEvents.Subscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
+            GameEvents.Subscribe<GameEvents.MapScreenEvent>(OnMapScreenEvent);
             GameEvents.Subscribe<GameEvents.FriendsListChangedEvent>(OnFriendsListChanged);
             GameEvents.Subscribe<GameEvents.VIPStatusChangedEvent>(OnVIPStatusChanged);
             GameEvents.Subscribe<GameEvents.EventsListUpdatedEvent>(OnEventsListUpdated);
@@ -145,6 +157,7 @@ namespace MamieCuisine.UI
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
+            GameEvents.Unsubscribe<GameEvents.MapScreenEvent>(OnMapScreenEvent);
             GameEvents.Unsubscribe<GameEvents.FriendsListChangedEvent>(OnFriendsListChanged);
             GameEvents.Unsubscribe<GameEvents.VIPStatusChangedEvent>(OnVIPStatusChanged);
             GameEvents.Unsubscribe<GameEvents.EventsListUpdatedEvent>(OnEventsListUpdated);
@@ -208,7 +221,61 @@ namespace MamieCuisine.UI
         /// </summary>
         public void Show()
         {
-            gameObject.SetActive(true);
+            Debug.Log($"[MainMenuUI] Show() called. active={gameObject.activeSelf}, scale={transform.localScale}, canvasGroup={_canvasGroup != null}");
+
+            // Ensure GameObject is active (Awake may not have run if it started inactive)
+            if (!gameObject.activeSelf)
+                gameObject.SetActive(true);
+
+            // Fix scale if zero (scene bug)
+            if (transform.localScale == Vector3.zero)
+                transform.localScale = Vector3.one;
+
+            if (_canvasGroup == null)
+            {
+                _canvasGroup = GetComponent<CanvasGroup>();
+                if (_canvasGroup == null)
+                    _canvasGroup = gameObject.AddComponent<CanvasGroup>();
+            }
+
+            _canvasGroup.alpha = 1f;
+            _canvasGroup.blocksRaycasts = true;
+            _canvasGroup.interactable = true;
+
+            // Verify Canvas component is enabled and has high enough sorting order
+            var canvas = GetComponent<Canvas>();
+            if (canvas != null)
+            {
+                if (!canvas.enabled)
+                    canvas.enabled = true;
+
+                // MainMenu must render above gameplay canvases (HUD=10, Map=15)
+                if (canvas.sortingOrder < 20)
+                    canvas.sortingOrder = 20;
+            }
+
+            // Hide gameplay canvases that shouldn't be visible during MainMenu
+            HideGameplayCanvases();
+
+            // Ensure there's an opaque background so the camera/grid doesn't show through
+            EnsureBackground();
+
+            Debug.Log($"[MainMenuUI] Show() done. alpha={_canvasGroup.alpha}, scale={transform.localScale}, canvas={canvas != null && canvas.enabled}, sortingOrder={canvas?.sortingOrder}, renderMode={canvas?.renderMode}");
+
+            // Debug: check children
+            for (int i = 0; i < transform.childCount; i++)
+            {
+                var child = transform.GetChild(i);
+                Debug.Log($"[MainMenuUI] Child[{i}]: '{child.name}' active={child.gameObject.activeSelf}, scale={child.localScale}");
+            }
+
+            // Debug: list all active canvases and their sorting orders
+            foreach (var c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            {
+                if (c.gameObject.activeSelf && c.enabled)
+                    Debug.Log($"[MainMenuUI] Active Canvas: '{c.gameObject.name}' sortingOrder={c.sortingOrder} renderMode={c.renderMode}");
+            }
+
             RefreshPlayerProfile();
 
             // Refresh VIP badge
@@ -219,11 +286,6 @@ namespace MamieCuisine.UI
 
             // Refresh event banner
             RefreshEventBanner();
-
-            if (_enableDebugLogs)
-            {
-                Debug.Log("[MainMenuUI] Main menu shown");
-            }
         }
 
         /// <summary>
@@ -231,7 +293,16 @@ namespace MamieCuisine.UI
         /// </summary>
         public void Hide()
         {
-            gameObject.SetActive(false);
+            if (_canvasGroup == null)
+            {
+                _canvasGroup = GetComponent<CanvasGroup>();
+                if (_canvasGroup == null)
+                    _canvasGroup = gameObject.AddComponent<CanvasGroup>();
+            }
+
+            _canvasGroup.alpha = 0f;
+            _canvasGroup.blocksRaycasts = false;
+            _canvasGroup.interactable = false;
 
             if (_enableDebugLogs)
             {
@@ -260,6 +331,15 @@ namespace MamieCuisine.UI
             }
         }
 
+        private void OnMapScreenEvent(GameEvents.MapScreenEvent evt)
+        {
+            if (!evt.IsShowing)
+            {
+                // Map closed → re-show main menu
+                Show();
+            }
+        }
+
         private void OnPlayClicked()
         {
             if (_enableDebugLogs)
@@ -271,6 +351,8 @@ namespace MamieCuisine.UI
             if (_mapScreen != null)
             {
                 _mapScreen.Show();
+                Hide();
+                GameEvents.Publish(new GameEvents.MapScreenEvent { IsShowing = true });
             }
             else
             {
@@ -409,6 +491,75 @@ namespace MamieCuisine.UI
         #endregion
 
         #region Helper Methods
+
+        /// <summary>
+        /// Ensures the MainMenu has an opaque background image so the 3D camera
+        /// and gameplay grids don't show through. Creates one at runtime if missing.
+        /// </summary>
+        private void EnsureBackground()
+        {
+            Transform safeArea = transform.Find("SafeArea");
+            Transform parent = safeArea != null ? safeArea : transform;
+
+            // Check if a background already exists
+            Transform existingBg = parent.Find("MainMenuBackground");
+            if (existingBg != null) return;
+
+            // Create a full-screen background as the first child
+            var bgGO = new GameObject("MainMenuBackground");
+            bgGO.transform.SetParent(parent, false);
+            bgGO.transform.SetAsFirstSibling();
+
+            var bgRect = bgGO.AddComponent<RectTransform>();
+            bgRect.anchorMin = Vector2.zero;
+            bgRect.anchorMax = Vector2.one;
+            bgRect.offsetMin = Vector2.zero;
+            bgRect.offsetMax = Vector2.zero;
+
+            var bgImage = bgGO.AddComponent<Image>();
+            // Warm beige color matching Ivorian theme
+            bgImage.color = new Color(0.92f, 0.87f, 0.76f, 1f);
+            bgImage.raycastTarget = false;
+        }
+
+        /// <summary>
+        /// Hides gameplay canvases that should not be visible during MainMenu.
+        /// Uses name matching to avoid assembly dependencies.
+        /// </summary>
+        private void HideGameplayCanvases()
+        {
+            string[] gameplayCanvasNames = {
+                "KitchenHud_Canvas", "MarketHud_Canvas", "Canvas_Hostess",
+                "FloatingTextCanvas_Overlay", "Canvas_Subtitle", "ComboMultiplier_Canvas",
+                "[ScreenFlash] Overlay", "[ScreenBorderGlow] Overlay",
+                "FlyAnimation_Canvas", "Canvas_Gallery", "Canvas_RecipeBook",
+                "CoteIvoireMap_Canvas", "PauseMenu_Canvas", "MamieBubble_Canvas",
+                "UICanvas"
+            };
+
+            foreach (var c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            {
+                if (c == null || c.gameObject == gameObject) continue;
+
+                foreach (var name in gameplayCanvasNames)
+                {
+                    if (c.gameObject.name == name)
+                    {
+                        var cg = c.GetComponent<CanvasGroup>();
+                        if (cg != null)
+                        {
+                            cg.alpha = 0f;
+                            cg.blocksRaycasts = false;
+                        }
+                        else
+                        {
+                            c.enabled = false;
+                        }
+                        break;
+                    }
+                }
+            }
+        }
 
         /// <summary>
         /// Refreshes the event banner from EventManager if available.

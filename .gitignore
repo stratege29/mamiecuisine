@@ -71,3 +71,6 @@ GoogleService-Info.plist
 # Environment
 .env
 .env.*
+
+# Firebase service account key (NEVER commit)
+backend/firebase-service-account.json

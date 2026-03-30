@@ -1143,6 +1143,34 @@ namespace MamieCuisine.Gameplay
             if (_splashScreenObject != null)
                 _splashScreenObject.SetActive(false);
 
+            // Activate CoteIvoireMap_Canvas — it is the main hub and may start inactive.
+            // GetRootGameObjects() returns ALL root objects including inactive ones.
+            var rootObjects = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
+            bool found = false;
+            foreach (var go in rootObjects)
+            {
+                if (go.name == "CoteIvoireMap_Canvas")
+                {
+                    found = true;
+                    Debug.Log($"[LevelFlowManager] Found CoteIvoireMap_Canvas: active={go.activeSelf}, scale={go.transform.localScale}");
+
+                    if (!go.activeSelf)
+                        go.SetActive(true);
+
+                    if (go.transform.localScale == Vector3.zero)
+                        go.transform.localScale = Vector3.one;
+
+                    break;
+                }
+            }
+
+            if (!found)
+            {
+                Debug.LogWarning($"[LevelFlowManager] CoteIvoireMap_Canvas NOT found among {rootObjects.Length} root objects. Names:");
+                foreach (var go in rootObjects)
+                    Debug.LogWarning($"  - {go.name} (active={go.activeSelf})");
+            }
+
             if (GameManager.Instance != null)
                 GameManager.Instance.OnBootComplete();
         }

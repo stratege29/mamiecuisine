@@ -26,6 +26,9 @@ namespace MamieCuisine.Audio
         [SerializeField] private AudioClip _sfxCascadeX3;
         [SerializeField] private AudioClip _sfxCascadeX5Djakouadjo;
 
+        [Header("Special Tile Creation SFX")]
+        [SerializeField] private AudioClip _sfxSpecialCreated;
+
         [Header("Feedback SFX")]
         [SerializeField] private AudioClip _sfxCaurisCoins;
         [SerializeField] private AudioClip _sfxStarWon;
@@ -62,6 +65,7 @@ namespace MamieCuisine.Audio
             GameEvents.Subscribe<GameEvents.StageStartedEvent>(OnStageStarted);
             GameEvents.Subscribe<GameEvents.StageEndedEvent>(OnStageEnded);
             GameEvents.Subscribe<GameEvents.DeadlockShuffleEvent>(OnDeadlockShuffle);
+            GameEvents.Subscribe<GameEvents.SpecialTileCreatedEvent>(OnSpecialTileCreated);
         }
 
         private void OnDisable()
@@ -76,6 +80,7 @@ namespace MamieCuisine.Audio
             GameEvents.Unsubscribe<GameEvents.StageStartedEvent>(OnStageStarted);
             GameEvents.Unsubscribe<GameEvents.StageEndedEvent>(OnStageEnded);
             GameEvents.Unsubscribe<GameEvents.DeadlockShuffleEvent>(OnDeadlockShuffle);
+            GameEvents.Unsubscribe<GameEvents.SpecialTileCreatedEvent>(OnSpecialTileCreated);
         }
 
         private void OnMatchDetected(GameEvents.MatchDetectedEvent evt)
@@ -115,8 +120,10 @@ namespace MamieCuisine.Audio
             }
             else if (evt.CascadeDepth >= 3)
             {
-                // Regular cascade combo
-                AudioManager.Instance.PlaySFX(_sfxCascadeX3, 1f, 3);
+                // Pitch escalation: +10% per cascade depth above 2, capped at +30%
+                float pitch = 1f + (evt.CascadeDepth - 2) * 0.1f;
+                pitch = Mathf.Min(pitch, 1.3f);
+                AudioManager.Instance.PlaySFX(_sfxCascadeX3, 1f, 3, pitch);
             }
         }
 
@@ -232,6 +239,19 @@ namespace MamieCuisine.Audio
                 _ambianceSource.Stop();
                 _isAmbiancePlaying = false;
             }
+        }
+
+        private void OnSpecialTileCreated(GameEvents.SpecialTileCreatedEvent evt)
+        {
+            // Play creation chime with pitch variation per type
+            float pitch = evt.SpecialType switch
+            {
+                "Elan" => 1.0f,
+                "Explosion" => 1.1f,
+                "Tornade" => 1.2f,
+                _ => 1.0f
+            };
+            AudioManager.Instance.PlaySFX(_sfxSpecialCreated, 0.8f, 2, pitch);
         }
     }
 }

@@ -133,6 +133,57 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
+        /// Returns all grid positions affected by activating a special tile.
+        /// Overload that works with GridData instead of raw IGridCell[,] array.
+        /// </summary>
+        public static Vector2Int[] GetAffectedPositions(GridData grid, SpecialTileType type,
+            Vector2Int position, bool isHorizontal)
+        {
+            var affected = new System.Collections.Generic.List<Vector2Int>();
+
+            switch (type)
+            {
+                case SpecialTileType.Elan:
+                    if (isHorizontal)
+                    {
+                        for (int c = 0; c < grid.Cols; c++)
+                            affected.Add(new Vector2Int(c, position.y));
+                    }
+                    else
+                    {
+                        for (int r = 0; r < grid.Rows; r++)
+                            affected.Add(new Vector2Int(position.x, r));
+                    }
+                    break;
+
+                case SpecialTileType.Tornade:
+                    // Tornade destroys all tiles of a random type present on the grid.
+                    // Caller should use GetTornadeAffectedPositions for type-targeted activation.
+                    // Fallback: return all occupied positions.
+                    for (int c = 0; c < grid.Cols; c++)
+                        for (int r = 0; r < grid.Rows; r++)
+                            if (grid.GetTile(c, r) != null)
+                                affected.Add(new Vector2Int(c, r));
+                    break;
+
+                case SpecialTileType.Explosion:
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        for (int dy = -1; dy <= 1; dy++)
+                        {
+                            int c = position.x + dx;
+                            int r = position.y + dy;
+                            if (grid.IsValidPosition(c, r))
+                                affected.Add(new Vector2Int(c, r));
+                        }
+                    }
+                    break;
+            }
+
+            return affected.ToArray();
+        }
+
+        /// <summary>
         /// Returns all positions affected by Tornade activation for a specific tile type.
         /// </summary>
         public static Vector2Int[] GetTornadeAffectedPositions(GridData grid, string targetTileType)

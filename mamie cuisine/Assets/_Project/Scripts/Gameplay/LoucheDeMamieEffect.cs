@@ -50,8 +50,21 @@ namespace MamieCuisine.Gameplay
             {
                 ShuffleTiles(grid);
 
-                var matches = MatchDetector.FindAllMatches(grid);
-                if (matches.Count >= GameConstants.LOUCHE_GUARANTEED_MATCHES)
+                // Kitchen uses recipe matches (3 different ingredients) + filler matches (3+ same fillers)
+                // Market uses standard same-type matching
+                int matchCount;
+                if (context.CurrentStageType == "Kitchen")
+                {
+                    var recipeMatches = RecipeMatchDetector.FindRecipeMatches(grid, context.RecipeIngredients);
+                    var fillerMatches = RecipeMatchDetector.FindFillerMatches(grid);
+                    matchCount = recipeMatches.Count + fillerMatches.Count;
+                }
+                else
+                {
+                    matchCount = MatchDetector.FindAllMatches(grid).Count;
+                }
+
+                if (matchCount >= GameConstants.LOUCHE_GUARANTEED_MATCHES)
                 {
                     success = true;
                     break;

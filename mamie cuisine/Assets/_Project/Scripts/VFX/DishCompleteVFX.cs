@@ -41,7 +41,10 @@ namespace MamieCuisine.VFX
 
         private void OnDishProduced(GameEvents.DishProducedEvent evt)
         {
-            VFXPoolManager.Instance.Play(VFXType.DishComplete, _celebrationWorldPos);
+            // Use the position carried by the event when set; fall back to the
+            // inspector-configured position so the component works without a publisher change.
+            Vector3 vfxPos = evt.WorldPosition != Vector3.zero ? evt.WorldPosition : _celebrationWorldPos;
+            VFXPoolManager.Instance.Play(VFXType.DishComplete, vfxPos);
 
             GameEvents.Publish(new GameEvents.ScreenFlashEvent
             {

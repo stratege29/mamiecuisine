@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -255,37 +254,12 @@ namespace MamieCuisine.UI
             UpdateCollectionCounter();
             ScrollToRecipe(evt.LevelNumber);
 
-            // Simple unlock animation
+            // Stamp unlock animation
             int pageIndex = evt.LevelNumber - 1;
             if (pageIndex >= 0 && pageIndex < _pages.Count && _pages[pageIndex] != null)
             {
-                StartCoroutine(ScalePunchCoroutine(_pages[pageIndex].transform));
+                _pages[pageIndex].PlayStampUnlockAnimation();
             }
-        }
-
-        private IEnumerator ScalePunchCoroutine(Transform target)
-        {
-            Vector3 original = target.localScale;
-            Vector3 punch = original * 1.15f;
-            float halfDuration = 0.15f;
-            float elapsed = 0f;
-
-            while (elapsed < halfDuration)
-            {
-                elapsed += Time.deltaTime;
-                target.localScale = Vector3.Lerp(original, punch, elapsed / halfDuration);
-                yield return null;
-            }
-
-            elapsed = 0f;
-            while (elapsed < halfDuration)
-            {
-                elapsed += Time.deltaTime;
-                target.localScale = Vector3.Lerp(punch, original, elapsed / halfDuration);
-                yield return null;
-            }
-
-            target.localScale = original;
         }
 
         #endregion

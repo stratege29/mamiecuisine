@@ -303,6 +303,11 @@ namespace MamieCuisine.Core
             public int TargetCount;
             /// <summary>Whether this dish was produced by a cascade (automatic bonus).</summary>
             public bool FromCascade;
+            /// <summary>
+            /// World position of the dish slot that produced this dish.
+            /// Leave at Vector3.zero to have the VFX fall back to its configured position.
+            /// </summary>
+            public Vector3 WorldPosition;
         }
 
         /// <summary>
@@ -385,6 +390,21 @@ namespace MamieCuisine.Core
         {
             public string PowerUpType;
             public string Reason;
+        }
+
+        /// <summary>
+        /// Fired when a special tile (Elan, Tornade, Explosion) is created from a match pattern.
+        /// Published by: CascadeController (after Match4/Match5/MatchL destruction)
+        /// Consumed by: VFXManager (spawn creation VFX), AudioManager (play creation SFX), UIManager.
+        /// </summary>
+        public struct SpecialTileCreatedEvent
+        {
+            /// <summary>Type of special tile: "Elan", "Tornade", "Explosion".</summary>
+            public string SpecialType;
+            /// <summary>Grid position where the special tile was placed.</summary>
+            public Vector2Int Position;
+            /// <summary>For Elan: true = horizontal line clear, false = vertical column clear.</summary>
+            public bool IsHorizontal;
         }
 
         #endregion
@@ -1369,6 +1389,12 @@ namespace MamieCuisine.Core
             /// <summary>Total stars earned across all levels in this zone.</summary>
             public int TotalStarsInZone;
         }
+
+        /// <summary>
+        /// Published when the player taps the Daily Reward button on the hub map.
+        /// DailyRewardPopupUI subscribes and shows the popup.
+        /// </summary>
+        public struct DailyRewardRequestEvent { }
 
         #endregion
 

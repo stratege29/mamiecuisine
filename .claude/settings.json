@@ -19,7 +19,31 @@
       "Bash(cp /tmp/Bangers-Regular.ttf \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Fonts/Bangers-Regular.ttf\")",
       "Bash(sed -i '' '3175s/m_IsActive: 1/m_IsActive: 0/' \"mamie cuisine/Assets/Scenes/LevelPlay.unity\")",
       "Bash(sed -i '' '52970s/m_IsActive: 1/m_IsActive: 0/' \"mamie cuisine/Assets/Scenes/LevelPlay.unity\")",
-      "Bash(for f:*)"
+      "Bash(for f:*)",
+      "Bash(gh secret:*)",
+      "Bash(gh auth:*)",
+      "Bash(gh workflow:*)",
+      "Bash(firebase --version)",
+      "Read(//Users/arnaudkossea/**)",
+      "Bash(npm list:*)",
+      "Bash(npx firebase-tools@latest --version)",
+      "Bash(npx firebase-tools@latest projects:list)",
+      "Bash(npx firebase-tools@latest projects:get mamie-cuisine)",
+      "Bash(gcloud --version)",
+      "Bash(gcloud config:*)",
+      "Bash(gcloud iam:*)",
+      "Bash(gcloud identity-platform:*)",
+      "Bash(npx firebase-tools@latest auth:import --project mamie-cuisine)",
+      "Bash(npx firebase-tools@latest projects:addfirebase mamie-cuisine)",
+      "Bash(docker-compose ps:*)",
+      "Bash(TOKEN=\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1YTNmZTNhMy0yY2I5LTQzZTgtYTAyMS0wZjljYWEwYjEwMWUiLCJmaXJlYmFzZV91aWQiOiJndWVzdF8xNzc0Nzk4OTY3OTA5X3FmY2l5bCIsImF1dGhfcHJvdmlkZXIiOiJndWVzdCIsImlhdCI6MTc3NDc5ODk2NywiZXhwIjoxNzc1NDAzNzY3fQ.zn-nHOhJm3z6oIcwRDeRHhv9ZrOEg2encparEd1zdhI\" __NEW_LINE_21b16b6f40ec97c3__ echo \"=== GET PROFILE ===\")",
+      "Bash(1 __NEW_LINE_21b16b6f40ec97c3__ echo \"\")",
+      "Bash(TOKEN=\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1YTNmZTNhMy0yY2I5LTQzZTgtYTAyMS0wZjljYWEwYjEwMWUiLCJmaXJlYmFzZV91aWQiOiJndWVzdF8xNzc0Nzk4OTY3OTA5X3FmY2l5bCIsImF1dGhfcHJvdmlkZXIiOiJndWVzdCIsImlhdCI6MTc3NDc5ODk2NywiZXhwIjoxNzc1NDAzNzY3fQ.zn-nHOhJm3z6oIcwRDeRHhv9ZrOEg2encparEd1zdhI\" __NEW_LINE_2c463a38f94af2e0__ echo \"=== END GAME \\(3 stars, win\\) ===\")",
+      "Bash(curl -s -X POST http://localhost:3000/api/v1/game/end -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" -d '{\"\"\"\"session_id\"\"\"\": \"\"\"\"60b03745-47c8-4a23-afd2-d84f47a04dae\"\"\"\", \"\"\"\"score\"\"\"\": 3500, \"\"\"\"stars\"\"\"\": 3, \"\"\"\"status\"\"\"\": \"\"\"\"win\"\"\"\"}')",
+      "Bash(1 __NEW_LINE_2c463a38f94af2e0__ echo \"\")",
+      "Bash(TOKEN=\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1YTNmZTNhMy0yY2I5LTQzZTgtYTAyMS0wZjljYWEwYjEwMWUiLCJmaXJlYmFzZV91aWQiOiJndWVzdF8xNzc0Nzk4OTY3OTA5X3FmY2l5bCIsImF1dGhfcHJvdmlkZXIiOiJndWVzdCIsImlhdCI6MTc3NDc5ODk2NywiZXhwIjoxNzc1NDAzNzY3fQ.zn-nHOhJm3z6oIcwRDeRHhv9ZrOEg2encparEd1zdhI\" __NEW_LINE_f728c5b232c19a81__ echo \"=== END GAME \\(3 stars, win\\) ===\")",
+      "Bash(curl -s -X POST http://localhost:3000/api/v1/game/end -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" -d '{\"\"\"\"session_id\"\"\"\": \"\"\"\"60b03745-47c8-4a23-afd2-d84f47a04dae\"\"\"\", \"\"\"\"kitchen_score\"\"\"\": 3500, \"\"\"\"stars_earned\"\"\"\": 3, \"\"\"\"dishes_produced\"\"\"\": 5, \"\"\"\"status\"\"\"\": \"\"\"\"completed\"\"\"\"}')",
+      "Bash(1 __NEW_LINE_f728c5b232c19a81__ echo \"\")"
     ]
   }
 }

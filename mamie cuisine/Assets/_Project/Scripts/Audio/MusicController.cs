@@ -57,6 +57,7 @@ namespace MamieCuisine.Audio
             GameEvents.Subscribe<GameEvents.PauseStateChangedEvent>(OnPauseStateChanged);
             GameEvents.Subscribe<GameEvents.MusicContextChangedEvent>(OnMusicContextChanged);
             GameEvents.Subscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
+            GameEvents.Subscribe<GameEvents.PowerUpActivatedEvent>(OnPowerUpActivatedMusic);
         }
 
         private void OnDisable()
@@ -67,6 +68,7 @@ namespace MamieCuisine.Audio
             GameEvents.Unsubscribe<GameEvents.PauseStateChangedEvent>(OnPauseStateChanged);
             GameEvents.Unsubscribe<GameEvents.MusicContextChangedEvent>(OnMusicContextChanged);
             GameEvents.Unsubscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
+            GameEvents.Unsubscribe<GameEvents.PowerUpActivatedEvent>(OnPowerUpActivatedMusic);
         }
 
         private void Update()
@@ -387,6 +389,76 @@ namespace MamieCuisine.Audio
             if (_kitchenLayersActive)
             {
                 UpdateKitchenLayerVolumes();
+            }
+        }
+
+        private void OnPowerUpActivatedMusic(GameEvents.PowerUpActivatedEvent evt)
+        {
+            // Only duck for in-grid special tile activations
+            if (evt.PowerUpType is "Elan" or "Explosion" or "Tornade")
+            {
+                StartCoroutine(BriefMusicDuck(evt.IsMegaCombo ? 0.6f : 0.3f));
+            }
+        }
+
+        private IEnumerator BriefMusicDuck(float duration)
+        {
+            float originalVolume = AudioManager.Instance.MusicVolume;
+            float duckVolume = originalVolume * 0.4f;
+            float fadeTime = 0.1f;
+
+            // Duck down
+            if (_kitchenLayersActive)
+            {
+                for (int i = 0; i < _kitchenLayers.Length; i++)
+                    _targetLayerVolumes[i] *= 0.4f;
+            }
+            else
+            {
+                var source = AudioManager.Instance.MusicSourceA;
+                if (source != null && source.isPlaying)
+                {
+                    float startVol = source.volume;
+                    float elapsed = 0f;
+                    while (elapsed < fadeTime)
+                    {
+                        elapsed += Time.deltaTime;
+                        source.volume = Mathf.Lerp(startVol, duckVolume, elapsed / fadeTime);
+                        yield return null;
+                    }
+                }
+            }
+
+            yield return new WaitForSeconds(duration);
+
+            // Restore
+            if (_kitchenLayersActive)
+            {
+                // Re-trigger the fire gauge handler to restore proper layer levels
+                // by forcing a full recalculation on next UpdateKitchenLayerVolumes pass.
+                // Target volumes were scaled down; scaling them back up by re-applying
+                // the zone mapping is handled naturally once the gauge event fires again.
+                // For an immediate restore we simply undo the 0.4 scale applied above.
+                for (int i = 0; i < _kitchenLayers.Length; i++)
+                {
+                    if (_targetLayerVolumes[i] > 0f)
+                        _targetLayerVolumes[i] = Mathf.Min(_targetLayerVolumes[i] / 0.4f, 1f);
+                }
+            }
+            else
+            {
+                var source = AudioManager.Instance.MusicSourceA;
+                if (source != null)
+                {
+                    float startVol = source.volume;
+                    float elapsed = 0f;
+                    while (elapsed < fadeTime)
+                    {
+                        elapsed += Time.deltaTime;
+                        source.volume = Mathf.Lerp(startVol, originalVolume, elapsed / fadeTime);
+                        yield return null;
+                    }
+                }
             }
         }
     }

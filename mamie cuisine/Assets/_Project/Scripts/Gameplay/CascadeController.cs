@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using MamieCuisine.Core;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.Gameplay
@@ -102,26 +103,120 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Destroys all matched tiles with animation.
-        /// Fires OnTilesDestroyed event for each match group.
+        /// Destroys all matched tiles with animation. Creates special tiles from
+        /// Match4/Match5/MatchL patterns. Activates existing SpecialTiles caught
+        /// in the destruction set (chain reactions).
+        /// Fires OnTilesDestroyed event for scoring/collection.
         /// </summary>
         private IEnumerator DestroyMatches(List<Match> matches, int cascadeMultiplier)
         {
-            var allTilesToDestroy = new HashSet<Core.IMatchable>();
+            // --- Phase 1: Identify which matches create special tiles ---
+            // Pre-allocate with expected capacity to avoid repeated resizing on budget phones
+            var specialCreations = new List<SpecialTileCreation>(4);
+            var specialPositions = new HashSet<Vector2Int>();
 
-            // Collect all unique tiles to destroy (tiles may appear in multiple overlapping matches)
             foreach (var match in matches)
             {
-                foreach (var tile in match.Tiles)
+                if (SpecialTileFactory.MatchCreatesSpecial(match.Type))
                 {
-                    if (tile != null && tile.CanMatch())
+                    var special = SpecialTileFactory.CreateFromMatch(match);
+                    if (special != null)
                     {
-                        allTilesToDestroy.Add(tile);
+                        var creation = new SpecialTileCreation
+                        {
+                            Special = special,
+                            Position = match.SpecialTilePosition
+                        };
+                        specialCreations.Add(creation);
+                        specialPositions.Add(match.SpecialTilePosition);
                     }
                 }
             }
 
-            // Mark all tiles as matched
+            // --- Phase 2: Collect all tiles to destroy, EXCLUDING special creation positions ---
+            var allTilesToDestroy = new HashSet<IMatchable>();
+            var destroyPositions = new HashSet<Vector2Int>();
+
+            foreach (var match in matches)
+            {
+                foreach (var tile in match.Tiles)
+                {
+                    if (tile == null) continue;
+
+                    // Only include tiles that can match (normal tiles)
+                    // OR tiles that are SpecialTiles (for chain activation)
+                    if (!tile.CanMatch() && !(tile is SpecialTile)) continue;
+
+                    // Skip the position where a new special tile will be placed
+                    if (specialPositions.Contains(tile.GridPosition)) continue;
+
+                    allTilesToDestroy.Add(tile);
+                    destroyPositions.Add(tile.GridPosition);
+                }
+            }
+
+            // --- Phase 3: Activate any existing SpecialTiles caught in the destruction set ---
+            // When a SpecialTile is destroyed (e.g., caught in a match's destruction area),
+            // it activates and adds its affected positions to the destruction set.
+            // Use a snapshot list to avoid modifying the set during iteration.
+            var specialsToActivate = new List<SpecialTile>(4);
+            foreach (var tile in allTilesToDestroy)
+            {
+                if (tile is SpecialTile existingSpecial)
+                {
+                    specialsToActivate.Add(existingSpecial);
+                }
+            }
+
+            // Process chain activations — activated specials may hit other specials
+            var processedSpecials = new HashSet<Vector2Int>();
+            var activationQueue = new Queue<SpecialTile>(specialsToActivate);
+
+            while (activationQueue.Count > 0)
+            {
+                var special = activationQueue.Dequeue();
+                var pos = special.GridPosition;
+
+                // Skip if already processed (prevents infinite loops)
+                if (!processedSpecials.Add(pos)) continue;
+
+                // Get all positions affected by this special tile's activation
+                var affected = SpecialTileActivator.GetAffectedPositions(
+                    _gridData, special.SpecialType, pos, special.IsHorizontal);
+
+                // Publish activation event for VFX/SFX
+                GameEvents.Publish(new GameEvents.PowerUpActivatedEvent
+                {
+                    PowerUpType = SpecialTileFactory.GetSpecialName(special.SpecialType),
+                    Position = pos,
+                    AffectedPositions = affected,
+                    IsMegaCombo = false
+                });
+
+                // Add affected tiles to the destruction set
+                foreach (var affectedPos in affected)
+                {
+                    // Don't destroy positions reserved for new special tile creation
+                    if (specialPositions.Contains(affectedPos)) continue;
+                    if (!_gridData.IsValidPosition(affectedPos)) continue;
+
+                    var affectedTile = _gridData.GetTile(affectedPos.x, affectedPos.y);
+                    if (affectedTile == null) continue;
+
+                    if (allTilesToDestroy.Add(affectedTile))
+                    {
+                        destroyPositions.Add(affectedPos);
+
+                        // If the affected tile is itself a SpecialTile, queue it for chain activation
+                        if (affectedTile is SpecialTile chainSpecial)
+                        {
+                            activationQueue.Enqueue(chainSpecial);
+                        }
+                    }
+                }
+            }
+
+            // --- Phase 4: Mark and fire events ---
             foreach (var tile in allTilesToDestroy)
             {
                 tile.IsMatched = true;
@@ -130,10 +225,8 @@ namespace MamieCuisine.Gameplay
             // Fire event for collection/scoring systems
             OnTilesDestroyed?.Invoke(matches, cascadeMultiplier);
 
-            // Animate destruction of all tiles simultaneously.
-            // Views are returned to the pool AFTER the animation completes
-            // to avoid killing tweens prematurely (OnReturnToPool calls KillAllTweens).
-            var viewsToRelease = new List<TileView>();
+            // --- Phase 5: Animate destruction ---
+            var viewsToRelease = new List<TileView>(allTilesToDestroy.Count);
             bool hasAnimations = false;
 
             foreach (var tile in allTilesToDestroy)
@@ -141,23 +234,34 @@ namespace MamieCuisine.Gameplay
                 var view = _gridView.GetTileViewAt(tile.GridPosition);
                 if (view != null)
                 {
-                    // Start destroy animation (fire-and-forget)
                     view.AnimateDestroy(DESTROY_ANIMATION_DURATION);
                     hasAnimations = true;
 
-                    // Remove from grid data and view mapping immediately
                     _gridData.ClearTile(tile.GridPosition.x, tile.GridPosition.y);
                     _gridView.RemoveTileViewAt(tile.GridPosition);
 
-                    // Defer pool return until animation finishes
                     viewsToRelease.Add(view);
                 }
                 else
                 {
-                    // No view found but tile data exists — clear data to prevent
-                    // permanent invisible tiles that block gravity from filling the cell
                     _gridData.ClearTile(tile.GridPosition.x, tile.GridPosition.y);
                 }
+            }
+
+            // Also clear the grid data at special creation positions
+            // (the old tile is being replaced, not kept)
+            foreach (var creation in specialCreations)
+            {
+                var existingView = _gridView.GetTileViewAt(creation.Position);
+                if (existingView != null)
+                {
+                    existingView.AnimateDestroy(DESTROY_ANIMATION_DURATION);
+                    hasAnimations = true;
+
+                    _gridView.RemoveTileViewAt(creation.Position);
+                    viewsToRelease.Add(existingView);
+                }
+                _gridData.ClearTile(creation.Position.x, creation.Position.y);
             }
 
             // Wait for all destroy animations to complete
@@ -166,11 +270,67 @@ namespace MamieCuisine.Gameplay
                 yield return new WaitForSeconds(DESTROY_ANIMATION_DURATION);
             }
 
-            // Now safe to return views to pool
+            // Return views to pool after animation completes
             foreach (var view in viewsToRelease)
             {
                 _poolManager.ReleaseTile(view);
             }
+
+            // --- Phase 6: Place new SpecialTiles on the grid and create their views ---
+            foreach (var creation in specialCreations)
+            {
+                // Place the SpecialTile in grid data
+                _gridData.SetTile(creation.Position.x, creation.Position.y, creation.Special);
+
+                // Create a visual representation using a companion Tile with the special TileType
+                CreateSpecialTileView(creation.Special, creation.Position);
+
+                // Publish creation event for VFX/SFX
+                GameEvents.Publish(new GameEvents.SpecialTileCreatedEvent
+                {
+                    SpecialType = SpecialTileFactory.GetSpecialName(creation.Special.SpecialType),
+                    Position = creation.Position,
+                    IsHorizontal = creation.Special.IsHorizontal
+                });
+
+                Debug.Log($"[CascadeController] Created {creation.Special.SpecialType} at ({creation.Position.x},{creation.Position.y})");
+            }
+        }
+
+        /// <summary>
+        /// Creates a TileView for a newly placed SpecialTile on the grid.
+        /// Uses a companion Tile object with the matching TileType enum for visual display,
+        /// since TileView.Initialize expects a Tile, not a SpecialTile.
+        /// </summary>
+        private void CreateSpecialTileView(SpecialTile special, Vector2Int position)
+        {
+            TileType visualType = SpecialTileFactory.GetTileTypeForSpecial(special.SpecialType);
+            var companionTile = new Tile(visualType, position);
+
+            var view = _poolManager.GetTile();
+            Color color = TileTypeHelper.GetColorForType(visualType);
+            view.Initialize(companionTile, color, _gridView.CellSize);
+            _gridView.AssignSprite(view, visualType);
+            view.SetWorldPosition(_gridView.GridToWorldPosition(position));
+            view.gameObject.name = $"Tile_{visualType}_{position.x}_{position.y}";
+
+            _gridView.SetTileViewAt(position, view);
+
+            // Mark the view as a special tile for OutlinePulse idle animation
+            view.SetAsSpecialTile(true);
+
+            // Spawn animation: scale in with a pop
+            view.PlayStaggeredSpawn(0);
+        }
+
+        /// <summary>
+        /// Internal struct for tracking pending special tile creations.
+        /// Used during DestroyMatches to defer placement until after destruction animations.
+        /// </summary>
+        private struct SpecialTileCreation
+        {
+            public SpecialTile Special;
+            public Vector2Int Position;
         }
 
         /// <summary>

@@ -25,6 +25,15 @@ namespace MamieCuisine.Gameplay
         private Tween _scaleTween;
         private Tween _selectionPulseTween;
 
+        // Dissolve shader support (Task 4)
+        private static readonly int DissolveAmountID = Shader.PropertyToID("_DissolveAmount");
+        private MaterialPropertyBlock _mpb;
+
+        // OutlinePulse material support (Task 5)
+        [SerializeField] private Material _outlinePulseMaterial;
+        private Material _originalMaterial;
+        private bool _isSpecialTile;
+
         /// <summary>The data model backing this view.</summary>
         public Tile TileData => _tileData;
 
@@ -41,6 +50,7 @@ namespace MamieCuisine.Gameplay
         private void Awake()
         {
             _spriteRenderer = GetComponent<SpriteRenderer>();
+            _mpb = new MaterialPropertyBlock();
         }
 
         /// <summary>
@@ -132,7 +142,7 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// DOTween destroy: pop scale up then shrink to 0 + fade out.
+        /// DOTween destroy: pop scale up then shrink to 0 + fade out + dissolve shader.
         /// Fire-and-forget: caller can yield WaitForCompletion() or ignore.
         /// </summary>
         public Tween AnimateDestroy(float duration)
@@ -145,7 +155,7 @@ namespace MamieCuisine.Gameplay
             Sequence seq = DOTween.Sequence();
             // Quick pop (20% of duration)
             seq.Append(transform.DOScale(_baseScale * 1.2f, duration * 0.2f).SetEase(Ease.OutQuad));
-            // Shrink + fade (80%)
+            // Shrink + fade + dissolve (80%)
             seq.Append(transform.DOScale(Vector3.zero, duration * 0.8f).SetEase(Ease.InQuad));
             if (sr != null)
             {
@@ -154,6 +164,19 @@ namespace MamieCuisine.Gameplay
                                     new Color(startColor.r, startColor.g, startColor.b, 0f),
                                     duration * 0.8f)
                                 .SetEase(Ease.InCubic));
+
+                // Animate dissolve shader via MaterialPropertyBlock — no material instance allocation.
+                if (sr.sharedMaterial != null && sr.sharedMaterial.HasProperty(DissolveAmountID))
+                {
+                    seq.Join(DOTween.To(
+                        () => 0f,
+                        val =>
+                        {
+                            _mpb.SetFloat(DissolveAmountID, val);
+                            sr.SetPropertyBlock(_mpb);
+                        },
+                        1f, duration * 0.8f).SetEase(Ease.InQuad));
+                }
             }
             seq.SetAutoKill(true);
             _scaleTween = seq;
@@ -220,7 +243,23 @@ namespace MamieCuisine.Gameplay
                 _spriteRenderer.color = Color.white;
                 _spriteRenderer.sprite = GetDefaultSprite();
                 _spriteRenderer.enabled = true;
+
+                // Reset dissolve shader property so the tile is fully visible on reuse.
+                if (_spriteRenderer.sharedMaterial != null
+                    && _spriteRenderer.sharedMaterial.HasProperty(DissolveAmountID))
+                {
+                    _mpb.SetFloat(DissolveAmountID, 0f);
+                    _spriteRenderer.SetPropertyBlock(_mpb);
+                }
             }
+
+            // Revert OutlinePulse material to avoid leaking instanced materials.
+            if (_originalMaterial != null)
+            {
+                _spriteRenderer.material = _originalMaterial;
+                _originalMaterial = null;
+            }
+            _isSpecialTile = false;
         }
 
         // -----------------------------------------------------------------------
@@ -286,6 +325,28 @@ namespace MamieCuisine.Gameplay
             _selectionPulseTween?.Kill();
             _selectionPulseTween = null;
             transform.localScale = _baseScale;
+        }
+
+        /// <summary>
+        /// Switches the tile to the OutlinePulse material for idle special-tile animation.
+        /// Pass false to revert to the original material (e.g. when the tile becomes a filler).
+        /// Assign _outlinePulseMaterial in the prefab inspector.
+        /// </summary>
+        public void SetAsSpecialTile(bool isSpecial)
+        {
+            _isSpecialTile = isSpecial;
+            if (_spriteRenderer == null) return;
+
+            if (isSpecial && _outlinePulseMaterial != null)
+            {
+                _originalMaterial = _spriteRenderer.sharedMaterial;
+                _spriteRenderer.material = _outlinePulseMaterial;
+            }
+            else if (!isSpecial && _originalMaterial != null)
+            {
+                _spriteRenderer.material = _originalMaterial;
+                _originalMaterial = null;
+            }
         }
 
         /// <summary>

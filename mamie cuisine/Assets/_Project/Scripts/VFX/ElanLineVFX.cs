@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
@@ -12,6 +13,10 @@ namespace MamieCuisine.VFX
     /// the line is horizontal (default rotation). If they share the same column (X),
     /// the particle system is rotated 90 degrees on the Z-axis to represent
     /// a vertical sweep.
+    ///
+    /// In addition to the main burst at the origin, a MatchBurst is played at each
+    /// affected position with a 30 ms stagger, creating a beam-sweep effect across
+    /// the full row or column.
     ///
     /// Attach to a persistent gameplay GameObject in the kitchen/market scene.
     /// </summary>
@@ -32,10 +37,42 @@ namespace MamieCuisine.VFX
             if (evt.PowerUpType != GameConstants.ELAN_LINE_CLEAR)
                 return;
 
-            var worldPos = GridPositionToWorld(evt.Position);
+            var originWorld = GridPositionToWorld(evt.Position);
             var rotation = DetermineRotation(evt.AffectedPositions);
 
-            VFXPoolManager.Instance.Play(VFXType.ElanLine, worldPos, rotation);
+            // Play main burst at origin.
+            VFXPoolManager.Instance.Play(VFXType.ElanLine, originWorld, rotation);
+
+            // Sweep: play MatchBurst at each affected position with stagger.
+            if (evt.AffectedPositions != null)
+            {
+                StartCoroutine(PlayLineSweep(evt.AffectedPositions, evt.Position));
+            }
+        }
+
+        /// <summary>
+        /// Plays a MatchBurst at each affected position sorted by distance from the
+        /// origin, giving the impression of a beam sweeping outward.
+        /// </summary>
+        private IEnumerator PlayLineSweep(Vector2Int[] positions, Vector2Int origin)
+        {
+            // Copy to avoid mutating the event data.
+            var sorted = (Vector2Int[])positions.Clone();
+
+            System.Array.Sort(sorted, (a, b) =>
+            {
+                float distA = Vector2Int.Distance(a, origin);
+                float distB = Vector2Int.Distance(b, origin);
+                return distA.CompareTo(distB);
+            });
+
+            float stagger = 0.03f; // 30 ms between each tile
+            foreach (var pos in sorted)
+            {
+                var worldPos = GridPositionToWorld(pos);
+                VFXPoolManager.Instance.Play(VFXType.MatchBurst, worldPos);
+                yield return new WaitForSeconds(stagger);
+            }
         }
 
         /// <summary>

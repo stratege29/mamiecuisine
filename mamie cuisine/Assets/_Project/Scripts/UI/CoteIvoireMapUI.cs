@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using TMPro;
 using DG.Tweening;
 using MamieCuisine.Core;
@@ -12,6 +13,11 @@ namespace MamieCuisine.UI
     /// Main controller for the Cote d'Ivoire interactive map screen.
     /// Shows level nodes across zones with progression tracking.
     /// UI hierarchy is built via Editor script (MapPrefabWiringEditor).
+    ///
+    /// Features:
+    ///   - ScrollRect-based vertical navigation
+    ///   - Pinch-to-zoom via New Input System (two-finger touch) + scroll wheel in editor
+    ///   - Zone lock overlays shown when a zone's first level is still locked
     /// </summary>
     public class CoteIvoireMapUI : MonoBehaviour
     {
@@ -32,11 +38,39 @@ namespace MamieCuisine.UI
         [Header("Navigation")]
         [SerializeField] private Button _backButton;
 
+        [Header("Hub Navigation - Top Bar")]
+        [SerializeField] private GameObject _topBar;
+        [SerializeField] private GameObject _caurisDisplay;
+        [SerializeField] private GameObject _livesDisplay;
+        [SerializeField] private Button _settingsButton;
+        [SerializeField] private Image _profileAvatar;
+
+        [Header("Hub Navigation - Bottom Bar")]
+        [SerializeField] private GameObject _bottomBar;
+        [SerializeField] private Button _recipeBookButton;
+        [SerializeField] private Button _shopButton;
+        [SerializeField] private Button _dailyRewardButton;
+
+        [Header("Sub-screens (found at runtime)")]
+        [SerializeField] private GameObject _settingsScreen;
+        [SerializeField] private GameObject _recipeBookScreen;
+        [SerializeField] private GameObject _shopScreen;
+
         [Header("Visual Elements")]
         [SerializeField] private TextMeshProUGUI _zoneNameText;
 
         [Header("Scroll Settings")]
         [SerializeField] private float _scrollAnimationDuration = 0.6f;
+
+        [Header("Zoom")]
+        [SerializeField] private float _zoomSpeed = 0.01f;
+        [SerializeField] private float _zoomMin = GameConstants.MAP_ZOOM_MIN;
+        [SerializeField] private float _zoomMax = GameConstants.MAP_ZOOM_MAX;
+
+        [Header("Zone Locks")]
+        // Assign one overlay panel per zone in the Editor (index 0 = Zone 1 ... index 4 = Zone 5).
+        // Each overlay should have a CanvasGroup, a dark Image, and a "Bientot disponible" TMP label.
+        [SerializeField] private GameObject[] _zoneLockOverlays = new GameObject[5];
 
         [Header("Debug")]
         [SerializeField] private bool _enableDebugLogs = true;
@@ -49,6 +83,19 @@ namespace MamieCuisine.UI
         private int _previousZone = -1;
         private Tweener _scrollTween;
 
+        // True when the map is shown as the main hub (after splash), not as a sub-screen.
+        // When true, the back button is hidden since there is no parent screen to return to.
+        private bool _isMainHub = false;
+
+        // Zoom state — all cached to avoid per-frame allocations
+        private float _currentZoom = 1f;
+        private float _previousPinchDistance = 0f;
+        private bool _isPinching = false;
+
+        // First level index for each zone (0-based zone index).
+        // Zone 1 starts at level 1, Zone 2 at 11, Zone 3 at 16, Zone 4 at 26, Zone 5 at 36.
+        private static readonly int[] s_zoneFirstLevels = { 1, 11, 16, 26, 36 };
+
         #endregion
 
         #region Unity Lifecycle
@@ -57,6 +104,18 @@ namespace MamieCuisine.UI
         {
             if (_backButton != null)
                 _backButton.onClick.AddListener(OnBackButtonClicked);
+
+            if (_settingsButton != null)
+                _settingsButton.onClick.AddListener(OnSettingsClicked);
+
+            if (_recipeBookButton != null)
+                _recipeBookButton.onClick.AddListener(OnRecipeBookClicked);
+
+            if (_shopButton != null)
+                _shopButton.onClick.AddListener(OnShopClicked);
+
+            if (_dailyRewardButton != null)
+                _dailyRewardButton.onClick.AddListener(OnDailyRewardClicked);
         }
 
         private void OnEnable()
@@ -80,12 +139,40 @@ namespace MamieCuisine.UI
             if (_backButton != null)
                 _backButton.onClick.RemoveListener(OnBackButtonClicked);
 
+            if (_settingsButton != null)
+                _settingsButton.onClick.RemoveListener(OnSettingsClicked);
+
+            if (_recipeBookButton != null)
+                _recipeBookButton.onClick.RemoveListener(OnRecipeBookClicked);
+
+            if (_shopButton != null)
+                _shopButton.onClick.RemoveListener(OnShopClicked);
+
+            if (_dailyRewardButton != null)
+                _dailyRewardButton.onClick.RemoveListener(OnDailyRewardClicked);
+
             KillAllTweens();
+        }
+
+        private void Update()
+        {
+            HandleZoom();
         }
 
         #endregion
 
         #region Public API
+
+        /// <summary>
+        /// Shows the map as the main hub (called when GameState.MainMenu is entered).
+        /// The back button is hidden and gameplay canvases are cleared.
+        /// </summary>
+        public void ShowAsHub()
+        {
+            _isMainHub = true;
+            Show();
+            HideGameplayCanvases();
+        }
 
         public void Show()
         {
@@ -93,6 +180,38 @@ namespace MamieCuisine.UI
                 _mapPanel.SetActive(true);
 
             SetCanvasEnabled(true);
+
+            // Ensure this canvas renders above all gameplay canvases.
+            var canvas = GetComponent<Canvas>();
+            if (canvas != null && canvas.sortingOrder < 15)
+                canvas.sortingOrder = 15;
+
+            // Hide back button when operating as the main hub screen.
+            if (_backButton != null)
+                _backButton.gameObject.SetActive(!_isMainHub);
+
+            // Hide the old Header bar (from MapPrefabWiringEditor) when TopBar exists,
+            // to avoid two bars stacking at the top.
+            if (_topBar != null)
+            {
+                var oldHeader = _mapPanel != null
+                    ? _mapPanel.transform.Find("Header")
+                    : transform.Find("Header");
+                if (oldHeader == null)
+                {
+                    // Try in SafeArea > MapPanel > Header
+                    var safeArea = transform.Find("SafeArea");
+                    if (safeArea != null)
+                    {
+                        var mapPanel = safeArea.Find("MapPanel");
+                        if (mapPanel != null)
+                            oldHeader = mapPanel.Find("Header");
+                    }
+                }
+                if (oldHeader != null)
+                    oldHeader.gameObject.SetActive(false);
+            }
+
             RefreshNodes();
 
             // Fade in the map canvas group
@@ -207,6 +326,7 @@ namespace MamieCuisine.UI
             }
 
             UpdateZoneDisplay(highestUnlocked);
+            UpdateZoneLocks();
 
             if (_enableDebugLogs)
                 Debug.Log($"[CoteIvoireMapUI] Refreshed {_levelNodes.Length} nodes. Highest unlocked: {highestUnlocked}");
@@ -264,6 +384,162 @@ namespace MamieCuisine.UI
             DOTween.Kill("map_zone_name");
             _scrollTween?.Kill();
             _scrollTween = null;
+        }
+
+        /// <summary>
+        /// Hides gameplay and legacy menu canvases that must not be visible when
+        /// the map is the active hub screen. Excludes CoteIvoireMap_Canvas (this GameObject).
+        /// </summary>
+        private void HideGameplayCanvases()
+        {
+            string[] canvasesToHide = {
+                "KitchenHud_Canvas", "MarketHud_Canvas", "Canvas_Hostess",
+                "FloatingTextCanvas_Overlay", "Canvas_Subtitle", "ComboMultiplier_Canvas",
+                "[ScreenFlash] Overlay", "[ScreenBorderGlow] Overlay",
+                "FlyAnimation_Canvas", "Canvas_Gallery", "Canvas_RecipeBook",
+                "PauseMenu_Canvas", "MamieBubble_Canvas", "UICanvas",
+                "MainMenu_Canvas"
+            };
+
+            foreach (var c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            {
+                if (c == null || c.gameObject == gameObject) continue;
+
+                foreach (var canvasName in canvasesToHide)
+                {
+                    if (c.gameObject.name == canvasName)
+                    {
+                        var cg = c.GetComponent<CanvasGroup>();
+                        if (cg != null)
+                        {
+                            cg.alpha = 0f;
+                            cg.blocksRaycasts = false;
+                        }
+                        else
+                        {
+                            c.enabled = false;
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Pinch-to-zoom using New Input System two-finger touch.
+        /// Falls back to mouse scroll wheel for editor testing.
+        /// All touch variables are cached locally each frame — zero heap allocation.
+        /// </summary>
+        private void HandleZoom()
+        {
+            if (_mapContent == null) return;
+
+            float zoomDelta = 0f;
+
+            // --- Touch: two-finger pinch ---
+            var touchscreen = Touchscreen.current;
+            int activeTouchCount = 0;
+            Vector2 touch0Pos = Vector2.zero, touch1Pos = Vector2.zero;
+
+            if (touchscreen != null)
+            {
+                // Count active touches and grab first two positions
+                foreach (var touch in touchscreen.touches)
+                {
+                    if (touch.press.isPressed)
+                    {
+                        if (activeTouchCount == 0) touch0Pos = touch.position.ReadValue();
+                        else if (activeTouchCount == 1) touch1Pos = touch.position.ReadValue();
+                        activeTouchCount++;
+                        if (activeTouchCount >= 2) break;
+                    }
+                }
+            }
+
+            if (activeTouchCount >= 2)
+            {
+                float currentDistance = Vector2.Distance(touch0Pos, touch1Pos);
+
+                if (!_isPinching)
+                {
+                    // First frame of pinch: capture baseline distance, disable ScrollRect
+                    // so the two-finger gesture does not also scroll the content.
+                    _previousPinchDistance = currentDistance;
+                    _isPinching = true;
+                    if (_scrollRect != null) _scrollRect.enabled = false;
+                }
+                else
+                {
+                    zoomDelta = (currentDistance - _previousPinchDistance) * _zoomSpeed;
+                    _previousPinchDistance = currentDistance;
+                }
+            }
+            else
+            {
+                // No active two-finger touch: re-enable ScrollRect if it was disabled.
+                if (_isPinching)
+                {
+                    _isPinching = false;
+                    if (_scrollRect != null) _scrollRect.enabled = true;
+                }
+
+#if UNITY_EDITOR
+                // --- Editor: mouse scroll wheel ---
+                var mouse = Mouse.current;
+                if (mouse != null)
+                {
+                    float scroll = mouse.scroll.ReadValue().y;
+                    if (scroll != 0f)
+                        zoomDelta = scroll * _zoomSpeed * 0.1f;
+                }
+#endif
+            }
+
+            if (zoomDelta == 0f) return;
+
+            _currentZoom = Mathf.Clamp(_currentZoom + zoomDelta, _zoomMin, _zoomMax);
+            _mapContent.localScale = new Vector3(_currentZoom, _currentZoom, 1f);
+        }
+
+        /// <summary>
+        /// Shows or hides each zone lock overlay based on whether the zone's
+        /// first level is unlocked. Called at the end of RefreshNodes().
+        /// </summary>
+        private void UpdateZoneLocks()
+        {
+            if (_zoneLockOverlays == null) return;
+            if (!LevelManager.HasInstance) return;
+
+            int overlayCount = _zoneLockOverlays.Length;
+            for (int zoneIndex = 0; zoneIndex < overlayCount; zoneIndex++)
+            {
+                GameObject overlay = _zoneLockOverlays[zoneIndex];
+                if (overlay == null) continue;
+
+                // Zone index 0 = Zone 1, first level = s_zoneFirstLevels[0] = 1, etc.
+                int firstLevel = (zoneIndex < s_zoneFirstLevels.Length)
+                    ? s_zoneFirstLevels[zoneIndex]
+                    : -1;
+
+                if (firstLevel < 0)
+                {
+                    overlay.SetActive(false);
+                    continue;
+                }
+
+                bool isZoneLocked = !LevelManager.Instance.IsLevelUnlocked(firstLevel);
+                overlay.SetActive(isZoneLocked);
+
+                // Ensure the CanvasGroup has the correct display alpha.
+                // The overlay is already pre-configured in the prefab with alpha 0.6
+                // and a dark tint Image child. We only set it when activating so we
+                // do not create garbage on frames where the overlay stays hidden.
+                if (isZoneLocked)
+                {
+                    CanvasGroup cg = overlay.GetComponent<CanvasGroup>();
+                    if (cg != null) cg.alpha = 0.6f;
+                }
+            }
         }
 
         #endregion
@@ -379,10 +655,13 @@ namespace MamieCuisine.UI
         {
             if (evt.NewState == GameState.MainMenu)
             {
-                Show();
+                // Map is now the main hub — show it and clear any stale gameplay canvases.
+                ShowAsHub();
             }
             else if (_mapPanel != null && _mapPanel.activeSelf)
             {
+                // Leaving the hub (e.g. a level started) — hide the map.
+                _isMainHub = false;
                 Hide();
             }
         }
@@ -412,10 +691,85 @@ namespace MamieCuisine.UI
 
         private void OnBackButtonClicked()
         {
-            if (GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.MainMenu)
-                return;
-
+            // The back button is only visible when the map was opened as a sub-screen
+            // (e.g. from a legacy flow). Simply hide and publish the closed event so
+            // any listener can react.
             Hide();
+            GameEvents.Publish(new GameEvents.MapScreenEvent { IsShowing = false });
+        }
+
+        private void OnSettingsClicked()
+        {
+            ShowSubScreen(_settingsScreen, "Settings_Canvas");
+        }
+
+        private void OnRecipeBookClicked()
+        {
+            ShowSubScreen(_recipeBookScreen, "CahierRecettes_Canvas");
+        }
+
+        private void OnShopClicked()
+        {
+            ShowSubScreen(_shopScreen, "Canvas_RecipeBook"); // TODO: replace with actual Shop canvas name when created
+        }
+
+        private void OnDailyRewardClicked()
+        {
+            // DailyReward is a popup, not a canvas — find by name
+            var go = FindInactiveByName("DailyRewardPopup");
+            if (go == null) go = FindInactiveByName("DailyReward_Canvas");
+            if (go != null)
+            {
+                go.SetActive(true);
+                go.SendMessage("Show", SendMessageOptions.DontRequireReceiver);
+            }
+            else
+            {
+                Debug.LogWarning("[CoteIvoireMapUI] DailyReward popup not found in scene");
+            }
+        }
+
+        /// <summary>
+        /// Shows a sub-screen. Tries the serialized reference first, falls back to finding by name.
+        /// Activates the GameObject and sends "Show" message.
+        /// </summary>
+        private void ShowSubScreen(GameObject serializedRef, string fallbackName)
+        {
+            GameObject target = serializedRef;
+
+            // If serialized reference is null or inactive and not findable, search by name
+            if (target == null)
+                target = FindInactiveByName(fallbackName);
+
+            if (target != null)
+            {
+                target.SetActive(true);
+                target.SendMessage("Show", SendMessageOptions.DontRequireReceiver);
+
+                // Ensure the canvas sorting order is above the map
+                var canvas = target.GetComponent<Canvas>();
+                if (canvas != null && canvas.sortingOrder <= 15)
+                    canvas.sortingOrder = 25;
+            }
+            else
+            {
+                Debug.LogWarning($"[CoteIvoireMapUI] Sub-screen '{fallbackName}' not found");
+            }
+        }
+
+        /// <summary>
+        /// Finds a GameObject by name in all root objects, including inactive ones.
+        /// </summary>
+        private GameObject FindInactiveByName(string name)
+        {
+            foreach (var root in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                if (root.name == name) return root;
+                // Check one level deep for non-root objects
+                var child = root.transform.Find(name);
+                if (child != null) return child.gameObject;
+            }
+            return null;
         }
 
         #endregion
