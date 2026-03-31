@@ -391,6 +391,10 @@ namespace MamieCuisine.Editor
             if (dailyBtn != null)
                 WireField(so, "_dailyRewardButton", dailyBtn.GetComponent<Button>());
 
+            var eventsBtn = bottomBar.transform.Find("EventsButton");
+            if (eventsBtn != null)
+                WireField(so, "_eventsButton", eventsBtn.GetComponent<Button>());
+
             // ── Sub-screen references (scene search) ────────────────────────
             WireSubScreen(so, "_settingsScreen",    "SettingsScreenUI");
             WireSubScreen(so, "_recipeBookScreen",  "CahierRecettesUI");

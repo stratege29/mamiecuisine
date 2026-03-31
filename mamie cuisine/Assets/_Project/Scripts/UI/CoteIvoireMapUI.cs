@@ -50,6 +50,7 @@ namespace MamieCuisine.UI
         [SerializeField] private Button _recipeBookButton;
         [SerializeField] private Button _shopButton;
         [SerializeField] private Button _dailyRewardButton;
+        [SerializeField] private Button _eventsButton;
 
         [Header("Sub-screens (found at runtime)")]
         [SerializeField] private GameObject _settingsScreen;
@@ -107,15 +108,28 @@ namespace MamieCuisine.UI
 
             if (_settingsButton != null)
                 _settingsButton.onClick.AddListener(OnSettingsClicked);
+            else
+                Debug.LogWarning("[CoteIvoireMapUI] _settingsButton is NULL — not wired");
 
             if (_recipeBookButton != null)
                 _recipeBookButton.onClick.AddListener(OnRecipeBookClicked);
+            else
+                Debug.LogWarning("[CoteIvoireMapUI] _recipeBookButton is NULL — not wired");
 
             if (_shopButton != null)
                 _shopButton.onClick.AddListener(OnShopClicked);
+            else
+                Debug.LogWarning("[CoteIvoireMapUI] _shopButton is NULL — not wired");
 
             if (_dailyRewardButton != null)
                 _dailyRewardButton.onClick.AddListener(OnDailyRewardClicked);
+            else
+                Debug.LogWarning("[CoteIvoireMapUI] _dailyRewardButton is NULL — not wired");
+
+            if (_eventsButton != null)
+                _eventsButton.onClick.AddListener(OnEventsClicked);
+            else
+                Debug.LogWarning("[CoteIvoireMapUI] _eventsButton is NULL — not wired");
         }
 
         private void OnEnable()
@@ -150,6 +164,9 @@ namespace MamieCuisine.UI
 
             if (_dailyRewardButton != null)
                 _dailyRewardButton.onClick.RemoveListener(OnDailyRewardClicked);
+
+            if (_eventsButton != null)
+                _eventsButton.onClick.RemoveListener(OnEventsClicked);
 
             KillAllTweens();
         }
@@ -653,7 +670,7 @@ namespace MamieCuisine.UI
 
         private void OnGameStateChanged(GameEvents.GameStateChangedEvent evt)
         {
-            if (evt.NewState == GameState.MainMenu)
+            if (evt.NewState == GameState.MainMenu || evt.NewState == GameState.Map)
             {
                 // Map is now the main hub — show it and clear any stale gameplay canvases.
                 ShowAsHub();
@@ -700,24 +717,80 @@ namespace MamieCuisine.UI
 
         private void OnSettingsClicked()
         {
-            ShowSubScreen(_settingsScreen, "Settings_Canvas");
+            if (!ShowSubScreen(_settingsScreen, "Settings_Canvas"))
+                Debug.LogWarning("[CoteIvoireMapUI] Settings screen not found");
         }
 
         private void OnRecipeBookClicked()
         {
-            ShowSubScreen(_recipeBookScreen, "CahierRecettes_Canvas");
+            Debug.Log($"[CoteIvoireMapUI] Recipe book clicked. serializedRef={(_recipeBookScreen != null ? _recipeBookScreen.name : "NULL")}");
+
+            // Try finding by name directly
+            var go = FindInactiveByName("CahierRecettes_Canvas");
+            if (go == null) go = FindInactiveByName("Canvas_RecipeBook");
+
+            if (go != null)
+            {
+                Debug.Log($"[CoteIvoireMapUI] Found recipe book: '{go.name}', active={go.activeSelf}, scale={go.transform.localScale}");
+
+                // Fix scale if zero (scene bug)
+                if (go.transform.localScale == Vector3.zero)
+                    go.transform.localScale = Vector3.one;
+
+                go.SetActive(true);
+                go.SendMessage("Show", SendMessageOptions.DontRequireReceiver);
+
+                // Ensure canvas renders above the map
+                var canvas = go.GetComponent<Canvas>();
+                if (canvas != null)
+                {
+                    if (!canvas.enabled) canvas.enabled = true;
+                    if (canvas.sortingOrder <= 15) canvas.sortingOrder = 25;
+                }
+
+                // Ensure CanvasGroup is visible
+                var cg = go.GetComponent<CanvasGroup>();
+                if (cg != null)
+                {
+                    cg.alpha = 1f;
+                    cg.blocksRaycasts = true;
+                    cg.interactable = true;
+                }
+
+                Debug.Log($"[CoteIvoireMapUI] Recipe book shown: scale={go.transform.localScale}, canvas={canvas != null && canvas.enabled}, sortOrder={canvas?.sortingOrder}, cgAlpha={cg?.alpha}");
+            }
+            else
+            {
+                Debug.LogWarning("[CoteIvoireMapUI] Recipe book canvas not found in scene root objects");
+                // List all roots for debugging
+                foreach (var root in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+                {
+                    if (root.name.Contains("Cahier") || root.name.Contains("Recipe") || root.name.Contains("recette"))
+                        Debug.Log($"  Found potential: '{root.name}' active={root.activeSelf}");
+                }
+            }
         }
 
         private void OnShopClicked()
         {
-            ShowSubScreen(_shopScreen, "Canvas_RecipeBook"); // TODO: replace with actual Shop canvas name when created
+            if (!ShowSubScreen(_shopScreen, "Shop_Canvas"))
+            {
+                Debug.Log("[CoteIvoireMapUI] Shop screen not in scene yet — feature pending");
+            }
+        }
+
+        private void OnEventsClicked()
+        {
+            Debug.Log("[CoteIvoireMapUI] Events button clicked — feature pending");
         }
 
         private void OnDailyRewardClicked()
         {
-            // DailyReward is a popup, not a canvas — find by name
+            // Try to find any DailyReward popup in the scene
             var go = FindInactiveByName("DailyRewardPopup");
             if (go == null) go = FindInactiveByName("DailyReward_Canvas");
+            if (go == null) go = FindInactiveByName("DailyReward_Popup");
+
             if (go != null)
             {
                 go.SetActive(true);
@@ -725,36 +798,52 @@ namespace MamieCuisine.UI
             }
             else
             {
-                Debug.LogWarning("[CoteIvoireMapUI] DailyReward popup not found in scene");
+                Debug.Log("[CoteIvoireMapUI] Daily reward popup not in scene yet — feature pending");
             }
         }
 
         /// <summary>
         /// Shows a sub-screen. Tries the serialized reference first, falls back to finding by name.
         /// Activates the GameObject and sends "Show" message.
+        /// Returns true if the screen was found and shown.
         /// </summary>
-        private void ShowSubScreen(GameObject serializedRef, string fallbackName)
+        private bool ShowSubScreen(GameObject serializedRef, string fallbackName)
         {
             GameObject target = serializedRef;
 
-            // If serialized reference is null or inactive and not findable, search by name
             if (target == null)
                 target = FindInactiveByName(fallbackName);
 
             if (target != null)
             {
+                // Fix scale if zero (common scene bug)
+                if (target.transform.localScale == Vector3.zero)
+                    target.transform.localScale = Vector3.one;
+
                 target.SetActive(true);
                 target.SendMessage("Show", SendMessageOptions.DontRequireReceiver);
 
-                // Ensure the canvas sorting order is above the map
+                // Ensure canvas renders above the map
                 var canvas = target.GetComponent<Canvas>();
-                if (canvas != null && canvas.sortingOrder <= 15)
-                    canvas.sortingOrder = 25;
+                if (canvas != null)
+                {
+                    if (!canvas.enabled) canvas.enabled = true;
+                    if (canvas.sortingOrder <= 15) canvas.sortingOrder = 25;
+                }
+
+                // Ensure CanvasGroup is visible
+                var cg = target.GetComponent<CanvasGroup>();
+                if (cg != null)
+                {
+                    cg.alpha = 1f;
+                    cg.blocksRaycasts = true;
+                    cg.interactable = true;
+                }
+
+                return true;
             }
-            else
-            {
-                Debug.LogWarning($"[CoteIvoireMapUI] Sub-screen '{fallbackName}' not found");
-            }
+
+            return false;
         }
 
         /// <summary>
