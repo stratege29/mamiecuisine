@@ -34,6 +34,15 @@ namespace MamieCuisine.UI
         [SerializeField] private Image _backgroundImage;
         [SerializeField] private Image _dangerOverlay;
 
+        [Header("Drain Trail")]
+        [SerializeField] [Tooltip("Secondary fill image behind the main bar that shows where the fire was (drain ghost)")]
+        private Image _drainTrailImage;
+        [SerializeField] private Color _drainTrailColor = new Color(1f, 0.4f, 0.1f, 0.5f);
+        [SerializeField] [Tooltip("How fast the trail catches up to the actual fill (lower = slower trail)")]
+        private float _drainTrailSpeed = 1.5f;
+        [SerializeField] [Tooltip("Delay before trail starts catching up (seconds)")]
+        private float _drainTrailDelay = 0.3f;
+
         [Header("Zone Markers")]
         [SerializeField] private RectTransform _coldMarker;
         [SerializeField] private RectTransform _tepidMarker;
@@ -60,6 +69,11 @@ namespace MamieCuisine.UI
         [Header("Animation")]
         [SerializeField] private float _fillSpeed = 5f;
         [SerializeField] private float _dangerFlashSpeed = 3f;
+
+        [Header("Drain Pulse")]
+        [SerializeField] [Tooltip("Pulse the bar width when fire is actively draining")]
+        private float _drainPulseStrength = 0.04f;
+        [SerializeField] private float _drainPulseSpeed = 4f;
 
         [Header("Flame Animation")]
         [SerializeField] [Tooltip("Flame sprite to animate with sway effect")]
@@ -93,6 +107,15 @@ namespace MamieCuisine.UI
         private float _currentFillAmount;
         private Color _targetBarColor;
         private bool _isDangerFlashing;
+
+        // Drain trail state
+        private float _drainTrailFillAmount;
+        private float _drainTrailDelayTimer;
+        private float _previousTargetFill;
+
+        // Drain pulse state
+        private bool _isDraining;
+        private Vector3 _fillImageBaseScale = Vector3.one;
 
         // Sprint 10: Zone label animation
         private float _zoneLabelTimer;
@@ -136,6 +159,18 @@ namespace MamieCuisine.UI
                 _flameBasePos = _flameSprite.rectTransform.localPosition;
             }
 
+            // Initialize drain trail
+            if (_drainTrailImage != null)
+            {
+                _drainTrailImage.color = _drainTrailColor;
+                _drainTrailImage.fillAmount = 0f;
+                _drainTrailFillAmount = 0f;
+            }
+
+            // Cache fill image base scale for pulse
+            if (_fillImage != null)
+                _fillImageBaseScale = _fillImage.rectTransform.localScale;
+
             // Set initial display
             if (_multiplierText != null)
                 _multiplierText.text = "x1";
@@ -157,6 +192,48 @@ namespace MamieCuisine.UI
             {
                 _fillImage.fillAmount = _currentFillAmount;
                 _fillImage.color = Color.Lerp(_fillImage.color, _targetBarColor, Time.deltaTime * _fillSpeed);
+            }
+
+            // Drain trail: ghost bar that lags behind when fire drops
+            if (_drainTrailImage != null)
+            {
+                if (_drainTrailFillAmount > _currentFillAmount + 0.005f)
+                {
+                    // Trail is ahead of actual fill — show the drain
+                    _drainTrailDelayTimer -= Time.deltaTime;
+                    if (_drainTrailDelayTimer <= 0f)
+                    {
+                        _drainTrailFillAmount = Mathf.Lerp(_drainTrailFillAmount, _currentFillAmount, Time.deltaTime * _drainTrailSpeed);
+                    }
+                    _drainTrailImage.fillAmount = _drainTrailFillAmount;
+
+                    // Fade trail color based on gap size for emphasis
+                    float gap = _drainTrailFillAmount - _currentFillAmount;
+                    Color trailCol = _drainTrailColor;
+                    trailCol.a = Mathf.Lerp(0.3f, 0.7f, Mathf.Clamp01(gap * 5f));
+                    _drainTrailImage.color = trailCol;
+                }
+                else
+                {
+                    // Trail caught up — snap to current and hide
+                    _drainTrailFillAmount = _currentFillAmount;
+                    _drainTrailImage.fillAmount = _currentFillAmount;
+                    Color trailCol = _drainTrailColor;
+                    trailCol.a = 0f;
+                    _drainTrailImage.color = trailCol;
+                }
+            }
+
+            // Drain pulse: throb the bar when fire is actively decreasing
+            _isDraining = _targetFillAmount < _currentFillAmount - 0.01f;
+            if (_isDraining && _fillImage != null)
+            {
+                float pulse = 1f + Mathf.Sin(Time.time * _drainPulseSpeed) * _drainPulseStrength;
+                _fillImage.rectTransform.localScale = _fillImageBaseScale * pulse;
+            }
+            else if (_fillImage != null)
+            {
+                _fillImage.rectTransform.localScale = _fillImageBaseScale;
             }
 
             // Danger flash animation
@@ -200,13 +277,22 @@ namespace MamieCuisine.UI
                 }
             }
 
-            // Sprint 11: Flame sway animation
+            // Sprint 11: Flame sway animation + scale based on fire level
             if (_flameSprite != null)
             {
                 float swayOffset = Mathf.Sin(Time.time * _flameSwaySpeed) * _flameSwayAmount;
                 Vector3 newPos = _flameBasePos;
                 newPos.y += swayOffset;
                 _flameSprite.rectTransform.localPosition = newPos;
+
+                // Flame shrinks/grows with fire level (min 0.3 at empty, 1.0 at full)
+                float flameScale = Mathf.Lerp(0.3f, 1f, _currentFillAmount);
+                _flameSprite.rectTransform.localScale = Vector3.one * flameScale;
+
+                // Flame opacity drops when fire is very low
+                Color flameCol = _flameSprite.color;
+                flameCol.a = Mathf.Lerp(0.4f, 1f, _currentFillAmount);
+                _flameSprite.color = flameCol;
             }
         }
 
@@ -227,7 +313,20 @@ namespace MamieCuisine.UI
         /// </summary>
         private void OnFireGaugeChanged(GameEvents.FireGaugeChangedEvent evt)
         {
-            _targetFillAmount = evt.NormalizedValue;
+            float newTarget = evt.NormalizedValue;
+
+            // Drain trail: when fire drops, keep the trail at the old level
+            if (newTarget < _previousTargetFill - 0.005f && _drainTrailImage != null)
+            {
+                // Only reset trail position if trail already caught up
+                if (_drainTrailFillAmount <= _currentFillAmount + 0.01f)
+                {
+                    _drainTrailFillAmount = _currentFillAmount;
+                }
+                _drainTrailDelayTimer = _drainTrailDelay;
+            }
+            _previousTargetFill = newTarget;
+            _targetFillAmount = newTarget;
 
             // Determine bar color from zone
             _targetBarColor = GetColorForZone(evt.FireZone);

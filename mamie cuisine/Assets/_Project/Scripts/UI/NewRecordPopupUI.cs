@@ -1,6 +1,6 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
 
@@ -50,11 +50,7 @@ namespace MamieCuisine.UI
 
         #region Private State
 
-        private int _displayedScore;
-        private int _targetScore;
-        private float _climbTimer;
-        private bool _isClimbing;
-        private Coroutine _showCoroutine;
+        private Sequence _showSequence;
 
         #endregion
 
@@ -97,43 +93,7 @@ namespace MamieCuisine.UI
             {
                 _continueButton.onClick.RemoveListener(OnContinueClicked);
             }
-        }
-
-        private void Update()
-        {
-            if (!_isClimbing)
-            {
-                return;
-            }
-
-            // Lerp displayed score toward target score
-            _climbTimer += Time.deltaTime;
-            float normalizedTime = Mathf.Clamp01(_climbTimer / GameConstants.NEW_RECORD_CLIMB_DURATION);
-
-            _displayedScore = Mathf.RoundToInt(Mathf.Lerp(_displayedScore, _targetScore, normalizedTime));
-
-            // Update new score text
-            if (_newScoreText != null)
-            {
-                _newScoreText.text = _displayedScore.ToString();
-            }
-
-            // Stop climbing when complete
-            if (normalizedTime >= 1f)
-            {
-                _isClimbing = false;
-                _displayedScore = _targetScore;
-
-                if (_newScoreText != null)
-                {
-                    _newScoreText.text = _targetScore.ToString();
-                }
-
-                if (_enableDebugLogs)
-                {
-                    Debug.Log($"[NewRecordPopupUI] Score climb complete: {_targetScore}");
-                }
-            }
+            _showSequence?.Kill();
         }
 
         #endregion
@@ -161,33 +121,48 @@ namespace MamieCuisine.UI
         {
             // Set old score text
             if (_oldScoreText != null)
-            {
                 _oldScoreText.text = $"Ancien: {oldScore}";
-            }
-
-            // Initialize climb animation
-            _displayedScore = oldScore;
-            _targetScore = newScore;
-            _climbTimer = 0f;
-            _isClimbing = true;
 
             // Activate popup
             if (!gameObject.activeSelf)
-            {
                 gameObject.SetActive(true);
+
+            // Kill any running sequence
+            _showSequence?.Kill();
+            _showSequence = DOTween.Sequence();
+
+            // Panel scale-in (0 -> 1 with OutBack for bouncy feel)
+            if (_panelTransform != null)
+            {
+                _panelTransform.localScale = Vector3.zero;
+                _showSequence.Append(
+                    _panelTransform.DOScale(Vector3.one, GameConstants.POPUP_APPEAR_DURATION)
+                                   .SetEase(Ease.OutBack));
             }
 
-            // Start panel scale animation
-            if (_showCoroutine != null)
+            // Animated score counter: count up from oldScore to newScore
+            if (_newScoreText != null)
             {
-                StopCoroutine(_showCoroutine);
+                int displayed = oldScore;
+                _newScoreText.text = oldScore.ToString();
+                _showSequence.Append(
+                    DOTween.To(
+                            () => displayed,
+                            x =>
+                            {
+                                displayed = x;
+                                if (_newScoreText != null)
+                                    _newScoreText.text = x.ToString();
+                            },
+                            newScore,
+                            GameConstants.NEW_RECORD_CLIMB_DURATION)
+                           .SetEase(Ease.OutQuad));
             }
-            _showCoroutine = StartCoroutine(PanelScaleAnimation());
+
+            _showSequence.SetAutoKill(true);
 
             if (_enableDebugLogs)
-            {
                 Debug.Log($"[NewRecordPopupUI] Showing popup: Old={oldScore}, New={newScore}");
-            }
         }
 
         /// <summary>
@@ -195,20 +170,13 @@ namespace MamieCuisine.UI
         /// </summary>
         public void Hide()
         {
-            _isClimbing = false;
-
-            if (_showCoroutine != null)
-            {
-                StopCoroutine(_showCoroutine);
-                _showCoroutine = null;
-            }
+            _showSequence?.Kill();
+            _showSequence = null;
 
             gameObject.SetActive(false);
 
             if (_enableDebugLogs)
-            {
                 Debug.Log("[NewRecordPopupUI] Popup hidden");
-            }
         }
 
         #endregion
@@ -226,43 +194,6 @@ namespace MamieCuisine.UI
             }
 
             Hide();
-        }
-
-        #endregion
-
-        #region Helper Methods
-
-        /// <summary>
-        /// Panel scale animation coroutine.
-        /// Scales panel from 0 to 1.
-        /// </summary>
-        private IEnumerator PanelScaleAnimation()
-        {
-            if (_panelTransform == null)
-            {
-                yield break;
-            }
-
-            // Reset panel scale to 0
-            _panelTransform.localScale = Vector3.zero;
-
-            // Scale from 0 to 1
-            float duration = GameConstants.POPUP_APPEAR_DURATION;
-            float timer = 0f;
-
-            while (timer < duration)
-            {
-                timer += Time.deltaTime;
-                float t = timer / duration;
-                float scale = Mathf.Lerp(0f, 1f, t);
-                _panelTransform.localScale = Vector3.one * scale;
-                yield return null;
-            }
-
-            // Final scale
-            _panelTransform.localScale = Vector3.one;
-
-            _showCoroutine = null;
         }
 
         #endregion

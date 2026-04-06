@@ -292,7 +292,12 @@ namespace MamieCuisine.Gameplay
         {
             _scaleTween?.Kill();
             transform.localScale = _baseScale;
-            _scaleTween = transform.DOPunchScale(_baseScale * 0.15f, 0.3f, 1, 0.5f).SetAutoKill(true);
+            var seq = DOTween.Sequence();
+            seq.Append(transform.DOScale(_baseScale * 1.15f, 0.15f).SetEase(Ease.OutQuad));
+            seq.Append(transform.DOScale(_baseScale, 0.15f).SetEase(Ease.OutBounce));
+            seq.OnKill(() => transform.localScale = _baseScale);
+            seq.SetAutoKill(true);
+            _scaleTween = seq;
         }
 
         /// <summary>

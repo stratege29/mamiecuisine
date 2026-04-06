@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Economy;
 
@@ -36,8 +37,7 @@ namespace MamieCuisine.UI
         #region Private State
 
         private int _displayedBalance;
-        private int _targetBalance;
-        private float _animTimer;
+        private Tweener _counterTween;
 
         #endregion
 
@@ -74,26 +74,6 @@ namespace MamieCuisine.UI
                 _deltaFlashText.gameObject.SetActive(false);
         }
 
-        private void Update()
-        {
-            // Lerp displayed balance toward target
-            if (_displayedBalance != _targetBalance)
-            {
-                int previousDisplayed = _displayedBalance;
-
-                // Move toward target value
-                float delta = _targetBalance - _displayedBalance;
-                float step = Mathf.Sign(delta) * Mathf.Max(1f, Mathf.Abs(delta) * Time.deltaTime * 5f);
-                _displayedBalance = (int)Mathf.MoveTowards(_displayedBalance, _targetBalance, Mathf.Abs(step));
-
-                // Update text only when value changes (avoid constant string allocations)
-                if (_displayedBalance != previousDisplayed && _balanceText != null)
-                {
-                    _balanceText.text = $"{_displayedBalance}";
-                }
-            }
-        }
-
         #endregion
 
         #region Event Handlers
@@ -103,8 +83,23 @@ namespace MamieCuisine.UI
         /// </summary>
         private void OnCaurisChanged(GameEvents.CaurisChangedEvent evt)
         {
-            // Set target balance for animated counter
-            _targetBalance = evt.NewBalance;
+            // Animate counter from current displayed value to new balance via DOTween
+            int startValue = _displayedBalance;
+            int endValue = evt.NewBalance;
+
+            _counterTween?.Kill();
+            _counterTween = DOTween.To(
+                    () => startValue,
+                    x =>
+                    {
+                        _displayedBalance = x;
+                        if (_balanceText != null)
+                            _balanceText.text = $"{x}";
+                    },
+                    endValue,
+                    0.5f)
+                .SetEase(Ease.OutQuad)
+                .SetAutoKill(true);
 
             // Show delta flash text if there's a change
             if (evt.Delta != 0 && _deltaFlashText != null)
@@ -131,8 +126,8 @@ namespace MamieCuisine.UI
         /// </summary>
         private void RefreshDisplay()
         {
+            _counterTween?.Kill();
             _displayedBalance = CaurisManager.Balance;
-            _targetBalance = CaurisManager.Balance;
 
             if (_balanceText != null)
             {

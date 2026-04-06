@@ -10,15 +10,17 @@ namespace MamieCuisine.Social
     {
         private const string APP_LINK = "https://play.google.com/store/apps/details?id=com.mamiecuisine.game";
         private const string APP_NAME = "Mamie Cuisine";
+        private const string SHARE_BASE_URL = "https://api.mamiecuisine.com/share";
 
         /// <summary>
         /// Share a friend invitation via WhatsApp with friend code.
         /// </summary>
         public static void ShareInvitationWhatsApp(string friendCode)
         {
+            string ogLink = $"{SHARE_BASE_URL}/invite?code={friendCode}";
             string message = $"Rejoins-moi sur {APP_NAME} ! \U0001F469\u200D\U0001F373\n" +
                              $"Utilise mon code ami : {friendCode}\n" +
-                             $"Telecharge le jeu ici : {APP_LINK}";
+                             $"{ogLink}";
             OpenWhatsApp(message);
         }
 
@@ -28,9 +30,11 @@ namespace MamieCuisine.Social
         public static void ShareVictoryWhatsApp(string dishName, int score, int stars)
         {
             string starEmojis = new string('\u2B50', stars);
+            string encodedDish = UnityEngine.Networking.UnityWebRequest.EscapeURL(dishName);
+            string ogLink = $"{SHARE_BASE_URL}/victory?dish={encodedDish}&score={score}&stars={stars}";
             string message = $"Je viens de preparer un(e) {dishName} dans {APP_NAME} ! {starEmojis}\n" +
                              $"Score : {score} points\n" +
-                             $"Tu peux faire mieux ? Telecharge le jeu : {APP_LINK}";
+                             $"Tu peux faire mieux ? {ogLink}";
             OpenWhatsApp(message);
         }
 

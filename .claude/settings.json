@@ -43,7 +43,36 @@
       "Bash(1 __NEW_LINE_2c463a38f94af2e0__ echo \"\")",
       "Bash(TOKEN=\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1YTNmZTNhMy0yY2I5LTQzZTgtYTAyMS0wZjljYWEwYjEwMWUiLCJmaXJlYmFzZV91aWQiOiJndWVzdF8xNzc0Nzk4OTY3OTA5X3FmY2l5bCIsImF1dGhfcHJvdmlkZXIiOiJndWVzdCIsImlhdCI6MTc3NDc5ODk2NywiZXhwIjoxNzc1NDAzNzY3fQ.zn-nHOhJm3z6oIcwRDeRHhv9ZrOEg2encparEd1zdhI\" __NEW_LINE_f728c5b232c19a81__ echo \"=== END GAME \\(3 stars, win\\) ===\")",
       "Bash(curl -s -X POST http://localhost:3000/api/v1/game/end -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" -d '{\"\"\"\"session_id\"\"\"\": \"\"\"\"60b03745-47c8-4a23-afd2-d84f47a04dae\"\"\"\", \"\"\"\"kitchen_score\"\"\"\": 3500, \"\"\"\"stars_earned\"\"\"\": 3, \"\"\"\"dishes_produced\"\"\"\": 5, \"\"\"\"status\"\"\"\": \"\"\"\"completed\"\"\"\"}')",
-      "Bash(1 __NEW_LINE_f728c5b232c19a81__ echo \"\")"
+      "Bash(1 __NEW_LINE_f728c5b232c19a81__ echo \"\")",
+      "Bash(psql --version)",
+      "Bash(redis-cli --version)",
+      "Bash(brew services:*)",
+      "Bash(redis-cli ping:*)",
+      "Bash(psql -l)",
+      "Bash(psql postgres:*)",
+      "Bash(timeout 15 npm run start)",
+      "Bash(node -e \":*)",
+      "Bash(ps -p 30812 -o pid,command)",
+      "Bash(./scripts/verify-sprint-15.sh)",
+      "Bash(npm run:*)",
+      "Bash(redis-cli FLUSHALL)",
+      "Read(//private/tmp/**)",
+      "Bash(unzip -l /tmp/firebase_unity_sdk.zip)",
+      "Bash(cd /Users/arnaudkossea/development/Mamie cuisine/backend/src)",
+      "Bash(find '/Users/arnaudkossea/development/Mamie cuisine' -maxdepth 2 -type f \\\\\\(-name *.xlsx -o -name *.csv -o -name *spreadsheet* -o -name *balance* \\\\\\))",
+      "Bash(xargs -I {} basename {} .asset)",
+      "Bash(2)",
+      "Bash(mv \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/Editor/$f\" \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Editor/$f\")",
+      "Bash(mv \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/Editor/$f.meta\" \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Editor/$f.meta\")",
+      "Bash(unzip -o firebase_unity_sdk.zip \"firebase_unity_sdk/FirebaseMessaging.unitypackage\")",
+      "Bash(mkdir -p firebase_extract)",
+      "Bash(jar xf:*)",
+      "Bash(ditto -x -k firebase_unity_sdk.zip firebase_extract)",
+      "Bash(xargs -I {} basename {} .meta)"
+    ],
+    "additionalDirectories": [
+      "/private/tmp",
+      "/private/tmp/firebase_unity_sdk"
     ]
   }
 }

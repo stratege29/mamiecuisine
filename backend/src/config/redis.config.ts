@@ -29,4 +29,8 @@ export const REDIS_KEYS = {
   VIP_WEEKLY: (playerId: string, week: string) => `vip:weekly:${playerId}:${week}`,
   CINETPAY_PENDING: (transactionId: string) => `cinetpay:pending:${transactionId}`,
   AD_INTERSTITIAL_COOLDOWN: (playerId: string) => `ad:interstitial:${playerId}`,
+  // Paystack (Sprint 17)
+  PAYSTACK_PENDING: (reference: string) => `paystack:pending:${reference}`,
+  // Ad tracking (Sprint 17)
+  AD_IMPRESSION: (playerId: string, date: string) => `ad:impressions:${playerId}:${date}`,
 };

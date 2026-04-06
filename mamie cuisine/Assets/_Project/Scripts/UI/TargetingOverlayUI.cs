@@ -20,8 +20,6 @@ namespace MamieCuisine.UI
         [SerializeField] private float _timeoutSeconds = 15f;
 
         private System.Action _onCancel;
-        private float _timer;
-        private bool _isActive;
         private GridController _gridController;
 
         private void Awake()
@@ -51,18 +49,7 @@ namespace MamieCuisine.UI
         {
             GameEvents.Unsubscribe<GameEvents.TargetingModeEnteredEvent>(OnTargetingEntered);
             GameEvents.Unsubscribe<GameEvents.TargetingModeExitedEvent>(OnTargetingExited);
-        }
-
-        private void Update()
-        {
-            if (!_isActive) return;
-
-            _timer -= Time.deltaTime;
-            if (_timer <= 0f)
-            {
-                // Auto-cancel on timeout
-                OnCancelClicked();
-            }
+            CancelInvoke(nameof(OnCancelClicked));
         }
 
         private void OnTargetingEntered(GameEvents.TargetingModeEnteredEvent evt)
@@ -81,9 +68,6 @@ namespace MamieCuisine.UI
 
         public void Show(string instruction)
         {
-            _isActive = true;
-            _timer = _timeoutSeconds;
-
             if (_instructionText != null)
                 _instructionText.text = instruction;
 
@@ -91,11 +75,15 @@ namespace MamieCuisine.UI
                 _overlayRoot.SetActive(true);
 
             gameObject.SetActive(true);
+
+            // Schedule auto-cancel via Invoke - no per-frame Update() needed
+            CancelInvoke(nameof(OnCancelClicked));
+            Invoke(nameof(OnCancelClicked), _timeoutSeconds);
         }
 
         public void Hide()
         {
-            _isActive = false;
+            CancelInvoke(nameof(OnCancelClicked));
 
             if (_overlayRoot != null)
                 _overlayRoot.SetActive(false);

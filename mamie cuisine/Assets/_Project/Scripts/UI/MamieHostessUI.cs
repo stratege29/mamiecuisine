@@ -26,7 +26,7 @@ namespace MamieCuisine.UI
     /// - Auto-skip after HOSTESS_SCREEN_DURATION seconds
     /// - Skippable at any time by tap
     /// </summary>
-    public class MamieHostessUI : MonoBehaviour
+    public class MamieHostessUI : MonoBehaviour, IMamieHostess
     {
         #region Serialized Fields
 
@@ -67,6 +67,7 @@ namespace MamieCuisine.UI
 
         #region Private State
 
+        private SO_DishData _currentDish;
         private Action _onComplete;
         private Coroutine _typingCoroutine;
         private Coroutine _autoSkipCoroutine;
@@ -103,13 +104,38 @@ namespace MamieCuisine.UI
         #region Public API
 
         /// <summary>
+        /// Sets the current dish so dish-specific dialogues take priority over
+        /// generic Mamie lines. Pass null to clear.
+        /// </summary>
+        public void SetCurrentDish(SO_DishData dish)
+        {
+            _currentDish = dish;
+        }
+
+        /// <summary>
+        /// Picks a dish-specific line first, falls back to a generic Mamie line,
+        /// then to the provided default.
+        /// </summary>
+        private string PickLine(System.Collections.Generic.List<string> dishLines,
+                                System.Collections.Generic.List<string> mamieLines,
+                                string fallback)
+        {
+            string line = SO_DishData.PickRandom(dishLines);
+            if (!string.IsNullOrEmpty(line)) return line;
+            if (mamieLines != null && mamieLines.Count > 0)
+                return mamieLines[UnityEngine.Random.Range(0, mamieLines.Count)];
+            return fallback;
+        }
+
+        /// <summary>
         /// Shows the pre-market hostess screen.
         /// </summary>
         public void ShowPreMarket(SO_MamieData mamie, string dishName, Action onComplete)
         {
-            string dialogue = mamie.preMarketDialogues.Count > 0
-                ? mamie.preMarketDialogues[UnityEngine.Random.Range(0, mamie.preMarketDialogues.Count)]
-                : $"Aujourd'hui on fait du {dishName} ! Va me chercher ca au marche !";
+            string dialogue = PickLine(
+                _currentDish != null ? _currentDish.preMarketDialogues : null,
+                mamie != null ? mamie.preMarketDialogues : null,
+                $"Aujourd'hui on fait du {dishName} ! Va me chercher ca au marche !");
 
             ShowScreen(mamie, dialogue, dishName, _talkingSprite, onComplete);
         }
@@ -119,15 +145,25 @@ namespace MamieCuisine.UI
         /// </summary>
         public void ShowPreKitchen(SO_MamieData mamie, string basketQuality, Action onComplete)
         {
-            string dialogue = mamie.GetBasketDialogue(basketQuality);
+            string fallback = basketQuality switch
+            {
+                "Good" => "Bon panier ! On va faire un bon plat !",
+                "Poor" => "T'as pas beaucoup d'ingredients mais on va se debrouiller...",
+                _ => "Voyons voir ce que tu as ramene..."
+            };
+
+            string dialogue = PickLine(
+                _currentDish != null ? _currentDish.GetBasketDialogues(basketQuality) : null,
+                null,
+                null);
+
+            if (string.IsNullOrEmpty(dialogue) && mamie != null)
+            {
+                dialogue = mamie.GetBasketDialogue(basketQuality);
+            }
             if (string.IsNullOrEmpty(dialogue))
             {
-                dialogue = basketQuality switch
-                {
-                    "Good" => "Bon panier ! On va faire un bon plat !",
-                    "Poor" => "T'as pas beaucoup d'ingredients mais on va se debrouiller...",
-                    _ => "Voyons voir ce que tu as ramene..."
-                };
+                dialogue = fallback;
             }
 
             ShowScreen(mamie, dialogue, $"Panier: {basketQuality}", _talkingSprite, onComplete);
@@ -144,21 +180,24 @@ namespace MamieCuisine.UI
             switch (stars)
             {
                 case 3:
-                    dialogue = mamie.victory3StarDialogues.Count > 0
-                        ? mamie.victory3StarDialogues[UnityEngine.Random.Range(0, mamie.victory3StarDialogues.Count)]
-                        : "Mon petit(e) est devenu(e) chef !";
+                    dialogue = PickLine(
+                        _currentDish != null ? _currentDish.victory3StarDialogues : null,
+                        mamie != null ? mamie.victory3StarDialogues : null,
+                        "Mon petit(e) est devenu(e) chef !");
                     pose = _danceSprite;
                     break;
                 case 2:
-                    dialogue = mamie.victory2StarDialogues.Count > 0
-                        ? mamie.victory2StarDialogues[UnityEngine.Random.Range(0, mamie.victory2StarDialogues.Count)]
-                        : "Pas mal du tout !";
+                    dialogue = PickLine(
+                        _currentDish != null ? _currentDish.victory2StarDialogues : null,
+                        mamie != null ? mamie.victory2StarDialogues : null,
+                        "Pas mal du tout !");
                     pose = _smileSprite;
                     break;
                 default:
-                    dialogue = mamie.victory1StarDialogues.Count > 0
-                        ? mamie.victory1StarDialogues[UnityEngine.Random.Range(0, mamie.victory1StarDialogues.Count)]
-                        : "C'est passable...";
+                    dialogue = PickLine(
+                        _currentDish != null ? _currentDish.victory1StarDialogues : null,
+                        mamie != null ? mamie.victory1StarDialogues : null,
+                        "C'est passable...");
                     pose = _moueSprite;
                     break;
             }
@@ -171,9 +210,10 @@ namespace MamieCuisine.UI
         /// </summary>
         public void ShowDefeat(SO_MamieData mamie, Action onComplete)
         {
-            string dialogue = mamie.defeatDialogues.Count > 0
-                ? mamie.defeatDialogues[UnityEngine.Random.Range(0, mamie.defeatDialogues.Count)]
-                : "Ca va aller, on recommence !";
+            string dialogue = PickLine(
+                _currentDish != null ? _currentDish.defeatDialogues : null,
+                mamie != null ? mamie.defeatDialogues : null,
+                "Ca va aller, on recommence !");
 
             ShowScreen(mamie, dialogue, "", _moueSprite, onComplete);
         }
@@ -323,6 +363,19 @@ namespace MamieCuisine.UI
                 _tapToContinueIndicator.SetActive(false);
             }
 
+            // Ensure the parent Canvas component is enabled (MainMenuUI may have disabled it)
+            var parentCanvas = GetComponent<Canvas>();
+            if (parentCanvas != null)
+                parentCanvas.enabled = true;
+
+            // Restore CanvasGroup on the root canvas if it was zeroed by HideGameplayCanvases
+            var rootCG = GetComponent<CanvasGroup>();
+            if (rootCG != null)
+            {
+                rootCG.alpha = 1f;
+                rootCG.blocksRaycasts = true;
+            }
+
             // Show panel with fade-in
             if (_hostessPanel != null)
             {
@@ -356,6 +409,7 @@ namespace MamieCuisine.UI
 
         private void OnScreenTapped()
         {
+            Debug.Log($"[MamieHostessUI] Screen tapped. _isTyping={_isTyping}");
             if (_isTyping)
             {
                 // Skip typing, show full text
@@ -444,13 +498,9 @@ namespace MamieCuisine.UI
             // Hide subtitle
             GameEvents.Publish(new GameEvents.SubtitleEvent { Show = false });
 
+            Debug.Log($"[MamieHostessUI] FadeOut complete. Invoking _onComplete={_onComplete != null}");
             _onComplete?.Invoke();
             _onComplete = null;
-
-            if (_enableDebugLogs)
-            {
-                Debug.Log("[MamieHostessUI] Screen completed.");
-            }
         }
 
         /// <summary>
@@ -534,14 +584,14 @@ namespace MamieCuisine.UI
         private MamieLive2DController.Emotion MapSpriteToLive2DEmotion(Sprite pose)
         {
             if (pose == _moueSprite)
-                return MamieLive2DController.Emotion.Sad;
+                return MamieLive2DController.Emotion.Disappointed;
             if (pose == _smileSprite)
                 return MamieLive2DController.Emotion.Happy;
             if (pose == _danceSprite)
-                return MamieLive2DController.Emotion.Happy;
+                return MamieLive2DController.Emotion.Laughing;
             if (pose == _talkingSprite)
-                return MamieLive2DController.Emotion.Idle;
-            return MamieLive2DController.Emotion.Idle;
+                return MamieLive2DController.Emotion.Neutral;
+            return MamieLive2DController.Emotion.Neutral;
         }
 
         #endregion

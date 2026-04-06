@@ -133,7 +133,7 @@ namespace MamieCuisine.Core
     /// Fillers are non-recipe tiles that fill empty spaces and provide bonus effects when matched.
     ///
     /// Types: Charbon (fire boost), Maggi (score x2), Piment (timed multiplier),
-    ///        Eau (area clear fillers), Ustensile (neutral points).
+    ///        Eau (area clear fillers), Ustensile (horizontal compaction).
     /// </summary>
     public interface IFiller : IMatchable
     {
@@ -276,6 +276,29 @@ namespace MamieCuisine.Core
         /// </summary>
         /// <param name="jsonData">The JSON string to deserialize.</param>
         void LoadData(string jsonData);
+    }
+
+    #endregion
+
+    #region Hostess Interface
+
+    /// <summary>
+    /// Interface for the Mamie hostess screen, allowing Gameplay to call UI
+    /// without a direct assembly reference to MamieCuisine.UI.
+    /// </summary>
+    public interface IMamieHostess
+    {
+        /// <summary>
+        /// Sets the current dish so dish-specific dialogues take priority over
+        /// generic Mamie lines. Pass null to clear and use only generic lines.
+        /// </summary>
+        void SetCurrentDish(Data.SO_DishData dish);
+
+        void ShowPreMarket(Data.SO_MamieData mamie, string dishName, System.Action onComplete);
+        void ShowPreKitchen(Data.SO_MamieData mamie, string basketQuality, System.Action onComplete);
+        void ShowPostKitchen(Data.SO_MamieData mamie, int stars, System.Action onComplete);
+        void ShowDefeat(Data.SO_MamieData mamie, System.Action onComplete);
+        void Hide();
     }
 
     #endregion

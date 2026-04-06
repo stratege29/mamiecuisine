@@ -607,16 +607,61 @@ namespace MamieCuisine.Core
         /// <summary>
         /// Fired when a tutorial step changes (shown, advanced, or completed).
         /// Published by: TutorialManager
-        /// Consumed by: TutorialOverlayUI, SwipeInputManager (to block/allow input).
+        /// Consumed by: TutorialOverlayUI, TutorialInputGate, SpotlightController.
         /// </summary>
         public struct TutorialStepChangedEvent
         {
             /// <summary>Index of the current tutorial step (0-based). -1 when tutorial ends.</summary>
             public int StepIndex;
-            /// <summary>Message text to display for this step.</summary>
+            /// <summary>Message text to display for this step (Mamie dialogue).</summary>
             public string StepMessage;
             /// <summary>Whether this is the last step in the current sequence.</summary>
             public bool IsLastStep;
+            /// <summary>ID of the RectTransform to spotlight. Empty = no specific target.</summary>
+            public string TargetId;
+            /// <summary>Show animated hand pointer on the target.</summary>
+            public bool ShowPointer;
+            /// <summary>Block input outside the spotlighted target.</summary>
+            public bool BlockInputOutsideTarget;
+            /// <summary>Where to position the tutorial text relative to the target.</summary>
+            public int TextPosition; // 0=Auto, 1=Top, 2=Bottom, 3=Center
+            /// <summary>Required action to advance: 0=None, 1=Tap, 2=Swipe, 3=WaitForMatch.</summary>
+            public int RequiredAction;
+        }
+
+        /// <summary>
+        /// Fired when the player requests to skip the tutorial (skip button).
+        /// Published by: TutorialOverlayUI
+        /// Consumed by: TutorialManager
+        /// </summary>
+        public struct TutorialSkipRequestedEvent { }
+
+        /// <summary>
+        /// Fired when the player taps the tutorial overlay to advance.
+        /// Published by: TutorialOverlayUI
+        /// Consumed by: TutorialManager
+        /// </summary>
+        public struct TutorialTapEvent { }
+
+        /// <summary>
+        /// Fired when the tutorial enters/leaves a state that should pause gameplay timers
+        /// (e.g. fire gauge). Published by TutorialManager.
+        /// Consumed by: FireGaugeManager (via KitchenGameManager).
+        /// </summary>
+        public struct TutorialPauseEvent
+        {
+            /// <summary>True = pause gameplay timers, False = resume.</summary>
+            public bool IsPaused;
+        }
+
+        /// <summary>
+        /// Fired by TutorialManager to request a full kitchen grid reset (re-apply tutorial layout).
+        /// Used between filler tutorial steps so each lesson starts from a clean, hand-authored cluster
+        /// regardless of cascades from the previous match.
+        /// Consumed by: KitchenGameManager.
+        /// </summary>
+        public struct TutorialGridResetRequestedEvent
+        {
         }
 
         #endregion
@@ -1159,6 +1204,54 @@ namespace MamieCuisine.Core
             public string ChallengerName;
         }
 
+        /// <summary>
+        /// Fired when a challenge is completed (with score comparison and reward).
+        /// Published by: ChallengeManager
+        /// Consumed by: ChallengePopupUI.
+        /// </summary>
+        public struct ChallengeCompletedEvent
+        {
+            public bool Won;
+            public int PlayerScore;
+            public int ChallengerScore;
+            public string ChallengerName;
+            public int RewardCauris;
+        }
+
+        /// <summary>
+        /// Fired when an FCM push notification is received while app is open.
+        /// Published by: PushNotificationManager
+        /// Consumed by: FriendsScreenUI, ChallengePopupUI, LeaderboardScreenUI.
+        /// </summary>
+        public struct PushNotificationReceivedEvent
+        {
+            public string Type;
+            public string Title;
+            public string Body;
+            public string Screen;
+        }
+
+        /// <summary>
+        /// Fired when the player's leaderboard rank changes (surpassed by another player).
+        /// Published by: PushNotificationManager
+        /// Consumed by: LeaderboardScreenUI.
+        /// </summary>
+        public struct RankSurpassedEvent
+        {
+            public string SurpasserName;
+            public int NewRank;
+        }
+
+        /// <summary>
+        /// Fired when pending life gifts count changes (for HUD badge).
+        /// Published by: LifeGiftManager
+        /// Consumed by: MapHudUI (life badge).
+        /// </summary>
+        public struct PendingLivesCountChangedEvent
+        {
+            public int Count;
+        }
+
         #endregion
 
         #region Sprint 17 - Monetisation Events
@@ -1197,6 +1290,13 @@ namespace MamieCuisine.Core
             public string RewardType;
             public int Amount;
         }
+
+        /// <summary>
+        /// Fired when the player watches a rewarded ad for free ingredients during kitchen.
+        /// Published by: AdManager (when reward type is Ingredients)
+        /// Consumed by: KitchenGameManager (inject ingredients on grid).
+        /// </summary>
+        public struct AdRewardIngredientsEvent { }
 
         /// <summary>
         /// Fired when an interstitial ad finishes showing.
@@ -1395,6 +1495,32 @@ namespace MamieCuisine.Core
         /// DailyRewardPopupUI subscribes and shows the popup.
         /// </summary>
         public struct DailyRewardRequestEvent { }
+
+        #endregion
+
+        #region Performance & Adaptive Quality Events
+
+        /// <summary>
+        /// Fired when the adaptive quality tier changes at runtime due to FPS monitoring.
+        /// Published by: AdaptiveQualityManager
+        /// Consumed by: VFXPoolManager (particle multiplier), FeedbackOrchestrator (shake intensity),
+        ///              AudioManager (reduce concurrent SFX), UIManager (toggle post-process indicators).
+        /// </summary>
+        public struct AdaptiveQualityChangedEvent
+        {
+            /// <summary>Previous quality tier (0=Low, 1=Medium, 2=High).</summary>
+            public int PreviousTier;
+            /// <summary>New quality tier (0=Low, 1=Medium, 2=High).</summary>
+            public int NewTier;
+            /// <summary>New particle count multiplier (0.25, 0.5, or 1.0).</summary>
+            public float ParticleMultiplier;
+            /// <summary>New camera shake intensity multiplier (0.25, 0.6, or 1.0).</summary>
+            public float ShakeMultiplier;
+            /// <summary>Whether post-processing effects should be enabled.</summary>
+            public bool PostProcessEnabled;
+            /// <summary>Whether shadows should be rendered.</summary>
+            public bool ShadowsEnabled;
+        }
 
         #endregion
 

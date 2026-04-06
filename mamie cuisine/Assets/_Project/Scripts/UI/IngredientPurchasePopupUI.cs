@@ -9,17 +9,32 @@ using MamieCuisine.Utils;
 namespace MamieCuisine.UI
 {
     /// <summary>
+    /// Result of the ingredient purchase popup interaction.
+    /// </summary>
+    public enum IngredientPopupResult
+    {
+        Decline = 0,
+        Buy = 1,
+        WatchAd = 2
+    }
+
+    /// <summary>
     /// Popup shown during kitchen when a recipe deadlock is detected
     /// (no recipe match possible because ingredient types are missing from the grid).
-    /// Offers the player a choice: buy missing ingredients with cauris, or continue
-    /// without (filler matches only, will likely lose to fire).
+    /// Offers the player three choices:
+    ///   1. Watch a rewarded ad for free ingredients (limited to KITCHEN_MAX_AD_WATCHES per level)
+    ///   2. Buy missing ingredients with cauris
+    ///   3. Continue without (filler matches only, will likely lose to fire)
     ///
     /// Setup:
     /// - Attach to a popup GameObject under the Kitchen HUD canvas
     /// - Assign buttons and labels in Inspector
-    /// - Configured via SendMessage pattern (same as DerniereChancePopupUI):
-    ///   1. BroadcastMessage("Configure", Action&lt;bool&gt;) — sets the callback
-    ///   2. BroadcastMessage("SetPurchaseInfo", object[]{List&lt;TileType&gt;, int}) — sets display data
+    /// - Configured via SendMessage pattern:
+    ///   1. BroadcastMessage("Configure", Action&lt;int&gt;) — sets the callback (int = IngredientPopupResult)
+    ///   2. BroadcastMessage("SetPurchaseInfo", object[]) — sets display data
+    ///      object[0] = List&lt;TileType&gt; missingTypes
+    ///      object[1] = int cost
+    ///      object[2] = bool canWatchAd
     /// </summary>
     public class IngredientPurchasePopupUI : MonoBehaviour
     {
@@ -35,6 +50,13 @@ namespace MamieCuisine.UI
         [SerializeField] [Tooltip("Text showing current cauris balance")]
         private Text _balanceText;
 
+        [Header("Buttons")]
+        [SerializeField] [Tooltip("'Regarder une pub' button - watch ad for free ingredients")]
+        private Button _watchAdButton;
+
+        [SerializeField] [Tooltip("Text on the watch ad button")]
+        private Text _watchAdButtonText;
+
         [SerializeField] [Tooltip("'Acheter' button - purchase ingredients")]
         private Button _buyButton;
 
@@ -48,7 +70,7 @@ namespace MamieCuisine.UI
 
         #region Private State
 
-        private Action<bool> _onResult;
+        private Action<int> _onResult;
 
         #endregion
 
@@ -56,17 +78,18 @@ namespace MamieCuisine.UI
 
         private void Awake()
         {
+            if (_watchAdButton != null)
+                _watchAdButton.onClick.AddListener(OnWatchAdClicked);
             if (_buyButton != null)
                 _buyButton.onClick.AddListener(OnBuyClicked);
             if (_declineButton != null)
                 _declineButton.onClick.AddListener(OnDeclineClicked);
-
-            // Don't self-deactivate here — the popup starts inactive in the scene
-            // and is activated by KitchenGameManager when needed.
         }
 
         private void OnDestroy()
         {
+            if (_watchAdButton != null)
+                _watchAdButton.onClick.RemoveListener(OnWatchAdClicked);
             if (_buyButton != null)
                 _buyButton.onClick.RemoveListener(OnBuyClicked);
             if (_declineButton != null)
@@ -79,24 +102,28 @@ namespace MamieCuisine.UI
 
         /// <summary>
         /// Sets the callback for the purchase decision.
-        /// Called via BroadcastMessage("Configure", Action&lt;bool&gt;) from KitchenGameManager.
+        /// Called via BroadcastMessage("Configure", Action&lt;int&gt;) from KitchenGameManager.
+        /// Result int maps to IngredientPopupResult enum.
         /// </summary>
-        public void Configure(Action<bool> onResult)
+        public void Configure(Action<int> onResult)
         {
             _onResult = onResult;
         }
 
         /// <summary>
-        /// Sets the display info: missing ingredient types and cost.
+        /// Sets the display info: missing ingredient types, cost, and ad availability.
         /// Called via BroadcastMessage("SetPurchaseInfo", object[]) from KitchenGameManager.
-        /// object[0] = List&lt;TileType&gt; missingTypes, object[1] = int cost
+        /// object[0] = List&lt;TileType&gt; missingTypes
+        /// object[1] = int cost
+        /// object[2] = bool canWatchAd (has ad watches remaining and ad is loaded)
         /// </summary>
         public void SetPurchaseInfo(object[] args)
         {
-            if (args == null || args.Length < 2) return;
+            if (args == null || args.Length < 3) return;
 
             var missingTypes = args[0] as List<TileType>;
             int cost = (int)args[1];
+            bool canWatchAd = (bool)args[2];
 
             if (_titleText != null)
                 _titleText.text = "Ingredients manquants !";
@@ -120,6 +147,17 @@ namespace MamieCuisine.UI
             if (_balanceText != null)
                 _balanceText.text = $"Solde : {CaurisManager.Balance} cauris";
 
+            // Watch ad button: shown first as the free option
+            if (_watchAdButton != null)
+            {
+                _watchAdButton.gameObject.SetActive(canWatchAd);
+                _watchAdButton.interactable = canWatchAd;
+            }
+
+            if (_watchAdButtonText != null)
+                _watchAdButtonText.text = $"Regarder une pub ({GameConstants.KITCHEN_AD_INGREDIENT_COUNT} gratuits)";
+
+            // Buy button
             if (_buyButton != null)
                 _buyButton.interactable = canAfford;
 
@@ -141,16 +179,22 @@ namespace MamieCuisine.UI
 
         #region Button Handlers
 
+        private void OnWatchAdClicked()
+        {
+            gameObject.SetActive(false);
+            _onResult?.Invoke((int)IngredientPopupResult.WatchAd);
+        }
+
         private void OnBuyClicked()
         {
             gameObject.SetActive(false);
-            _onResult?.Invoke(true);
+            _onResult?.Invoke((int)IngredientPopupResult.Buy);
         }
 
         private void OnDeclineClicked()
         {
             gameObject.SetActive(false);
-            _onResult?.Invoke(false);
+            _onResult?.Invoke((int)IngredientPopupResult.Decline);
         }
 
         #endregion

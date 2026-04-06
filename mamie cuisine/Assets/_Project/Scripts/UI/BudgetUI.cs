@@ -22,12 +22,9 @@ namespace MamieCuisine.UI
         [SerializeField] private Color _criticalColor = Color.red;
         [SerializeField] private float _lowThreshold = 0.3f; // 30%
         [SerializeField] private float _criticalThreshold = 0.15f; // 15%
-        #pragma warning disable CS0414
         [SerializeField] private float _bonusDisplayDuration = 2f;
-        #pragma warning restore CS0414
 
         private BudgetManager _budgetManager;
-        private float _bonusDisplayTimer;
 
         /// <summary>
         /// Initializes the budget UI with a BudgetManager reference.
@@ -48,18 +45,23 @@ namespace MamieCuisine.UI
                 _bonusText.gameObject.SetActive(false);
         }
 
-        private void Update()
+        /// <summary>
+        /// Shows the bonus text for _bonusDisplayDuration seconds, then auto-hides.
+        /// Uses Invoke instead of Update() polling.
+        /// </summary>
+        public void ShowBonus(string message)
         {
-            // Handle bonus text fade out
-            if (_bonusDisplayTimer > 0f)
-            {
-                _bonusDisplayTimer -= Time.deltaTime;
+            if (_bonusText == null) return;
+            _bonusText.text = message;
+            _bonusText.gameObject.SetActive(true);
+            CancelInvoke(nameof(HideBonusText));
+            Invoke(nameof(HideBonusText), _bonusDisplayDuration);
+        }
 
-                if (_bonusDisplayTimer <= 0f && _bonusText != null)
-                {
-                    _bonusText.gameObject.SetActive(false);
-                }
-            }
+        private void HideBonusText()
+        {
+            if (_bonusText != null)
+                _bonusText.gameObject.SetActive(false);
         }
 
         /// <summary>

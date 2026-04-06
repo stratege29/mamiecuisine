@@ -80,8 +80,8 @@ namespace MamieCuisine.Gameplay
         {
             if (_gridData == null)
             {
-                Debug.LogError("[GridView] WorldToGridPosition called but _gridData is null! Was Initialize() called?");
-                return Vector2Int.zero;
+                // Silently return invalid position — grid may have been cleared after market/kitchen ended
+                return new Vector2Int(-1, -1);
             }
 
             float step = CellStep;
@@ -151,6 +151,12 @@ namespace MamieCuisine.Gameplay
             return view;
         }
 
+        /// <summary>
+        /// Enumerates all active tile views. Used by tutorial/debug systems
+        /// that need to inspect the current grid state.
+        /// </summary>
+        public System.Collections.Generic.IEnumerable<TileView> AllTileViews => _tileViews.Values;
+
         public void SetTileViewAt(Vector2Int gridPos, TileView view)
         {
             _tileViews[gridPos] = view;
@@ -202,6 +208,16 @@ namespace MamieCuisine.Gameplay
                 float spriteSize = Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y);
                 float scale = (_cellSize * 0.85f) / spriteSize;
                 view.SetScale(scale);
+            }
+            else
+            {
+                // Sprite missing: clear any old sprite and show fallback color.
+                // Without this, tiles keep their previous sprite after a type change
+                // (e.g. Louche shuffle), causing a data/view desync where the player
+                // sees Tomate but the data says Aubergine.
+                view.SetSprite(null);
+                view.SetColor(TileTypeHelper.GetColorForType(type));
+                view.SetScale((_cellSize * 0.85f) / 1f);
             }
         }
 

@@ -14,7 +14,7 @@ namespace MamieCuisine.Gameplay
     ///   - Piment multiplier (x2 global for 8 seconds)
     ///   - Mamie challenge multiplier (x1.5 during boss stage)
     ///   - Cascade combo bonuses (+200 at x3, +500 at x5+ "DJAKOUADJO!")
-    ///   - Filler scores (Charbon 10, Maggi 20, Piment 15, Eau 10, Ustensile 5)
+    ///   - Filler scores (Charbon 10, Maggi 20, Piment 15, Eau 10, Ustensile 10)
     ///
     /// Publishes ScorePopupEvent for UI feedback on every score change.
     /// </summary>

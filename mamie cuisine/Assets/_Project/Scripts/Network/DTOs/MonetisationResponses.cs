@@ -14,15 +14,17 @@ namespace MamieCuisine.Network
     }
 
     [Serializable]
-    public class CinetPayInitiateResponse
+    public class PaystackInitiateResponse
     {
         public string transaction_id;
-        public string payment_url;
+        public string authorization_url;
+        public string access_code;
+        public string reference;
         public string status;
     }
 
     [Serializable]
-    public class CinetPayStatusResponse
+    public class PaystackStatusResponse
     {
         public string transaction_id;
         public string status;
@@ -60,10 +62,34 @@ namespace MamieCuisine.Network
     }
 
     [Serializable]
+    public class PaystackInitiatePayload
+    {
+        public string product_id;
+        public string payment_channel;
+        public string email;
+    }
+
+    [Serializable]
     public class CinetPayInitiatePayload
     {
         public string product_id;
-        public string payment_method;
+        public string payment_channel;
         public string phone_number;
+    }
+
+    [Serializable]
+    public class CinetPayInitiateResponse
+    {
+        public string transaction_id;
+        public string payment_url;
+        public string status;
+    }
+
+    [Serializable]
+    public class CountryDetectionResponse
+    {
+        public string country_code;
+        public string country_name;
+        public bool is_west_africa;
     }
 }

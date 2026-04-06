@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using MamieCuisine.Core;
@@ -38,6 +39,7 @@ namespace MamieCuisine.UI
         private int _currentProgress;
         private int _targetProgress;
         private bool _canClaim;
+        private Coroutine _countdownCoroutine;
 
         #endregion
 
@@ -55,14 +57,6 @@ namespace MamieCuisine.UI
             GameEvents.Unsubscribe<GameEvents.EventsListUpdatedEvent>(OnEventsListUpdated);
             GameEvents.Unsubscribe<GameEvents.EventProgressUpdatedEvent>(OnEventProgressUpdated);
             GameEvents.Unsubscribe<GameEvents.EventRewardClaimedEvent>(OnEventRewardClaimed);
-        }
-
-        private void Update()
-        {
-            if (_bannerPanel != null && _bannerPanel.activeSelf && !string.IsNullOrEmpty(_endDateIso))
-            {
-                UpdateCountdown();
-            }
         }
 
         #endregion
@@ -92,6 +86,11 @@ namespace MamieCuisine.UI
             UpdateProgressDisplay();
             UpdateCountdown();
 
+            // Start coroutine-based countdown - wakes only when the display needs to change
+            if (_countdownCoroutine != null)
+                StopCoroutine(_countdownCoroutine);
+            _countdownCoroutine = StartCoroutine(CountdownRoutine());
+
             if (_claimButton != null)
                 _claimButton.gameObject.SetActive(false);
 
@@ -103,6 +102,12 @@ namespace MamieCuisine.UI
         /// </summary>
         public void Hide()
         {
+            if (_countdownCoroutine != null)
+            {
+                StopCoroutine(_countdownCoroutine);
+                _countdownCoroutine = null;
+            }
+
             if (_bannerPanel != null)
                 _bannerPanel.SetActive(false);
 
@@ -177,6 +182,32 @@ namespace MamieCuisine.UI
                     _timeRemainingText.text = $"{(int)remaining.TotalHours}h {remaining.Minutes}min";
                 else
                     _timeRemainingText.text = $"{remaining.Minutes}min";
+            }
+        }
+
+        /// <summary>
+        /// Coroutine that updates the countdown display at a meaningful interval.
+        /// Sleeps for 60 seconds when days/hours remain, 10 seconds in the last hour.
+        /// This eliminates the per-frame Update() call for a value that only changes once per minute.
+        /// </summary>
+        private IEnumerator CountdownRoutine()
+        {
+            while (!string.IsNullOrEmpty(_endDateIso))
+            {
+                UpdateCountdown();
+
+                // Determine sleep duration based on how much time remains
+                float sleepSeconds = 60f; // default: update once per minute
+                if (DateTime.TryParse(_endDateIso, null, System.Globalization.DateTimeStyles.RoundtripKind, out DateTime endDate))
+                {
+                    TimeSpan remaining = endDate - DateTime.UtcNow;
+                    if (remaining.TotalSeconds <= 0)
+                        yield break; // expired - stop the coroutine
+                    else if (remaining.TotalHours < 1)
+                        sleepSeconds = 10f; // last hour: update every 10s for minute precision
+                }
+
+                yield return new WaitForSeconds(sleepSeconds);
             }
         }
 

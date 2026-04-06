@@ -85,6 +85,9 @@ export class Player {
   @Column({ type: 'text', unique: true, nullable: true })
   friend_code: string;
 
+  @Column({ type: 'text', unique: true, nullable: true })
+  facebook_id: string;
+
   @Column({ type: 'int', default: 5 })
   lives: number;
 

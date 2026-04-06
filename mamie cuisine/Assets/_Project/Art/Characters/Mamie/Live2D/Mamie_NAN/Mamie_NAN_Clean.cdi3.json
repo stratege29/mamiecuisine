@@ -57,6 +57,11 @@
 			"Name": "BrowR Y"
 		},
 		{
+			"Id": "ParamMouthOpenY",
+			"GroupId": "",
+			"Name": "Mouth Open"
+		},
+		{
 			"Id": "ParamBrowLX",
 			"GroupId": "",
 			"Name": "BrowL X"

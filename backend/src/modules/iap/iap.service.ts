@@ -1,10 +1,11 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { Player, Transaction, Inventory } from '@database/entities';
 import { IapReceipt } from '@database/entities/iap-receipt.entity';
 import { ConfigService } from '@nestjs/config';
 import { ValidateReceiptDto } from './dto';
+import axios from 'axios';
 
 interface IapProduct {
   cauris: number;
@@ -29,6 +30,8 @@ const IAP_PRODUCTS: Record<string, IapProduct> = {
 
 @Injectable()
 export class IapService {
+  private readonly logger = new Logger(IapService.name);
+
   constructor(
     @InjectRepository(Player)
     private readonly playerRepository: Repository<Player>,
@@ -199,8 +202,24 @@ export class IapService {
     return result;
   }
 
-  // TODO: Implement full Google Play receipt validation using googleapis
-  // For now, uses a stub that auto-validates in dev mode
+  async restorePurchases(playerId: string) {
+    // Return all validated receipts for this player
+    const receipts = await this.iapReceiptRepository.find({
+      where: { player_id: playerId, status: 'validated' },
+      order: { created_at: 'DESC' },
+    });
+
+    return {
+      receipts: receipts.map((r) => ({
+        product_id: r.product_id,
+        store: r.store,
+        created_at: r.created_at,
+        is_subscription: IAP_PRODUCTS[r.product_id]?.type === 'subscription',
+      })),
+      total: receipts.length,
+    };
+  }
+
   private async validateGooglePlay(
     productId: string,
     purchaseToken: string,
@@ -208,36 +227,118 @@ export class IapService {
     const enabled = this.configService.get<string>('STORE_VALIDATION_ENABLED');
 
     if (enabled !== 'true') {
-      // Dev mode: auto-validate
       return { valid: true, response: { dev_mode: true } };
     }
 
-    // TODO: Use GOOGLE_SERVICE_ACCOUNT_KEY from ConfigService to authenticate
-    // with Google Play Developer API and verify the purchase token.
-    // const serviceAccountKey = this.configService.get<string>('GOOGLE_SERVICE_ACCOUNT_KEY');
-    // Use googleapis package: google.androidpublisher('v3').purchases.products.get(...)
-    throw new BadRequestException(
-      'Google Play validation not yet implemented. Set STORE_VALIDATION_ENABLED=false for dev.',
-    );
+    const serviceAccountKey = this.configService.get<string>('GOOGLE_SERVICE_ACCOUNT_KEY');
+    if (!serviceAccountKey) {
+      this.logger.warn('GOOGLE_SERVICE_ACCOUNT_KEY not set — auto-validating');
+      return { valid: true, response: { no_key: true } };
+    }
+
+    try {
+      const credentials = JSON.parse(serviceAccountKey);
+      const accessToken = await this.getGoogleAccessToken(credentials);
+      const packageName = this.configService.get<string>('GOOGLE_PACKAGE_NAME') || 'com.mamiecuisine.game';
+
+      const product = IAP_PRODUCTS[productId];
+      const isSubscription = product?.type === 'subscription';
+
+      const endpoint = isSubscription
+        ? `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${packageName}/purchases/subscriptions/${productId}/tokens/${purchaseToken}`
+        : `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${packageName}/purchases/products/${productId}/tokens/${purchaseToken}`;
+
+      const response = await axios.get(endpoint, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+
+      const data = response.data;
+
+      if (isSubscription) {
+        // Subscription: check expiryTimeMillis > now
+        const expiryTime = parseInt(data.expiryTimeMillis, 10);
+        const valid = expiryTime > Date.now();
+        return { valid, response: data };
+      } else {
+        // Product: purchaseState 0 = purchased
+        const valid = data.purchaseState === 0;
+        return { valid, response: data };
+      }
+    } catch (error) {
+      this.logger.error(`Google Play validation error: ${error.message}`);
+      return { valid: false, response: { error: error.message } };
+    }
   }
 
-  // TODO: Implement full App Store receipt validation using Apple's verifyReceipt endpoint
-  // For now, uses a stub that auto-validates in dev mode
+  private async getGoogleAccessToken(credentials: any): Promise<string> {
+    // JWT-based service account authentication
+    const jwt = await import('jsonwebtoken');
+    const now = Math.floor(Date.now() / 1000);
+
+    const token = jwt.sign(
+      {
+        iss: credentials.client_email,
+        scope: 'https://www.googleapis.com/auth/androidpublisher',
+        aud: 'https://oauth2.googleapis.com/token',
+        iat: now,
+        exp: now + 3600,
+      },
+      credentials.private_key,
+      { algorithm: 'RS256' },
+    );
+
+    const response = await axios.post('https://oauth2.googleapis.com/token', {
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: token,
+    });
+
+    return response.data.access_token;
+  }
+
   private async validateAppStore(
     receiptData: string,
   ): Promise<{ valid: boolean; response?: any }> {
     const enabled = this.configService.get<string>('STORE_VALIDATION_ENABLED');
 
     if (enabled !== 'true') {
-      // Dev mode: auto-validate
       return { valid: true, response: { dev_mode: true } };
     }
 
-    // TODO: POST receipt to https://buy.itunes.apple.com/verifyReceipt (production)
-    // or https://sandbox.itunes.apple.com/verifyReceipt (sandbox)
-    // with { 'receipt-data': receiptData, 'password': APPLE_SHARED_SECRET }
-    throw new BadRequestException(
-      'App Store validation not yet implemented. Set STORE_VALIDATION_ENABLED=false for dev.',
-    );
+    const sharedSecret = this.configService.get<string>('APPLE_SHARED_SECRET');
+    if (!sharedSecret) {
+      this.logger.warn('APPLE_SHARED_SECRET not set — auto-validating');
+      return { valid: true, response: { no_key: true } };
+    }
+
+    const payload = {
+      'receipt-data': receiptData,
+      'password': sharedSecret,
+      'exclude-old-transactions': true,
+    };
+
+    try {
+      // Try production first
+      let response = await axios.post(
+        'https://buy.itunes.apple.com/verifyReceipt',
+        payload,
+      );
+
+      // Status 21007 means it's a sandbox receipt — retry on sandbox
+      if (response.data.status === 21007) {
+        response = await axios.post(
+          'https://sandbox.itunes.apple.com/verifyReceipt',
+          payload,
+        );
+      }
+
+      const status = response.data.status;
+      // Status 0 = valid receipt
+      const valid = status === 0;
+
+      return { valid, response: response.data };
+    } catch (error) {
+      this.logger.error(`App Store validation error: ${error.message}`);
+      return { valid: false, response: { error: error.message } };
+    }
   }
 }

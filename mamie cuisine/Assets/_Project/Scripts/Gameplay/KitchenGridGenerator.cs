@@ -96,6 +96,69 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
+        /// Populates the grid from a hardcoded layout (used for tutorial levels).
+        /// Each entry of <paramref name="layoutRows"/> describes one row, top→bottom.
+        /// Each row is a comma-separated list of TileType names, left→right.
+        /// Returns true on success; false (and leaves the grid untouched) on any validation error.
+        /// Whitespace around tokens is trimmed; empty tokens are rejected.
+        /// </summary>
+        public static bool TryGenerateFromLayout(GridData grid, string[] layoutRows)
+        {
+            if (grid == null || layoutRows == null || layoutRows.Length == 0)
+                return false;
+
+            if (layoutRows.Length != grid.Rows)
+            {
+                Debug.LogError($"[KitchenGridGenerator] Layout row count {layoutRows.Length} does not match grid rows {grid.Rows}.");
+                return false;
+            }
+
+            // Parse + validate everything before mutating the grid.
+            var parsed = new TileType[grid.Cols, grid.Rows];
+            for (int r = 0; r < grid.Rows; r++)
+            {
+                if (string.IsNullOrWhiteSpace(layoutRows[r]))
+                {
+                    Debug.LogError($"[KitchenGridGenerator] Layout row {r} is empty.");
+                    return false;
+                }
+
+                var tokens = layoutRows[r].Split(',');
+                if (tokens.Length != grid.Cols)
+                {
+                    Debug.LogError($"[KitchenGridGenerator] Layout row {r} has {tokens.Length} tokens, expected {grid.Cols}.");
+                    return false;
+                }
+
+                for (int c = 0; c < grid.Cols; c++)
+                {
+                    string name = tokens[c].Trim();
+                    TileType type = TileTypeHelper.FromName(name);
+                    if (type == TileType.None)
+                    {
+                        Debug.LogError($"[KitchenGridGenerator] Unknown tile name '{name}' at row {r}, col {c}.");
+                        return false;
+                    }
+                    parsed[c, r] = type;
+                }
+            }
+
+            // Apply parsed layout. Layout row 0 = top of the grid as authored;
+            // grid Y axis is consumed as-is by GridView (orientation can be flipped at view level if needed).
+            for (int c = 0; c < grid.Cols; c++)
+            {
+                for (int r = 0; r < grid.Rows; r++)
+                {
+                    var tile = new Tile(parsed[c, r], new Vector2Int(c, r));
+                    grid.SetTile(c, r, tile);
+                }
+            }
+
+            Debug.Log($"[KitchenGridGenerator] Tutorial layout applied ({grid.Cols}x{grid.Rows}).");
+            return true;
+        }
+
+        /// <summary>
         /// Generates the kitchen grid by placing basket ingredients randomly
         /// and filling the rest with weighted fillers. Prevents initial matches
         /// and guarantees at least 1 valid move.

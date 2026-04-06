@@ -254,6 +254,9 @@ namespace MamieCuisine.Gameplay
             if (_inputManager != null) _inputManager.IsLocked = false;
             _swipeQueue.Clear();
 
+            // Full grid rebuild — invalidate all MatchDetector caches
+            MatchDetector.MarkAllDirty();
+
             _gridView.ClearGrid();
             _gridData = new GridData(_cols, _rows);
             _gridView.Initialize(_gridData, _poolManager);
@@ -382,12 +385,21 @@ namespace MamieCuisine.Gameplay
             _isAnimating = true;
             _inputManager.IsLocked = true;
 
-            // Validate swap: use SwapValidator if set (kitchen mode), else default match detection
-            bool wouldCreateMatch = SwapValidator != null
-                ? SwapValidator(_gridData, from, to)
-                : MatchDetector.WouldCreateMatch(_gridData, from, to);
+            // Any swap involving a SpecialTile is implicitly valid: the special
+            // detonates after the swap regardless of whether a traditional match forms.
+            var preTileFrom = _gridData.GetTile(from.x, from.y);
+            var preTileTo = _gridData.GetTile(to.x, to.y);
+            bool involvesSpecial = preTileFrom is SpecialTile || preTileTo is SpecialTile;
 
-            Debug.Log($"[GridController] Swap ({from} → {to}): wouldCreateMatch={wouldCreateMatch}");
+            // Validate swap: use SwapValidator if set (kitchen mode), else default match detection
+            bool wouldCreateMatch = involvesSpecial || (SwapValidator != null
+                ? SwapValidator(_gridData, from, to)
+                : MatchDetector.WouldCreateMatch(_gridData, from, to));
+
+            var _dbgFrom = _gridData.GetTile(from.x, from.y) as Tile;
+            var _dbgTo = _gridData.GetTile(to.x, to.y) as Tile;
+            Debug.Log($"[GridController] Swap ({from} → {to}): wouldCreateMatch={wouldCreateMatch}" +
+                $" | From={_dbgFrom?.Type} To={_dbgTo?.Type}");
 
             // Get views
             var viewA = _gridView.GetTileViewAt(from);
@@ -395,6 +407,10 @@ namespace MamieCuisine.Gameplay
 
             // Swap data
             _gridData.SwapTiles(from, to);
+
+            // Mark swapped positions dirty for MatchDetector's partial scan
+            MatchDetector.MarkDirty(from);
+            MatchDetector.MarkDirty(to);
 
             // Update view mapping
             _gridView.RemoveTileViewAt(from);
@@ -421,6 +437,10 @@ namespace MamieCuisine.Gameplay
             {
                 // Swap back
                 _gridData.SwapTiles(from, to);
+
+                // Revert dirty marks since the grid is back to its pre-swap state
+                MatchDetector.MarkDirty(from);
+                MatchDetector.MarkDirty(to);
 
                 // Update view mapping back
                 _gridView.RemoveTileViewAt(from);
@@ -461,6 +481,7 @@ namespace MamieCuisine.Gameplay
             }
 
             // Valid swap: Notify listeners (MarketGameManager/KitchenGameManager will handle cascades)
+            Debug.Log($"[GridController] Valid swap complete ({from} → {to}). OnValidSwapComplete subscribers: {OnValidSwapComplete?.GetInvocationList()?.Length ?? 0}");
             OnValidSwapComplete?.Invoke(from, to);
 
             if (OnValidSwapComplete != null)
@@ -505,6 +526,9 @@ namespace MamieCuisine.Gameplay
         public void RegenerateGrid()
         {
             if (_isAnimating) return;
+
+            // Full grid rebuild — invalidate all MatchDetector caches
+            MatchDetector.MarkAllDirty();
 
             _gridView.ClearGrid();
             _gridData = new GridData(_cols, _rows);
@@ -653,14 +677,54 @@ namespace MamieCuisine.Gameplay
                 for (int row = 0; row < _gridData.Rows; row++)
                 {
                     var pos = new Vector2Int(col, row);
-                    var view = _gridView.GetTileViewAt(pos);
-                    if (view == null) continue;
-
-                    var tile = _gridData.GetTile(col, row) as Tile;
-                    if (tile == null) continue;
-
-                    _gridView.AssignSprite(view, tile.Type);
+                    RefreshTileViewAt(pos);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Recreates the TileView at a position to match GridData.
+        /// Handles both regular Tile and SpecialTile (using companion Tile for visuals).
+        /// Used by power-ups like Coup de Pouce de Mamie that mutate grid data
+        /// to spawn special tiles outside the cascade pipeline.
+        /// </summary>
+        public void RefreshTileViewAt(Vector2Int pos)
+        {
+            if (_gridView == null || _gridData == null) return;
+
+            var matchable = _gridData.GetTile(pos.x, pos.y);
+            if (matchable == null) return;
+
+            var existingView = _gridView.GetTileViewAt(pos);
+
+            if (matchable is SpecialTile special)
+            {
+                // Release the old view (was a regular ingredient tile)
+                if (existingView != null)
+                {
+                    _poolManager.ReleaseTile(existingView);
+                    _gridView.SetTileViewAt(pos, null);
+                }
+
+                TileType visualType = SpecialTileFactory.GetTileTypeForSpecial(special.SpecialType);
+                var companionTile = new Tile(visualType, pos);
+
+                var view = _poolManager.GetTile();
+                Color color = TileTypeHelper.GetColorForType(visualType);
+                view.Initialize(companionTile, color, _gridView.CellSize);
+                _gridView.AssignSprite(view, visualType);
+                view.SetWorldPosition(_gridView.GridToWorldPosition(pos));
+                view.gameObject.name = $"Tile_{visualType}_{pos.x}_{pos.y}";
+
+                _gridView.SetTileViewAt(pos, view);
+                view.SetAsSpecialTile(true);
+                view.PlayStaggeredSpawn(0);
+                return;
+            }
+
+            if (matchable is Tile tile && existingView != null)
+            {
+                _gridView.AssignSprite(existingView, tile.Type);
             }
         }
 

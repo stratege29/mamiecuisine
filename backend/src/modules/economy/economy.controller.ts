@@ -1,5 +1,6 @@
-import { Controller, Get, Post, Body, Query, ParseIntPipe, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { Request } from 'express';
 import { EconomyService } from './economy.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators';
@@ -26,9 +27,10 @@ export class EconomyController {
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 50 })
   async getTransactions(
     @CurrentUser() user: Player,
-    @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
+    @Query('limit') limitStr?: string,
   ) {
-    return this.economyService.getTransactions(user.id, limit || 50);
+    const limit = limitStr ? parseInt(limitStr, 10) : 50;
+    return this.economyService.getTransactions(user.id, isNaN(limit) ? 50 : limit);
   }
 
   @Post('purchase')
@@ -75,5 +77,22 @@ export class EconomyController {
   @ApiResponse({ status: 200, description: 'Ad token generated' })
   async generateAdToken(@CurrentUser() user: Player) {
     return this.economyService.generateAdToken(user.id);
+  }
+
+  @Post('ad-impression')
+  @ApiOperation({ summary: 'Log an ad impression (rewarded or interstitial)' })
+  @ApiResponse({ status: 201, description: 'Ad impression logged' })
+  async logAdImpression(
+    @CurrentUser() user: Player,
+    @Body() body: { ad_type: string; placement: string },
+  ) {
+    return this.economyService.logAdImpression(user.id, body.ad_type, body.placement);
+  }
+
+  @Get('detect-country')
+  @ApiOperation({ summary: 'Detect player country from IP for payment method selection' })
+  @ApiResponse({ status: 200, description: 'Country detected' })
+  async detectCountry(@Req() req: Request) {
+    return this.economyService.detectCountry(req);
   }
 }

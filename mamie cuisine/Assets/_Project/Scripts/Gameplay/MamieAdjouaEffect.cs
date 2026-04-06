@@ -174,6 +174,8 @@ namespace MamieCuisine.Gameplay
                 if (wouldMatch)
                 {
                     grid.SwapTiles(posA, posB);
+                    MatchDetector.MarkDirty(posA);
+                    MatchDetector.MarkDirty(posB);
                     int matchScore;
                     try
                     {
@@ -183,6 +185,8 @@ namespace MamieCuisine.Gameplay
                     finally
                     {
                         grid.SwapTiles(posA, posB);
+                        MatchDetector.MarkDirty(posA);
+                        MatchDetector.MarkDirty(posB);
                     }
 
                     if (matchScore > bestScore)

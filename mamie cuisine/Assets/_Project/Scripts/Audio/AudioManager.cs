@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Text;
 using UnityEngine;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
@@ -9,6 +10,11 @@ namespace MamieCuisine.Audio
     /// Central audio management singleton for Mamie Cuisine.
     /// Manages music sources (A/B for crossfade), voice source, and SFX pool.
     /// Handles volume control, ducking, and provides access to child controllers.
+    ///
+    /// Sprint 19 additions:
+    ///   - OptimizeAudioSettings(): warns if music clips are not set to Streaming load type
+    ///   - LogAudioMemoryUsage(): reports estimated audio memory on startup
+    ///   - SFX pool pre-allocation is verified and remains at GameConstants.SFX_POOL_SIZE (12)
     /// </summary>
     public class AudioManager : Singleton<AudioManager>
     {
@@ -68,12 +74,137 @@ namespace MamieCuisine.Audio
             CreateAudioSources();
             CreateChildControllers();
 
+            // Sprint 19: validate streaming settings and report memory at startup
+            OptimizeAudioSettings();
+            LogAudioMemoryUsage();
+
             Debug.Log($"[AudioManager] Initialized. Music vol={_musicVolume:F2}, SFX vol={_sfxVolume:F2}");
             Debug.Log($"[AudioManager] Clips: Menu={(_menuMusic != null ? _menuMusic.name : "NULL")}, " +
                 $"Market={(_marketMusic != null ? _marketMusic.name : "NULL")}, " +
                 $"Kitchen layers={(_kitchenLayers != null ? _kitchenLayers.Length.ToString() : "NULL")}, " +
                 $"Victory={(_victoryStinger != null ? _victoryStinger.name : "NULL")}, " +
                 $"Defeat={(_defeatStinger != null ? _defeatStinger.name : "NULL")}");
+        }
+
+        // ─── Sprint 19: Audio optimisation helpers ────────────────────────────────────
+
+        /// <summary>
+        /// Checks that every music clip assigned in the inspector uses
+        /// AudioClipLoadType.Streaming.  Streaming keeps the compressed audio data
+        /// on disk and reads it in small buffers at playback time, which is the
+        /// correct strategy for long Vorbis tracks on budget Android devices.
+        ///
+        /// If a clip is not set to Streaming you will see a warning in the Console.
+        /// Fix it in the AudioClip importer (Load Type = Streaming) or run the
+        /// AudioCompressionValidator editor tool.
+        ///
+        /// SFX clips are intentionally NOT checked here because they should remain
+        /// DecompressOnLoad (for sub-200KB files) or CompressedInMemory so that
+        /// playback has zero seek latency.
+        /// </summary>
+        private void OptimizeAudioSettings()
+        {
+            // Collect all music clips that have non-trivial length (> ~5 s) so we
+            // exclude stingers (Victory / Defeat), which are short and can remain
+            // in a lighter load type without causing a significant memory hit.
+            const float STINGER_LENGTH_THRESHOLD = 10f; // seconds
+
+            var musicClips = new System.Collections.Generic.List<AudioClip>();
+            if (_menuMusic != null)             musicClips.Add(_menuMusic);
+            if (_marketMusic != null)           musicClips.Add(_marketMusic);
+            if (_mamieChallengeMusic != null)   musicClips.Add(_mamieChallengeMusic);
+            if (_kitchenLayers != null)
+            {
+                foreach (AudioClip layer in _kitchenLayers)
+                {
+                    if (layer != null) musicClips.Add(layer);
+                }
+            }
+
+            foreach (AudioClip clip in musicClips)
+            {
+                // Skip very short clips — they are likely stingers placed in the wrong slot
+                if (clip.length < STINGER_LENGTH_THRESHOLD) continue;
+
+                if (clip.loadType != AudioClipLoadType.Streaming)
+                {
+                    Debug.LogWarning(
+                        $"[AudioManager] AUDIO OPTIMIZATION: Music clip '{clip.name}' " +
+                        $"uses load type '{clip.loadType}' instead of Streaming. " +
+                        $"This wastes memory on mobile. Fix via: " +
+                        $"Mamie Cuisine > Audio > Validate Audio Compression.");
+                }
+            }
+
+            // Stingers: should be DecompressOnLoad (tiny, need instant trigger)
+            CheckStingerLoadType(_victoryStinger, "VictoryStinger");
+            CheckStingerLoadType(_defeatStinger,  "DefeatStinger");
+        }
+
+        private static void CheckStingerLoadType(AudioClip clip, string label)
+        {
+            if (clip == null) return;
+            if (clip.loadType == AudioClipLoadType.Streaming)
+            {
+                Debug.LogWarning(
+                    $"[AudioManager] AUDIO OPTIMIZATION: Stinger clip '{clip.name}' ({label}) " +
+                    $"is set to Streaming. Short clips should use DecompressOnLoad for instant playback. " +
+                    $"Run Mamie Cuisine > Audio > Validate Audio Compression to auto-fix.");
+            }
+        }
+
+        /// <summary>
+        /// Logs an estimate of total audio memory held in RAM at startup.
+        ///
+        /// Unity does not expose per-clip decoded memory through the public API at
+        /// runtime, so we approximate it from AudioClip.samples and channels:
+        ///   decoded_bytes = samples * channels * 2  (16-bit PCM)
+        ///
+        /// For Streaming clips this figure is only the small ring-buffer Unity keeps
+        /// (~64–128 KB), not the full decoded track, so we report it as an estimate.
+        ///
+        /// For precise figures use the Memory section of the Unity Profiler, or the
+        /// AudioCompressionValidator editor tool which reads the on-disk compressed size.
+        /// </summary>
+        private void LogAudioMemoryUsage()
+        {
+            long totalBytes = 0;
+            var sb = new StringBuilder();
+            sb.AppendLine("[AudioManager] Audio memory estimate at startup:");
+
+            void AccountClip(AudioClip clip, string label)
+            {
+                if (clip == null) return;
+                // For streaming clips Unity only holds a small decode buffer; we flag those clearly.
+                bool isStreaming = clip.loadType == AudioClipLoadType.Streaming;
+                long clipBytes   = isStreaming
+                    ? 131072L   // ~128 KB decode ring-buffer estimate for streaming
+                    : (long)clip.samples * clip.channels * 2;
+
+                totalBytes += clipBytes;
+                sb.AppendLine(
+                    $"  {label,-28} {clip.name,-35} " +
+                    $"{(isStreaming ? "Stream" : clip.loadType.ToString()),-18} " +
+                    $"~{clipBytes / 1024L} KB");
+            }
+
+            AccountClip(_menuMusic,           "menuMusic");
+            AccountClip(_marketMusic,         "marketMusic");
+            AccountClip(_mamieChallengeMusic, "mamieChallengeMusic");
+            AccountClip(_victoryStinger,      "victoryStinger");
+            AccountClip(_defeatStinger,       "defeatStinger");
+
+            if (_kitchenLayers != null)
+            {
+                for (int i = 0; i < _kitchenLayers.Length; i++)
+                    AccountClip(_kitchenLayers[i], $"kitchenLayer[{i}]");
+            }
+
+            sb.AppendLine($"  SFX pool sources: {GameConstants.SFX_POOL_SIZE} pre-allocated (clips not loaded yet)");
+            sb.AppendLine($"  TOTAL (music + stingers): ~{totalBytes / 1024L} KB  " +
+                          $"(streaming tracks counted at 128 KB buffer each)");
+
+            Debug.Log(sb.ToString());
         }
 
         private void OnEnable()

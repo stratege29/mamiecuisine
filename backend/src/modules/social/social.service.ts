@@ -17,12 +17,14 @@ import {
 } from '@database/entities';
 import { REDIS_CLIENT } from '../anticheat/redis.provider';
 import { REDIS_KEYS } from '../../config/redis.config';
+import { NotificationService } from '../notification/notification.service';
 
 @Injectable()
 export class SocialService {
   private readonly MAX_LIVES = 5;
   private readonly CHALLENGE_TTL = 86400; // 24h in seconds
   private readonly LEADERBOARD_PAGE_SIZE = 100;
+  private readonly CHALLENGE_REWARD_CAURIS = 25;
 
   constructor(
     @InjectRepository(Player)
@@ -36,6 +38,7 @@ export class SocialService {
     @Inject(REDIS_CLIENT)
     private readonly redis: Redis,
     private readonly dataSource: DataSource,
+    private readonly notificationService: NotificationService,
   ) {}
 
   // ─── Friend Code ────────────────────────────────────────────
@@ -145,6 +148,15 @@ export class SocialService {
     });
     await this.friendshipRepository.save(friendship);
 
+    // Push notification to target
+    const requester = await this.playerRepository.findOne({
+      where: { id: playerId },
+    });
+    this.notificationService.notifyFriendRequest(
+      target.id,
+      requester?.display_name || 'Un joueur',
+    );
+
     return {
       status: 'pending',
       message: 'Friend request sent',
@@ -207,6 +219,84 @@ export class SocialService {
     }));
   }
 
+  // ─── Facebook Import ───────────────────────────────────────
+
+  async importFacebookFriends(playerId: string, facebookIds: string[]) {
+    if (!facebookIds || facebookIds.length === 0) {
+      return { friends: [], auto_added_count: 0 };
+    }
+
+    // Find players who have linked their Facebook account
+    const matchedPlayers = await this.playerRepository
+      .createQueryBuilder('player')
+      .where('player.facebook_id IN (:...facebookIds)', { facebookIds })
+      .andWhere('player.id != :playerId', { playerId })
+      .getMany();
+
+    const results: {
+      facebook_id: string;
+      display_name: string;
+      player_id: string;
+      is_registered: boolean;
+    }[] = [];
+    let autoAddedCount = 0;
+
+    for (const matched of matchedPlayers) {
+      results.push({
+        facebook_id: matched.facebook_id,
+        display_name: matched.display_name || 'Joueur',
+        player_id: matched.id,
+        is_registered: true,
+      });
+
+      // Auto-send friend request
+      try {
+        const existing = await this.friendshipRepository.findOne({
+          where: [
+            { requester_id: playerId, addressee_id: matched.id },
+            { requester_id: matched.id, addressee_id: playerId },
+          ],
+        });
+
+        if (!existing) {
+          const friendship = this.friendshipRepository.create({
+            requester_id: playerId,
+            addressee_id: matched.id,
+            status: FriendshipStatus.PENDING,
+          });
+          await this.friendshipRepository.save(friendship);
+          autoAddedCount++;
+
+          // Notify the matched player
+          const player = await this.playerRepository.findOne({
+            where: { id: playerId },
+          });
+          this.notificationService.notifyFriendRequest(
+            matched.id,
+            player?.display_name || 'Un ami Facebook',
+          );
+        }
+      } catch {
+        // Skip duplicates or errors — best effort
+      }
+    }
+
+    // Add non-registered Facebook IDs with is_registered: false
+    const registeredFbIds = new Set(matchedPlayers.map((p) => p.facebook_id));
+    for (const fbId of facebookIds) {
+      if (!registeredFbIds.has(fbId)) {
+        results.push({
+          facebook_id: fbId,
+          display_name: '',
+          player_id: '',
+          is_registered: false,
+        });
+      }
+    }
+
+    return { friends: results, auto_added_count: autoAddedCount };
+  }
+
   // ─── Life Gifting ───────────────────────────────────────────
 
   async sendLife(senderId: string, receiverId: string) {
@@ -249,6 +339,15 @@ export class SocialService {
     // Mark in Redis (expires at midnight + buffer)
     const secondsUntilMidnight = this.getSecondsUntilMidnight();
     await this.redis.set(dailyKey, '1', 'EX', secondsUntilMidnight + 3600);
+
+    // Push notification to receiver
+    const sender = await this.playerRepository.findOne({
+      where: { id: senderId },
+    });
+    this.notificationService.notifyLifeReceived(
+      receiverId,
+      sender?.display_name || 'Un ami',
+    );
 
     return { message: 'Life sent', gift_id: gift.id };
   }
@@ -454,6 +553,12 @@ export class SocialService {
   }
 
   async updateLeaderboard(playerId: string, score: number) {
+    // Check who we might surpass before updating
+    const oldRank = await this.redis.zrevrank(
+      REDIS_KEYS.LEADERBOARD_ALLTIME,
+      playerId,
+    );
+
     // Update all-time leaderboard
     await this.redis.zadd(
       REDIS_KEYS.LEADERBOARD_ALLTIME,
@@ -466,6 +571,51 @@ export class SocialService {
       score,
       playerId,
     );
+
+    // Notify surpassed players
+    const newRank = await this.redis.zrevrank(
+      REDIS_KEYS.LEADERBOARD_ALLTIME,
+      playerId,
+    );
+    if (newRank !== null && (oldRank === null || newRank < oldRank)) {
+      this.notifySurpassedPlayers(playerId, newRank, oldRank);
+    }
+  }
+
+  private async notifySurpassedPlayers(
+    playerId: string,
+    newRank: number,
+    oldRank: number | null,
+  ) {
+    try {
+      // Get players between new rank and old rank who were surpassed
+      const startRank = newRank + 1;
+      const endRank = oldRank !== null ? oldRank : newRank + 5;
+      const surpassedIds = await this.redis.zrevrange(
+        REDIS_KEYS.LEADERBOARD_ALLTIME,
+        startRank,
+        Math.min(endRank, startRank + 4), // notify at most 5 players
+      );
+
+      if (surpassedIds.length === 0) return;
+
+      const player = await this.playerRepository.findOne({
+        where: { id: playerId },
+      });
+      const playerName = player?.display_name || 'Un joueur';
+
+      for (let i = 0; i < surpassedIds.length; i++) {
+        const surpassedId = surpassedIds[i];
+        if (surpassedId === playerId) continue;
+        this.notificationService.notifyRankSurpassed(
+          surpassedId,
+          playerName,
+          startRank + i + 1, // their new rank (pushed down by 1)
+        );
+      }
+    } catch {
+      // Non-critical, don't fail the leaderboard update
+    }
   }
 
   // ─── Challenges ─────────────────────────────────────────────
@@ -509,6 +659,13 @@ export class SocialService {
 
     await this.redis.set(challengeKey, challengeData, 'EX', this.CHALLENGE_TTL);
 
+    // Push notification to challenged friend
+    this.notificationService.notifyChallengeReceived(
+      friendId,
+      challenger?.display_name || 'Un ami',
+      levelNumber,
+    );
+
     return {
       message: 'Challenge sent',
       level_number: levelNumber,
@@ -530,6 +687,94 @@ export class SocialService {
     }
 
     return challenges;
+  }
+
+  async completeChallenge(
+    playerId: string,
+    challengerId: string,
+    playerScore: number,
+  ) {
+    const challengeKey = REDIS_KEYS.CHALLENGE(challengerId, playerId);
+    const data = await this.redis.get(challengeKey);
+    if (!data) {
+      throw new NotFoundException('Challenge not found or expired');
+    }
+
+    const challenge = JSON.parse(data);
+    await this.redis.del(challengeKey);
+
+    // Winner gets +25 cauris
+    const won = playerScore > (challenge.challenger_score || 0);
+    if (won) {
+      await this.dataSource.transaction(async (manager) => {
+        const player = await manager.findOne(Player, {
+          where: { id: playerId },
+        });
+        if (player) {
+          player.cauris_balance += this.CHALLENGE_REWARD_CAURIS;
+          await manager.save(player);
+
+          const transaction = manager.create(Transaction, {
+            player_id: playerId,
+            type: 'challenge_reward',
+            amount: this.CHALLENGE_REWARD_CAURIS,
+            balance_after: player.cauris_balance,
+            description: `Defi gagne contre ${challenge.challenger_name}`,
+          });
+          await manager.save(transaction);
+        }
+      });
+    }
+
+    return {
+      won,
+      player_score: playerScore,
+      challenger_score: challenge.challenger_score || 0,
+      challenger_name: challenge.challenger_name,
+      level_number: challenge.level_number,
+      reward_cauris: won ? this.CHALLENGE_REWARD_CAURIS : 0,
+    };
+  }
+
+  // ─── Deep Links ───────────────────────────────────────────
+
+  async generateInviteLink(playerId: string) {
+    const code = await this.ensureFriendCode(playerId);
+    const player = await this.playerRepository.findOne({
+      where: { id: playerId },
+    });
+
+    // Firebase Dynamic Links format
+    const baseUrl = process.env.DEEP_LINK_BASE_URL || 'https://mamiecuisine.page.link';
+    const appLink = process.env.APP_LINK || 'https://play.google.com/store/apps/details?id=com.mamiecuisine.game';
+    const appPackage = process.env.APP_PACKAGE || 'com.mamiecuisine.game';
+    const iosBundleId = process.env.IOS_BUNDLE_ID || 'com.mamiecuisine.game';
+
+    // Construct deep link with friend code as parameter
+    const deepLink = `${appLink}?invite=${code}&name=${encodeURIComponent(player?.display_name || '')}`;
+
+    // Firebase Dynamic Link (manual construction)
+    const dynamicLink = `${baseUrl}/?link=${encodeURIComponent(deepLink)}&apn=${appPackage}&ibi=${iosBundleId}&st=${encodeURIComponent('Mamie Cuisine - Invitation')}&sd=${encodeURIComponent(`${player?.display_name || 'Un ami'} t'invite a jouer !`)}&si=${encodeURIComponent(process.env.OG_IMAGE_URL || '')}`;
+
+    return {
+      invite_url: dynamicLink,
+      friend_code: code,
+      short_message: `Rejoins-moi sur Mamie Cuisine ! Code ami : ${code} - ${dynamicLink}`,
+    };
+  }
+
+  async resolveInviteCode(inviteCode: string) {
+    const player = await this.playerRepository.findOne({
+      where: { friend_code: inviteCode },
+    });
+    if (!player) {
+      throw new NotFoundException('Invalid invite code');
+    }
+    return {
+      friend_code: inviteCode,
+      inviter_name: player.display_name,
+      inviter_avatar: player.avatar_id,
+    };
   }
 
   // ─── Helpers ────────────────────────────────────────────────

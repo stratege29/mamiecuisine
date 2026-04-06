@@ -3,7 +3,9 @@
     "rootNamespace": "MamieCuisine.Core",
     "references": [
         "MamieCuisine.Utils",
-        "MamieCuisine.Data"
+        "MamieCuisine.Data",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

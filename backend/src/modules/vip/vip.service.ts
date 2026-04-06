@@ -1,16 +1,19 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, Logger, Inject } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, LessThan, MoreThan } from 'typeorm';
 import { Player, Transaction, Inventory } from '@database/entities';
+import { REDIS_CLIENT } from '../anticheat/redis.provider';
 import Redis from 'ioredis';
-import { redisConfig } from '@config/redis.config';
+import { Cron, CronExpression } from '@nestjs/schedule';
 
 @Injectable()
 export class VipService {
-  private readonly redis = new Redis(redisConfig());
+  private readonly logger = new Logger(VipService.name);
 
   private readonly VIP_DAILY_BONUS = 100;
   private readonly LEGENDARIES = ['adjovan', 'kankankan', 'sel_du_village'];
+
+  private notificationService: any; // Lazy-injected to avoid circular dependency
 
   constructor(
     @InjectRepository(Player)
@@ -20,7 +23,59 @@ export class VipService {
     @InjectRepository(Inventory)
     private readonly inventoryRepository: Repository<Inventory>,
     private readonly dataSource: DataSource,
+    @Inject(REDIS_CLIENT)
+    private readonly redis: Redis,
   ) {}
+
+  setNotificationService(service: any) {
+    this.notificationService = service;
+  }
+
+  /// Cron job: daily at 10:00 UTC — notify VIPs expiring in 3 days
+  @Cron(CronExpression.EVERY_DAY_AT_10AM)
+  async notifyExpiringVips() {
+    const threeDaysFromNow = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    const now = new Date();
+
+    const expiringPlayers = await this.playerRepository.find({
+      where: {
+        is_vip: true,
+        vip_expires_at: LessThan(threeDaysFromNow),
+      },
+    });
+
+    let notified = 0;
+    for (const player of expiringPlayers) {
+      if (!player.vip_expires_at || player.vip_expires_at < now) continue;
+
+      // Check if we already sent a notification today
+      const key = `vip:expiry_notif:${player.id}:${now.toISOString().split('T')[0]}`;
+      const alreadySent = await this.redis.exists(key);
+      if (alreadySent) continue;
+
+      if (this.notificationService) {
+        const daysLeft = Math.ceil(
+          (player.vip_expires_at.getTime() - now.getTime()) / (24 * 60 * 60 * 1000),
+        );
+        await this.notificationService.sendToPlayer(
+          player.id,
+          'vip_expiring',
+          {
+            title: 'Pass Chef VIP bientot expire !',
+            body: `Ton abonnement VIP expire dans ${daysLeft} jour${daysLeft > 1 ? 's' : ''}. Renouvelle pour garder tes avantages !`,
+            data: { screen: 'shop', tab: 'vip' },
+          },
+        );
+        notified++;
+      }
+
+      await this.redis.set(key, '1', 'EX', 86400);
+    }
+
+    if (notified > 0) {
+      this.logger.log(`VIP expiry notifications sent to ${notified} players`);
+    }
+  }
 
   async getStatus(playerId: string) {
     const player = await this.playerRepository.findOne({

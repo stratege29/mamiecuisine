@@ -15,6 +15,13 @@ namespace MamieCuisine.Gameplay
     /// 4. Spawns new tiles
     /// 5. Re-scans for new matches → repeats until stable
     ///
+    /// Sprint 19 Optimizations:
+    /// - Integrates with MatchDetector dirty-region tracking so only affected
+    ///   rows/columns are scanned after each cascade iteration
+    /// - Pre-allocated scratch collections reused across cascade iterations
+    ///   to avoid per-iteration GC allocations
+    /// - Coroutine-based to spread work across frames on budget phones
+    ///
     /// Tracks cascade multiplier for bonuses (budget time extensions).
     /// </summary>
     public class CascadeController
@@ -24,8 +31,38 @@ namespace MamieCuisine.Gameplay
         private readonly TilePoolManager _poolManager;
         private readonly GravitySystem _gravitySystem;
 
+        /// <summary>Exposes the gravity system for temporary config changes (e.g. disabling Caisse spawn during Louche).</summary>
+        public GravitySystem Gravity => _gravitySystem;
+
         private const int MAX_CASCADE_LOOPS = 20; // Safety limit to prevent infinite loops
         private const float DESTROY_ANIMATION_DURATION = 0.15f; // Time for matched tiles to "pop"
+
+        /// <summary>
+        /// When true, the cascade loop exits at the next iteration.
+        /// Set by AbortCascades() when the market/kitchen ends mid-cascade.
+        /// </summary>
+        private bool _abortRequested;
+
+        // ── Pre-allocated scratch collections (reused across cascade iterations) ──
+        // Avoids allocating new List/HashSet every DestroyMatches call.
+        private readonly List<SpecialTileCreation> _specialCreations = new List<SpecialTileCreation>(4);
+        private readonly HashSet<Vector2Int> _specialPositions = new HashSet<Vector2Int>();
+        private readonly HashSet<IMatchable> _allTilesToDestroy = new HashSet<IMatchable>();
+        private readonly HashSet<Vector2Int> _destroyPositions = new HashSet<Vector2Int>();
+        private readonly List<SpecialTile> _specialsToActivate = new List<SpecialTile>(4);
+        private readonly HashSet<Vector2Int> _processedSpecials = new HashSet<Vector2Int>();
+        private readonly Queue<SpecialTile> _activationQueue = new Queue<SpecialTile>();
+        private readonly List<TileView> _viewsToRelease = new List<TileView>(32);
+
+        // ── External activations (e.g. player swapped a normal tile against a SpecialTile) ──
+        // Filled before ProcessCascades is invoked. Drained on first DestroyMatches call.
+        private readonly List<SpecialTile> _externalActivations = new List<SpecialTile>(2);
+        // Optional combo: when both swapped tiles are SpecialTiles. Activation uses
+        // SpecialTileActivator.GetComboAffectedPositions instead of individual activation.
+        private bool _hasPendingCombo;
+        private SpecialTileType _comboTypeA;
+        private SpecialTileType _comboTypeB;
+        private Vector2Int _comboPosition;
 
         /// <summary>
         /// The cascade multiplier for the most recent ProcessCascades call.
@@ -58,33 +95,101 @@ namespace MamieCuisine.Gameplay
         /// <summary>
         /// Main entry point: Process all cascades until grid is stable.
         /// Returns a coroutine that completes when all cascades finish.
+        ///
+        /// Integrates with MatchDetector's dirty-region tracking: after gravity
+        /// drops tiles and spawns new ones, only the affected columns are marked
+        /// dirty so the next FindAllMatches call is a partial scan.
         /// </summary>
+        /// <summary>
+        /// Requests the cascade loop to stop at the next iteration.
+        /// Called when the market/kitchen ends mid-cascade (e.g., basket full).
+        /// </summary>
+        public void AbortCascades()
+        {
+            _abortRequested = true;
+            Debug.Log("[CascadeController] Abort requested.");
+        }
+
+        /// <summary>
+        /// Queues a SpecialTile for activation on the next ProcessCascades call.
+        /// Used when the player swaps a normal tile against a SpecialTile (the swap
+        /// produces no traditional match, but the special must still detonate).
+        /// </summary>
+        public void QueueExternalActivation(SpecialTile special)
+        {
+            if (special == null) return;
+            _externalActivations.Add(special);
+        }
+
+        /// <summary>
+        /// Queues a combo activation for two SpecialTiles swapped together.
+        /// Resolved via SpecialTileActivator.GetComboAffectedPositions on next cascade.
+        /// </summary>
+        public void QueueComboActivation(SpecialTile a, SpecialTile b, Vector2Int position)
+        {
+            if (a == null || b == null) return;
+            _hasPendingCombo = true;
+            _comboTypeA = a.SpecialType;
+            _comboTypeB = b.SpecialType;
+            _comboPosition = position;
+        }
+
         public IEnumerator ProcessCascades()
         {
             int cascadeCount = 0;
             LastCascadeMultiplier = 0;
+            _abortRequested = false;
+
+            // The initial call should scan dirty regions set by the swap.
+            // Subsequent iterations will scan regions dirtied by gravity/spawn.
 
             // Loop: detect matches → destroy → gravity → spawn → repeat
             while (cascadeCount < MAX_CASCADE_LOOPS)
             {
-                // 1. Find all matches
+                // Check if stage ended mid-cascade (e.g., basket full)
+                if (_abortRequested)
+                {
+                    Debug.Log($"[CascadeController] Cascade aborted after {cascadeCount} iterations.");
+                    break;
+                }
+
+                // 1. Find all matches (uses dirty-region tracking for efficiency)
                 var matches = MatchDetector.FindAllMatches(_gridData);
 
-                if (matches == null || matches.Count == 0)
+                bool hasPendingExternal = _externalActivations.Count > 0 || _hasPendingCombo;
+                if ((matches == null || matches.Count == 0) && !hasPendingExternal)
                 {
                     // No more matches, cascade complete
                     break;
                 }
 
+                if (matches == null) matches = new List<Match>();
+
                 cascadeCount++;
                 LastCascadeMultiplier = cascadeCount;
 
-                // 2. Destroy matched tiles
+                // 2. Destroy matched tiles — marks destroyed positions as dirty
                 yield return DestroyMatches(matches, cascadeCount);
 
+                // Check abort again after destroy (EndMarket may have been called from OnTilesDestroyed)
+                if (_abortRequested)
+                {
+                    Debug.Log($"[CascadeController] Cascade aborted mid-destroy after {cascadeCount} iterations.");
+                    break;
+                }
+
                 // 3. Apply gravity (tiles fall + new tiles spawn)
+                // GravitySystem moves tiles between rows/columns; we mark all
+                // affected columns dirty since tiles shift vertically.
                 if (_gravitySystem.HasEmptyCells())
                 {
+                    // Mark all columns dirty since gravity can affect any column
+                    // that had tiles destroyed. More precise tracking would require
+                    // GravitySystem to report which columns changed, but marking
+                    // all dirty is still faster than a full grid scan because
+                    // MatchDetector only re-scans those specific rows/columns.
+                    MarkAllColumnsDirty();
+
                     yield return _gravitySystem.ApplyGravity();
                 }
 
@@ -103,20 +208,45 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
+        /// Marks all columns as dirty in the MatchDetector.
+        /// Called after gravity since tiles can shift in any column.
+        /// </summary>
+        private void MarkAllColumnsDirty()
+        {
+            for (int c = 0; c < _gridData.Cols; c++)
+            {
+                for (int r = 0; r < _gridData.Rows; r++)
+                {
+                    MatchDetector.MarkDirty(c, r);
+                }
+            }
+        }
+
+        /// <summary>
         /// Destroys all matched tiles with animation. Creates special tiles from
         /// Match4/Match5/MatchL patterns. Activates existing SpecialTiles caught
         /// in the destruction set (chain reactions).
         /// Fires OnTilesDestroyed event for scoring/collection.
+        ///
+        /// Uses pre-allocated scratch collections to avoid per-call GC allocations.
+        /// Marks destroyed positions as dirty in MatchDetector for next scan.
         /// </summary>
         private IEnumerator DestroyMatches(List<Match> matches, int cascadeMultiplier)
         {
-            // --- Phase 1: Identify which matches create special tiles ---
-            // Pre-allocate with expected capacity to avoid repeated resizing on budget phones
-            var specialCreations = new List<SpecialTileCreation>(4);
-            var specialPositions = new HashSet<Vector2Int>();
+            // Clear all scratch collections from previous iteration
+            _specialCreations.Clear();
+            _specialPositions.Clear();
+            _allTilesToDestroy.Clear();
+            _destroyPositions.Clear();
+            _specialsToActivate.Clear();
+            _processedSpecials.Clear();
+            _activationQueue.Clear();
+            _viewsToRelease.Clear();
 
-            foreach (var match in matches)
+            // --- Phase 1: Identify which matches create special tiles ---
+            for (int i = 0; i < matches.Count; i++)
             {
+                var match = matches[i];
                 if (SpecialTileFactory.MatchCreatesSpecial(match.Type))
                 {
                     var special = SpecialTileFactory.CreateFromMatch(match);
@@ -127,20 +257,19 @@ namespace MamieCuisine.Gameplay
                             Special = special,
                             Position = match.SpecialTilePosition
                         };
-                        specialCreations.Add(creation);
-                        specialPositions.Add(match.SpecialTilePosition);
+                        _specialCreations.Add(creation);
+                        _specialPositions.Add(match.SpecialTilePosition);
                     }
                 }
             }
 
             // --- Phase 2: Collect all tiles to destroy, EXCLUDING special creation positions ---
-            var allTilesToDestroy = new HashSet<IMatchable>();
-            var destroyPositions = new HashSet<Vector2Int>();
-
-            foreach (var match in matches)
+            for (int i = 0; i < matches.Count; i++)
             {
-                foreach (var tile in match.Tiles)
+                var match = matches[i];
+                for (int j = 0; j < match.Tiles.Count; j++)
                 {
+                    var tile = match.Tiles[j];
                     if (tile == null) continue;
 
                     // Only include tiles that can match (normal tiles)
@@ -148,37 +277,79 @@ namespace MamieCuisine.Gameplay
                     if (!tile.CanMatch() && !(tile is SpecialTile)) continue;
 
                     // Skip the position where a new special tile will be placed
-                    if (specialPositions.Contains(tile.GridPosition)) continue;
+                    if (_specialPositions.Contains(tile.GridPosition)) continue;
 
-                    allTilesToDestroy.Add(tile);
-                    destroyPositions.Add(tile.GridPosition);
+                    _allTilesToDestroy.Add(tile);
+                    _destroyPositions.Add(tile.GridPosition);
                 }
             }
 
             // --- Phase 3: Activate any existing SpecialTiles caught in the destruction set ---
-            // When a SpecialTile is destroyed (e.g., caught in a match's destruction area),
-            // it activates and adds its affected positions to the destruction set.
-            // Use a snapshot list to avoid modifying the set during iteration.
-            var specialsToActivate = new List<SpecialTile>(4);
-            foreach (var tile in allTilesToDestroy)
+            foreach (var tile in _allTilesToDestroy)
             {
                 if (tile is SpecialTile existingSpecial)
                 {
-                    specialsToActivate.Add(existingSpecial);
+                    _specialsToActivate.Add(existingSpecial);
                 }
             }
 
-            // Process chain activations — activated specials may hit other specials
-            var processedSpecials = new HashSet<Vector2Int>();
-            var activationQueue = new Queue<SpecialTile>(specialsToActivate);
-
-            while (activationQueue.Count > 0)
+            // Drain externally queued specials (e.g. swapped against a normal tile by player).
+            // These need to be activated even though they were never part of a match.
+            for (int i = 0; i < _externalActivations.Count; i++)
             {
-                var special = activationQueue.Dequeue();
+                var ext = _externalActivations[i];
+                if (ext == null) continue;
+                _specialsToActivate.Add(ext);
+                // Make sure the special tile itself is destroyed after activation,
+                // since it's not part of any match.
+                _allTilesToDestroy.Add(ext);
+                _destroyPositions.Add(ext.GridPosition);
+            }
+            _externalActivations.Clear();
+
+            // Handle combo activation (two SpecialTiles swapped together).
+            if (_hasPendingCombo)
+            {
+                var comboAffected = SpecialTileActivator.GetComboAffectedPositions(
+                    _gridData, _comboTypeA, _comboTypeB, _comboPosition);
+
+                GameEvents.Publish(new GameEvents.PowerUpActivatedEvent
+                {
+                    PowerUpType = $"Combo_{_comboTypeA}_{_comboTypeB}",
+                    Position = _comboPosition,
+                    AffectedPositions = comboAffected,
+                    IsMegaCombo = true
+                });
+
+                for (int i = 0; i < comboAffected.Length; i++)
+                {
+                    var p = comboAffected[i];
+                    if (!_gridData.IsValidPosition(p)) continue;
+                    if (_specialPositions.Contains(p)) continue;
+                    var t = _gridData.GetTile(p.x, p.y);
+                    if (t == null) continue;
+                    if (_allTilesToDestroy.Add(t))
+                    {
+                        _destroyPositions.Add(p);
+                        if (t is SpecialTile chained && !_processedSpecials.Contains(p))
+                            _activationQueue.Enqueue(chained);
+                    }
+                }
+
+                _hasPendingCombo = false;
+            }
+
+            // Process chain activations — activated specials may hit other specials
+            for (int i = 0; i < _specialsToActivate.Count; i++)
+                _activationQueue.Enqueue(_specialsToActivate[i]);
+
+            while (_activationQueue.Count > 0)
+            {
+                var special = _activationQueue.Dequeue();
                 var pos = special.GridPosition;
 
                 // Skip if already processed (prevents infinite loops)
-                if (!processedSpecials.Add(pos)) continue;
+                if (!_processedSpecials.Add(pos)) continue;
 
                 // Get all positions affected by this special tile's activation
                 var affected = SpecialTileActivator.GetAffectedPositions(
@@ -194,42 +365,44 @@ namespace MamieCuisine.Gameplay
                 });
 
                 // Add affected tiles to the destruction set
-                foreach (var affectedPos in affected)
+                for (int i = 0; i < affected.Length; i++)
                 {
+                    var affectedPos = affected[i];
                     // Don't destroy positions reserved for new special tile creation
-                    if (specialPositions.Contains(affectedPos)) continue;
+                    if (_specialPositions.Contains(affectedPos)) continue;
                     if (!_gridData.IsValidPosition(affectedPos)) continue;
 
                     var affectedTile = _gridData.GetTile(affectedPos.x, affectedPos.y);
                     if (affectedTile == null) continue;
 
-                    if (allTilesToDestroy.Add(affectedTile))
+                    if (_allTilesToDestroy.Add(affectedTile))
                     {
-                        destroyPositions.Add(affectedPos);
+                        _destroyPositions.Add(affectedPos);
 
                         // If the affected tile is itself a SpecialTile, queue it for chain activation
                         if (affectedTile is SpecialTile chainSpecial)
                         {
-                            activationQueue.Enqueue(chainSpecial);
+                            _activationQueue.Enqueue(chainSpecial);
                         }
                     }
                 }
             }
 
-            // --- Phase 4: Mark and fire events ---
-            foreach (var tile in allTilesToDestroy)
+            // --- Phase 4: Mark destroyed positions dirty and fire events ---
+            foreach (var tile in _allTilesToDestroy)
             {
                 tile.IsMatched = true;
+                // Mark destroyed position dirty so MatchDetector re-scans affected rows/columns
+                MatchDetector.MarkDirty(tile.GridPosition);
             }
 
             // Fire event for collection/scoring systems
             OnTilesDestroyed?.Invoke(matches, cascadeMultiplier);
 
             // --- Phase 5: Animate destruction ---
-            var viewsToRelease = new List<TileView>(allTilesToDestroy.Count);
             bool hasAnimations = false;
 
-            foreach (var tile in allTilesToDestroy)
+            foreach (var tile in _allTilesToDestroy)
             {
                 var view = _gridView.GetTileViewAt(tile.GridPosition);
                 if (view != null)
@@ -240,7 +413,7 @@ namespace MamieCuisine.Gameplay
                     _gridData.ClearTile(tile.GridPosition.x, tile.GridPosition.y);
                     _gridView.RemoveTileViewAt(tile.GridPosition);
 
-                    viewsToRelease.Add(view);
+                    _viewsToRelease.Add(view);
                 }
                 else
                 {
@@ -250,8 +423,9 @@ namespace MamieCuisine.Gameplay
 
             // Also clear the grid data at special creation positions
             // (the old tile is being replaced, not kept)
-            foreach (var creation in specialCreations)
+            for (int i = 0; i < _specialCreations.Count; i++)
             {
+                var creation = _specialCreations[i];
                 var existingView = _gridView.GetTileViewAt(creation.Position);
                 if (existingView != null)
                 {
@@ -259,9 +433,10 @@ namespace MamieCuisine.Gameplay
                     hasAnimations = true;
 
                     _gridView.RemoveTileViewAt(creation.Position);
-                    viewsToRelease.Add(existingView);
+                    _viewsToRelease.Add(existingView);
                 }
                 _gridData.ClearTile(creation.Position.x, creation.Position.y);
+                MatchDetector.MarkDirty(creation.Position);
             }
 
             // Wait for all destroy animations to complete
@@ -271,19 +446,24 @@ namespace MamieCuisine.Gameplay
             }
 
             // Return views to pool after animation completes
-            foreach (var view in viewsToRelease)
+            for (int i = 0; i < _viewsToRelease.Count; i++)
             {
-                _poolManager.ReleaseTile(view);
+                _poolManager.ReleaseTile(_viewsToRelease[i]);
             }
 
             // --- Phase 6: Place new SpecialTiles on the grid and create their views ---
-            foreach (var creation in specialCreations)
+            for (int i = 0; i < _specialCreations.Count; i++)
             {
+                var creation = _specialCreations[i];
+
                 // Place the SpecialTile in grid data
                 _gridData.SetTile(creation.Position.x, creation.Position.y, creation.Special);
 
                 // Create a visual representation using a companion Tile with the special TileType
                 CreateSpecialTileView(creation.Special, creation.Position);
+
+                // Mark the new special tile position dirty
+                MatchDetector.MarkDirty(creation.Position);
 
                 // Publish creation event for VFX/SFX
                 GameEvents.Publish(new GameEvents.SpecialTileCreatedEvent
@@ -336,18 +516,23 @@ namespace MamieCuisine.Gameplay
         /// <summary>
         /// Immediately processes a single match without cascading.
         /// Used for special tile activations that should not trigger cascades.
+        /// Marks destroyed positions dirty for subsequent match detection.
         /// </summary>
         public IEnumerator DestroyTilesAt(List<Vector2Int> positions)
         {
             var viewsToRelease = new List<TileView>();
             bool hasAnimations = false;
 
-            foreach (var pos in positions)
+            for (int i = 0; i < positions.Count; i++)
             {
+                var pos = positions[i];
                 if (!_gridData.IsValidPosition(pos)) continue;
 
                 var tile = _gridData.GetTile(pos.x, pos.y);
                 if (tile == null) continue;
+
+                // Mark dirty for next match detection pass
+                MatchDetector.MarkDirty(pos);
 
                 var view = _gridView.GetTileViewAt(pos);
                 if (view != null)
@@ -366,14 +551,15 @@ namespace MamieCuisine.Gameplay
                 yield return new WaitForSeconds(DESTROY_ANIMATION_DURATION);
             }
 
-            foreach (var view in viewsToRelease)
+            for (int i = 0; i < viewsToRelease.Count; i++)
             {
-                _poolManager.ReleaseTile(view);
+                _poolManager.ReleaseTile(viewsToRelease[i]);
             }
 
             // Apply gravity after destruction
             if (_gravitySystem.HasEmptyCells())
             {
+                MarkAllColumnsDirty();
                 yield return _gravitySystem.ApplyGravity();
             }
         }

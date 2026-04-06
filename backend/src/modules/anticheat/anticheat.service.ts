@@ -17,7 +17,7 @@ export class AnticheatService {
   private readonly MIN_DURATION = 10;
   private readonly MAX_TOTAL_INGREDIENTS = 24;
   private readonly MAX_PER_INGREDIENT = 8;
-  private readonly RATE_LIMIT_MAX = 5;
+  private readonly RATE_LIMIT_MAX = parseInt(process.env.ANTICHEAT_RATE_LIMIT || '20', 10);
   private readonly RATE_LIMIT_WINDOW = 60;
   private readonly SUSPICIOUS_SESSIONS_THRESHOLD = 50;
 
@@ -142,18 +142,22 @@ export class AnticheatService {
   async validateEndGame(playerId: string, dto: EndGameDto): Promise<AnticheatResult> {
     const reasons: string[] = [];
 
-    // Run all validation checks
-    const scoreCheck = this.validateScore(dto);
-    if (!scoreCheck.valid) reasons.push(scoreCheck.reason);
+    // Skip content validation for failed/abandoned games — only rate limit applies
+    const isFailed = dto.status !== 'completed';
 
-    const durationCheck = this.validateDuration(dto);
-    if (!durationCheck.valid) reasons.push(durationCheck.reason);
+    if (!isFailed) {
+      const scoreCheck = this.validateScore(dto);
+      if (!scoreCheck.valid) reasons.push(scoreCheck.reason);
 
-    const basketCheck = this.validateBasket(dto);
-    if (!basketCheck.valid) reasons.push(basketCheck.reason);
+      const durationCheck = this.validateDuration(dto);
+      if (!durationCheck.valid) reasons.push(durationCheck.reason);
 
-    const dishCheck = this.validateDishCoherence(dto);
-    if (!dishCheck.valid) reasons.push(dishCheck.reason);
+      const basketCheck = this.validateBasket(dto);
+      if (!basketCheck.valid) reasons.push(basketCheck.reason);
+
+      const dishCheck = this.validateDishCoherence(dto);
+      if (!dishCheck.valid) reasons.push(dishCheck.reason);
+    }
 
     const rateCheck = await this.checkRateLimit(playerId);
     if (!rateCheck.valid) reasons.push(rateCheck.reason);

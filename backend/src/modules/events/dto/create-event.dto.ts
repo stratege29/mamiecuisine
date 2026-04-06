@@ -22,7 +22,24 @@ export class EventRewardDto {
   @Min(0)
   cauris: number;
 
-  @ApiProperty({ description: 'Optional item reward key', required: false, example: 'OeilDeMamie' })
+  /**
+   * Optional item reward key. Supported item types:
+   *
+   * Power-ups:
+   *   'OeilDeMamie', 'Melangeur', 'Adjovan', 'Kankankan', 'SelDuVillage'
+   *
+   * Cosmetics:
+   *   'skin_noel', 'skin_tabaski', 'skin_independence',
+   *   'avatar_frame_gold', 'title_master_chef'
+   */
+  @ApiProperty({
+    description:
+      'Optional item reward key. ' +
+      "Power-ups: 'OeilDeMamie', 'Melangeur', 'Adjovan', 'Kankankan', 'SelDuVillage'. " +
+      "Cosmetics: 'skin_noel', 'skin_tabaski', 'skin_independence', 'avatar_frame_gold', 'title_master_chef'.",
+    required: false,
+    example: 'OeilDeMamie',
+  })
   @IsOptional()
   @IsString()
   item?: string;

@@ -189,8 +189,8 @@ describe('AnticheatService', () => {
       expect(mockRedis.expire).toHaveBeenCalledWith('anticheat:rate:player-1', 60);
     });
 
-    it('should fail when at rate limit (> 5)', async () => {
-      mockRedis.incr.mockResolvedValue(6);
+    it('should fail when at rate limit (> 20)', async () => {
+      mockRedis.incr.mockResolvedValue(21);
       const result = await service.checkRateLimit('player-1');
       expect(result.valid).toBe(false);
       expect(result.reason).toContain('Rate limit exceeded');

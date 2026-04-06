@@ -484,8 +484,8 @@ namespace MamieCuisine.UI
             rect.anchorMin        = new Vector2(0f, 0f);
             rect.anchorMax        = new Vector2(0f, 0f);
             rect.pivot            = new Vector2(0f, 0f);
-            rect.anchoredPosition = new Vector2(16f, 16f);
-            rect.sizeDelta        = new Vector2(100f, 140f);
+            rect.anchoredPosition = new Vector2(12f, 12f);
+            rect.sizeDelta        = new Vector2(160f, 220f);
 
             var rawImage = _mamieDisplayGO.AddComponent<RawImage>();
             rawImage.raycastTarget = false;

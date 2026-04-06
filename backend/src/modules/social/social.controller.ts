@@ -26,6 +26,8 @@ import {
   SendLifeDto,
   ClaimLifeDto,
   ChallengeFriendDto,
+  CompleteChallengeDto,
+  FacebookFriendsDto,
 } from './dto';
 
 @ApiTags('social')
@@ -92,6 +94,18 @@ export class SocialController {
   @ApiResponse({ status: 200, description: 'Pending requests returned' })
   async getPendingRequests(@CurrentUser() user: Player) {
     return this.socialService.getPendingRequests(user.id);
+  }
+
+  // ─── Facebook Import ───────────────────────────────────────
+
+  @Post('import-facebook-friends')
+  @ApiOperation({ summary: 'Import friends from Facebook — auto-add those already playing' })
+  @ApiResponse({ status: 201, description: 'Facebook friends imported' })
+  async importFacebookFriends(
+    @CurrentUser() user: Player,
+    @Body() dto: FacebookFriendsDto,
+  ) {
+    return this.socialService.importFacebookFriends(user.id, dto.facebook_ids);
   }
 
   // ─── Life Gifting ───────────────────────────────────────────
@@ -166,5 +180,38 @@ export class SocialController {
   @ApiResponse({ status: 200, description: 'Challenges returned' })
   async getPendingChallenges(@CurrentUser() user: Player) {
     return this.socialService.getPendingChallenges(user.id);
+  }
+
+  // ─── Deep Links ────────────────────────────────────────────
+
+  @Get('invite-link')
+  @ApiOperation({ summary: 'Generate a deep link invitation URL' })
+  @ApiResponse({ status: 200, description: 'Invite link generated' })
+  async getInviteLink(@CurrentUser() user: Player) {
+    return this.socialService.generateInviteLink(user.id);
+  }
+
+  @Get('resolve-invite')
+  @ApiOperation({ summary: 'Resolve an invite code to inviter info' })
+  @ApiQuery({ name: 'code', required: true })
+  @ApiResponse({ status: 200, description: 'Invite code resolved' })
+  @ApiResponse({ status: 404, description: 'Invalid invite code' })
+  async resolveInvite(@Query('code') code: string) {
+    return this.socialService.resolveInviteCode(code);
+  }
+
+  @Post('complete-challenge')
+  @ApiOperation({ summary: 'Complete a challenge and claim reward (+25 cauris if won)' })
+  @ApiResponse({ status: 201, description: 'Challenge completed, reward awarded if won' })
+  @ApiResponse({ status: 404, description: 'Challenge not found or expired' })
+  async completeChallenge(
+    @CurrentUser() user: Player,
+    @Body() dto: CompleteChallengeDto,
+  ) {
+    return this.socialService.completeChallenge(
+      user.id,
+      dto.challenger_id,
+      dto.player_score,
+    );
   }
 }

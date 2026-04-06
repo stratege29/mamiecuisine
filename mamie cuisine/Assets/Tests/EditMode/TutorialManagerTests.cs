@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using System.Collections.Generic;
 using UnityEngine;
+using MamieCuisine.Data;
 using MamieCuisine.Gameplay;
 using MamieCuisine.Core;
 
@@ -202,7 +203,7 @@ namespace MamieCuisine.Tests.EditMode
             // Arrange - step with waitForMatch = true
             List<TutorialStep> steps = new List<TutorialStep>
             {
-                new TutorialStep { message = "Match step", phase = "Market", waitForMatch = true },
+                new TutorialStep { message = "Match step", phase = "Market", requiredAction = TutorialActionType.WaitForMatch },
                 new TutorialStep { message = "Next step", phase = "Market" }
             };
             _manager.SetSteps(steps);
@@ -224,7 +225,7 @@ namespace MamieCuisine.Tests.EditMode
             // Arrange - step with waitForMatch = false
             List<TutorialStep> steps = new List<TutorialStep>
             {
-                new TutorialStep { message = "No wait step", phase = "Market", waitForMatch = false },
+                new TutorialStep { message = "No wait step", phase = "Market", requiredAction = TutorialActionType.None },
                 new TutorialStep { message = "Next step", phase = "Market" }
             };
             _manager.SetSteps(steps);

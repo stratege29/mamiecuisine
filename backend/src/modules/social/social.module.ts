@@ -7,15 +7,18 @@ import {
   Transaction,
 } from '@database/entities';
 import { AnticheatModule } from '../anticheat/anticheat.module';
+import { NotificationModule } from '../notification/notification.module';
 import { SocialController } from './social.controller';
+import { SocialPublicController } from './social-public.controller';
 import { SocialService } from './social.service';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Player, Friendship, LifeGift, Transaction]),
     AnticheatModule, // for REDIS_CLIENT
+    NotificationModule,
   ],
-  controllers: [SocialController],
+  controllers: [SocialController, SocialPublicController],
   providers: [SocialService],
   exports: [SocialService],
 })

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using MamieCuisine.Core;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.Gameplay
@@ -14,7 +15,7 @@ namespace MamieCuisine.Gameplay
         Maggi,       // Buffs next dish x2
         Piment,      // Timed x2 score multiplier for 8 seconds
         Eau,         // Immediate area clear of fillers in radius 2
-        Ustensile    // Just points (5 pts)
+        Ustensile    // Horizontal compaction: ingredients slide toward center, fillers pushed to edges
     }
 
     /// <summary>
@@ -25,7 +26,7 @@ namespace MamieCuisine.Gameplay
     ///   - Maggi: buffs the NEXT dish produced with x2 multiplier (consumed once)
     ///   - Piment: timed x2 score multiplier lasting 8 seconds
     ///   - Eau: immediate area clear of fillers within radius 2 (ingredients protected)
-    ///   - Ustensile: awards 5 points, no special effect
+    ///   - Ustensile: "Aimant" horizontal compaction — ingredients slide toward center, fillers pushed to edges
     ///
     /// Call UpdateEffects(deltaTime) each frame to tick the Piment countdown.
     /// </summary>
@@ -203,6 +204,174 @@ namespace MamieCuisine.Gameplay
                 Debug.Log("[FillerEffectManager] Piment effect expired.");
                 OnPimentExpired?.Invoke();
             }
+        }
+
+        /// <summary>
+        /// Computes horizontal compaction moves for the Ustensile "Aimant" effect.
+        /// For each affected row, ingredients slide toward the center columns and fillers
+        /// are pushed to the edges. Empty cells are ignored.
+        /// </summary>
+        /// <param name="grid">The kitchen grid data.</param>
+        /// <param name="center">Center position of the Ustensile match.</param>
+        /// <returns>List of (from, to) moves to execute. Tiles at 'from' move to 'to'.</returns>
+        public static List<(Vector2Int from, Vector2Int to)> GetUstensileCompactionMoves(
+            GridData grid, Vector2Int center)
+        {
+            var moves = new List<(Vector2Int from, Vector2Int to)>();
+            int radius = GameConstants.USTENSILE_COMPACTION_RADIUS;
+            int centerCol = grid.Cols / 2; // 6 cols → center between 2 and 3
+
+            int rowMin = Mathf.Max(0, center.y - radius);
+            int rowMax = Mathf.Min(grid.Rows - 1, center.y + radius);
+
+            for (int row = rowMin; row <= rowMax; row++)
+            {
+                // Collect all non-empty tiles in this row
+                var ingredients = new List<(int col, IMatchable tile)>();
+                var fillers = new List<(int col, IMatchable tile)>();
+                var empties = new List<int>();
+
+                for (int col = 0; col < grid.Cols; col++)
+                {
+                    var cell = grid.GetCell(col, row);
+                    if (cell == null) continue;
+
+                    if (cell.IsEmpty)
+                    {
+                        empties.Add(col);
+                        continue;
+                    }
+
+                    var tile = cell.CurrentTile as Tile;
+                    if (tile == null) continue;
+
+                    if (TileTypeHelper.IsIngredient(tile.Type) || TileTypeHelper.IsLegendary(tile.Type))
+                        ingredients.Add((col, cell.CurrentTile));
+                    else if (TileTypeHelper.IsFiller(tile.Type))
+                        fillers.Add((col, cell.CurrentTile));
+                    // Specials, obstacles stay in place — skip
+                }
+
+                // Nothing to compact if no ingredients or no fillers
+                if (ingredients.Count == 0 || fillers.Count == 0) continue;
+
+                // Build the new row layout: fillers on left edge, ingredients in center, fillers on right edge
+                int totalOccupied = ingredients.Count + fillers.Count;
+                // Center the ingredient block
+                int ingredientStart = centerCol - (ingredients.Count / 2);
+                // Clamp so it fits within the columns that are occupied
+                ingredientStart = Mathf.Clamp(ingredientStart, 0, grid.Cols - ingredients.Count);
+
+                // Assign new columns: ingredients get center slots, fillers fill the rest
+                var newLayout = new IMatchable[grid.Cols]; // null = empty or special (untouched)
+                var occupied = new bool[grid.Cols];
+
+                // Mark columns occupied by specials/obstacles (they don't move)
+                for (int col = 0; col < grid.Cols; col++)
+                {
+                    var cell = grid.GetCell(col, row);
+                    if (cell == null) { occupied[col] = true; continue; }
+                    if (cell.IsEmpty) continue;
+
+                    var tile = cell.CurrentTile as Tile;
+                    if (tile == null) continue;
+
+                    if (!TileTypeHelper.IsIngredient(tile.Type)
+                        && !TileTypeHelper.IsLegendary(tile.Type)
+                        && !TileTypeHelper.IsFiller(tile.Type))
+                    {
+                        // Special or obstacle: stays in place
+                        occupied[col] = true;
+                        newLayout[col] = cell.CurrentTile;
+                    }
+                }
+
+                // Also mark empty cells as occupied (don't fill them)
+                foreach (int emptyCol in empties)
+                    occupied[emptyCol] = true;
+
+                // Place ingredients in center, skipping occupied slots
+                int placedIngredients = 0;
+                int tryCol = ingredientStart;
+                // Find available slots from ingredientStart outward
+                var ingredientSlots = new List<int>();
+                // Expand from center to find free slots
+                for (int col = ingredientStart; col < grid.Cols && placedIngredients < ingredients.Count; col++)
+                {
+                    if (!occupied[col])
+                    {
+                        ingredientSlots.Add(col);
+                        occupied[col] = true;
+                        placedIngredients++;
+                    }
+                }
+                // If not enough room on the right, try left
+                for (int col = ingredientStart - 1; col >= 0 && placedIngredients < ingredients.Count; col--)
+                {
+                    if (!occupied[col])
+                    {
+                        ingredientSlots.Insert(0, col);
+                        occupied[col] = true;
+                        placedIngredients++;
+                    }
+                }
+                ingredientSlots.Sort();
+
+                // Place fillers in remaining free slots (edges first: alternate left→right)
+                var fillerSlots = new List<int>();
+                int left = 0, right = grid.Cols - 1;
+                int placedFillers = 0;
+                while (placedFillers < fillers.Count)
+                {
+                    // Try left edge first
+                    while (left < grid.Cols && occupied[left]) left++;
+                    if (left < grid.Cols && placedFillers < fillers.Count)
+                    {
+                        fillerSlots.Add(left);
+                        occupied[left] = true;
+                        placedFillers++;
+                        left++;
+                    }
+
+                    // Then right edge
+                    while (right >= 0 && occupied[right]) right--;
+                    if (right >= 0 && placedFillers < fillers.Count)
+                    {
+                        fillerSlots.Add(right);
+                        occupied[right] = true;
+                        placedFillers++;
+                        right--;
+                    }
+
+                    // Safety: if we can't place any more, break
+                    if (left >= grid.Cols && right < 0) break;
+                }
+                fillerSlots.Sort();
+
+                // Build move list: ingredients
+                for (int i = 0; i < ingredients.Count && i < ingredientSlots.Count; i++)
+                {
+                    int fromCol = ingredients[i].col;
+                    int toCol = ingredientSlots[i];
+                    if (fromCol != toCol)
+                    {
+                        moves.Add((new Vector2Int(fromCol, row), new Vector2Int(toCol, row)));
+                    }
+                }
+
+                // Build move list: fillers
+                for (int i = 0; i < fillers.Count && i < fillerSlots.Count; i++)
+                {
+                    int fromCol = fillers[i].col;
+                    int toCol = fillerSlots[i];
+                    if (fromCol != toCol)
+                    {
+                        moves.Add((new Vector2Int(fromCol, row), new Vector2Int(toCol, row)));
+                    }
+                }
+            }
+
+            return moves;
         }
 
         /// <summary>

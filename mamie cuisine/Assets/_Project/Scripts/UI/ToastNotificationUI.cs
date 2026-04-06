@@ -19,13 +19,6 @@ namespace MamieCuisine.UI
         [SerializeField] private float _slideSpeed = 800f;
         #pragma warning restore CS0414
 
-        private float _dismissTimer;
-        private bool _isShowing;
-        #pragma warning disable CS0414
-        private float _targetY;
-        private float _hiddenY;
-        #pragma warning restore CS0414
-
         private void Awake()
         {
             if (_canvasGroup == null)
@@ -33,8 +26,6 @@ namespace MamieCuisine.UI
             if (_toastRect == null)
                 _toastRect = GetComponent<RectTransform>();
 
-            _targetY = 0f;
-            _hiddenY = 120f; // Off-screen above
             Hide();
         }
 
@@ -46,17 +37,7 @@ namespace MamieCuisine.UI
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.PowerUpActivationFailedEvent>(OnActivationFailed);
-        }
-
-        private void Update()
-        {
-            if (!_isShowing) return;
-
-            _dismissTimer -= Time.deltaTime;
-            if (_dismissTimer <= 0f)
-            {
-                Hide();
-            }
+            CancelInvoke(nameof(Hide));
         }
 
         private void OnActivationFailed(GameEvents.PowerUpActivationFailedEvent evt)
@@ -69,18 +50,18 @@ namespace MamieCuisine.UI
             if (_messageText != null)
                 _messageText.text = message;
 
-            _isShowing = true;
-            _dismissTimer = _displayDuration;
-
             if (_canvasGroup != null)
                 _canvasGroup.alpha = 1f;
 
             gameObject.SetActive(true);
+
+            // Cancel any pending dismiss and schedule a new one - no Update() needed
+            CancelInvoke(nameof(Hide));
+            Invoke(nameof(Hide), _displayDuration);
         }
 
         private void Hide()
         {
-            _isShowing = false;
             if (_canvasGroup != null)
                 _canvasGroup.alpha = 0f;
             gameObject.SetActive(false);

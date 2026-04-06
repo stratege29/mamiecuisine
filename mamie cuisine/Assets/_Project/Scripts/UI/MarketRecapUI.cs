@@ -48,10 +48,30 @@ namespace MamieCuisine.UI
         /// </summary>
         public void ShowRecap(MarketRecapData recapData)
         {
+            Debug.Log($"[MarketRecapUI] ShowRecap called. reason={recapData.EndReason}, basket={recapData.BasketManager?.GetTotalCount()}");
             _basketManager = recapData.BasketManager;
             _endReason = recapData.EndReason;
 
             gameObject.SetActive(true);
+
+            // Force this screen to render on top of the market grid
+            var canvas = GetComponent<Canvas>();
+            if (canvas == null)
+            {
+                canvas = gameObject.AddComponent<Canvas>();
+                canvas.overrideSorting = true;
+                canvas.sortingOrder = 100;
+                // Need a GraphicRaycaster for button clicks to work
+                if (GetComponent<UnityEngine.UI.GraphicRaycaster>() == null)
+                    gameObject.AddComponent<UnityEngine.UI.GraphicRaycaster>();
+            }
+            else
+            {
+                canvas.overrideSorting = true;
+                canvas.sortingOrder = 100;
+            }
+
+            Debug.Log($"[MarketRecapUI] activeInHierarchy={gameObject.activeInHierarchy}, continueButton={_continueButton != null}, sortingOrder={canvas.sortingOrder}");
 
             UpdateDisplay();
         }
@@ -238,13 +258,19 @@ namespace MamieCuisine.UI
         private void OnContinueClicked()
         {
             Debug.Log("[MarketRecapUI] Continue clicked - transitioning to Kitchen phase");
-            gameObject.SetActive(false);
 
-            // Notify via the MarketGameManager found in the scene
+            // Find the market manager BEFORE deactivating this screen
             var marketManager = FindFirstObjectByType<MarketGameManager>();
             if (marketManager != null)
             {
+                Debug.Log("[MarketRecapUI] Found MarketGameManager, invoking OnRecapContinueClicked...");
+                gameObject.SetActive(false);
                 marketManager.OnRecapContinueClicked?.Invoke();
+            }
+            else
+            {
+                Debug.LogError("[MarketRecapUI] MarketGameManager NOT FOUND! Cannot transition to kitchen.");
+                gameObject.SetActive(false);
             }
         }
 

@@ -184,7 +184,7 @@ namespace MamieCuisine.Utils
         public const int SCORE_EAU = 10;
 
         /// <summary>Points for matching ustensile filler.</summary>
-        public const int SCORE_USTENSILE = 5;
+        public const int SCORE_USTENSILE = 10;
 
         /// <summary>Bonus points for a cascade of 3 steps.</summary>
         public const int COMBO_BONUS_3 = 200;
@@ -433,6 +433,12 @@ namespace MamieCuisine.Utils
         /// <summary>Maggi effect: next dish multiplier value.</summary>
         public const float MAGGI_NEXT_DISH_MULTIPLIER = 2f;
 
+        /// <summary>Ustensile "Aimant" effect: number of rows above and below the match center affected by horizontal compaction.</summary>
+        public const int USTENSILE_COMPACTION_RADIUS = 1;
+
+        /// <summary>Duration of the horizontal slide animation for compacted tiles (seconds).</summary>
+        public const float USTENSILE_COMPACTION_DURATION = 0.20f;
+
         #endregion
 
         #region Mamie Challenge
@@ -479,6 +485,12 @@ namespace MamieCuisine.Utils
         /// <summary>Maximum number of ingredient purchases allowed per kitchen stage.</summary>
         public const int KITCHEN_MAX_INGREDIENT_PURCHASES = 3;
 
+        /// <summary>Number of ingredient tiles injected per ad watch (per missing type). Less than purchase to incentivize cauris spend.</summary>
+        public const int KITCHEN_AD_INGREDIENT_COUNT = 2;
+
+        /// <summary>Maximum number of rewarded ad watches for ingredients per kitchen stage.</summary>
+        public const int KITCHEN_MAX_AD_WATCHES = 1;
+
         #endregion
 
         #region Tutorial
@@ -494,6 +506,37 @@ namespace MamieCuisine.Utils
 
         /// <summary>Delay in seconds before showing the next tutorial step.</summary>
         public const float TUTORIAL_STEP_DELAY = 0.5f;
+
+        /// <summary>Padding around spotlight targets in pixels.</summary>
+        public const float TUTORIAL_SPOTLIGHT_PADDING = 16f;
+
+        /// <summary>Typing speed for Mamie dialogue in characters per second.</summary>
+        public const float TUTORIAL_TYPING_SPEED = 50f;
+
+        /// <summary>Transition duration for spotlight movement in seconds.</summary>
+        public const float TUTORIAL_SPOTLIGHT_TRANSITION = 0.3f;
+
+        // --- Level 1 (Alloco) tutorial overrides ---
+        /// <summary>Market budget for level 1 tutorial (generous).</summary>
+        public const float TUTORIAL_L1_MARKET_BUDGET = 250f;
+
+        /// <summary>Fire decay multiplier for level 1 kitchen (slow).</summary>
+        public const float TUTORIAL_L1_FIRE_DECAY_MULT = 0.5f;
+
+        /// <summary>Fire start value for level 1 kitchen (high start).</summary>
+        public const float TUTORIAL_L1_FIRE_START = 75f;
+
+        /// <summary>Target dishes for level 1 (easy).</summary>
+        public const int TUTORIAL_L1_TARGET_DISHES = 3;
+
+        // --- Level 2 (Attieke Poisson) tutorial overrides ---
+        /// <summary>Fire decay multiplier for level 2 kitchen (moderate).</summary>
+        public const float TUTORIAL_L2_FIRE_DECAY_MULT = 0.75f;
+
+        /// <summary>Target dishes for level 2.</summary>
+        public const int TUTORIAL_L2_TARGET_DISHES = 4;
+
+        // --- Level 3 (Garba) standard values, no overrides ---
 
         #endregion
 
@@ -668,10 +711,10 @@ namespace MamieCuisine.Utils
         #region Sprint 12 - Mamie 5 Couches
 
         /// <summary>Minimum cooldown between voice comments (seconds).</summary>
-        public const float VOICE_COOLDOWN_MIN = 15f;
+        public const float VOICE_COOLDOWN_MIN = 10f;
 
         /// <summary>Maximum cooldown between voice comments (seconds).</summary>
-        public const float VOICE_COOLDOWN_MAX = 20f;
+        public const float VOICE_COOLDOWN_MAX = 15f;
 
         /// <summary>Inactivity threshold before Mamie comments (seconds).</summary>
         public const float VOICE_INACTIVITY_THRESHOLD = 3f;
@@ -862,6 +905,22 @@ namespace MamieCuisine.Utils
 
         /// <summary>Maximum APK size target in MB.</summary>
         public const int MAX_APK_SIZE_MB = 80;
+
+        #endregion
+
+        #region Adaptive Quality & Memory
+
+        /// <summary>RAM threshold in MB below which device is classified as Budget.</summary>
+        public const int ADAPTIVE_QUALITY_BUDGET_RAM_MB = 3072;
+
+        /// <summary>RAM threshold in MB below which device is classified as Mid (3-4 GB).</summary>
+        public const int ADAPTIVE_QUALITY_MID_RAM_MB = 4096;
+
+        /// <summary>Default render scale for budget phones (720p on 1080p = 0.67).</summary>
+        public const float ADAPTIVE_RES_BUDGET_SCALE = 0.67f;
+
+        /// <summary>Memory warning threshold in MB (fires debug warning when approached).</summary>
+        public const int MEMORY_WARNING_THRESHOLD_MB = 250;
 
         #endregion
 

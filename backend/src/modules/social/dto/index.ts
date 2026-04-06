@@ -45,3 +45,23 @@ export class ChallengeFriendDto {
   @IsPositive()
   level_number: number;
 }
+
+export class FacebookFriendsDto {
+  @ApiProperty({
+    description: 'List of Facebook friend IDs from the Graph API',
+    type: [String],
+  })
+  @IsString({ each: true })
+  facebook_ids: string[];
+}
+
+export class CompleteChallengeDto {
+  @ApiProperty({ description: 'UUID of the challenger' })
+  @IsUUID()
+  challenger_id: string;
+
+  @ApiProperty({ description: 'Player score on the challenged level' })
+  @IsInt()
+  @IsPositive()
+  player_score: number;
+}

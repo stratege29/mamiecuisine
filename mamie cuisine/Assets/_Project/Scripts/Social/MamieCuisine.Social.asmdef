@@ -13,6 +13,17 @@
     "precompiledReferences": [],
     "autoReferenced": true,
     "defineConstraints": [],
-    "versionDefines": [],
+    "versionDefines": [
+        {
+            "name": "com.google.firebase.messaging",
+            "expression": "",
+            "define": "FIREBASE_MESSAGING"
+        },
+        {
+            "name": "com.facebook.sdk",
+            "expression": "",
+            "define": "FACEBOOK_SDK"
+        }
+    ],
     "noEngineReferences": false
 }

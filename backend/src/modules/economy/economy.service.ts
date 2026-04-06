@@ -1,12 +1,19 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Inject, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { Player, Transaction, Inventory, DailyReward, AdRewardToken } from '@database/entities';
 import { PurchaseDto } from './dto/purchase.dto';
 import { RewardAdDto } from './dto/reward-ad.dto';
+import { REDIS_CLIENT } from '../anticheat/redis.provider';
+import Redis from 'ioredis';
+import { Request } from 'express';
 
 @Injectable()
 export class EconomyService {
+  private readonly logger = new Logger(EconomyService.name);
+
+  private readonly WEST_AFRICA_COUNTRIES = ['CI', 'SN', 'ML', 'BF', 'GN', 'TG', 'BJ', 'NE', 'CM', 'GH'];
+
   private readonly POWER_UP_COSTS: Record<string, number> = {
     pousse_pousse: 30,
     allume_feu: 30,
@@ -42,6 +49,8 @@ export class EconomyService {
     @InjectRepository(AdRewardToken)
     private readonly adRewardTokenRepository: Repository<AdRewardToken>,
     private readonly dataSource: DataSource,
+    @Inject(REDIS_CLIENT)
+    private readonly redis: Redis,
   ) {}
 
   async getBalance(playerId: string) {
@@ -388,5 +397,111 @@ export class EconomyService {
       token,
       expires_at: expiresAt,
     };
+  }
+
+  async logAdImpression(playerId: string, adType: string, placement: string) {
+    const today = new Date().toISOString().split('T')[0];
+    const key = `ad:impressions:${playerId}:${today}`;
+
+    // Increment daily impression counter
+    const count = await this.redis.hincrby(key, adType, 1);
+
+    // Set expiry on first increment
+    if (count === 1) {
+      await this.redis.expire(key, 86400 + 3600); // 25h
+    }
+
+    // Get total impressions today
+    const allCounts = await this.redis.hgetall(key);
+    const totalToday = Object.values(allCounts).reduce(
+      (sum, v) => sum + parseInt(v, 10),
+      0,
+    );
+
+    this.logger.debug(
+      `Ad impression logged: player=${playerId}, type=${adType}, placement=${placement}, total_today=${totalToday}`,
+    );
+
+    return {
+      ad_type: adType,
+      placement,
+      impressions_today: totalToday,
+      by_type: allCounts,
+    };
+  }
+
+  async detectCountry(req: Request) {
+    // Try X-Forwarded-For, CF-IPCountry, or IP geolocation
+    const cfCountry = req.headers['cf-ipcountry'] as string;
+    if (cfCountry) {
+      return {
+        country_code: cfCountry,
+        country_name: this.getCountryName(cfCountry),
+        is_west_africa: this.WEST_AFRICA_COUNTRIES.includes(cfCountry),
+        source: 'cloudflare',
+      };
+    }
+
+    // Fallback: check X-Country header (set by reverse proxy/CDN)
+    const xCountry = req.headers['x-country'] as string;
+    if (xCountry) {
+      return {
+        country_code: xCountry,
+        country_name: this.getCountryName(xCountry),
+        is_west_africa: this.WEST_AFRICA_COUNTRIES.includes(xCountry),
+        source: 'proxy',
+      };
+    }
+
+    // Fallback: use phone locale hint from query
+    const locale = (req.query.locale as string) || '';
+    const countryFromLocale = this.extractCountryFromLocale(locale);
+    if (countryFromLocale) {
+      return {
+        country_code: countryFromLocale,
+        country_name: this.getCountryName(countryFromLocale),
+        is_west_africa: this.WEST_AFRICA_COUNTRIES.includes(countryFromLocale),
+        source: 'locale',
+      };
+    }
+
+    // Default: unknown
+    return {
+      country_code: null,
+      country_name: null,
+      is_west_africa: false,
+      source: 'unknown',
+    };
+  }
+
+  private extractCountryFromLocale(locale: string): string | null {
+    // Parse "fr_CI", "fr-CI", "en_GH" etc.
+    const parts = locale.split(/[_-]/);
+    if (parts.length >= 2) {
+      return parts[1].toUpperCase();
+    }
+    // French locale without country defaults to CI
+    if (parts[0]?.toLowerCase() === 'fr') {
+      return 'CI';
+    }
+    return null;
+  }
+
+  private getCountryName(code: string): string {
+    const names: Record<string, string> = {
+      CI: "Cote d'Ivoire",
+      SN: 'Senegal',
+      ML: 'Mali',
+      BF: 'Burkina Faso',
+      GN: 'Guinee',
+      TG: 'Togo',
+      BJ: 'Benin',
+      NE: 'Niger',
+      CM: 'Cameroun',
+      GH: 'Ghana',
+      FR: 'France',
+      US: 'United States',
+    };
+    return names[code] || code;
   }
 }

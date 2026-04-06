@@ -28,6 +28,7 @@ namespace MamieCuisine.UI
         [SerializeField] private Text _yourScoreText;
         [SerializeField] private Text _friendScoreText;
         [SerializeField] private Text _resultMessageText;
+        [SerializeField] private Text _rewardText;
         [SerializeField] private Button _resultCloseButton;
 
         [Header("Challenge Sent")]
@@ -92,7 +93,7 @@ namespace MamieCuisine.UI
         /// <summary>
         /// Show post-game score comparison.
         /// </summary>
-        public void ShowResult(int yourScore, int friendScore, string friendName)
+        public void ShowResult(int yourScore, int friendScore, string friendName, int rewardCauris = 0)
         {
             _yourScoreText.text = yourScore.ToString("N0");
             _friendScoreText.text = friendScore.ToString("N0");
@@ -102,6 +103,13 @@ namespace MamieCuisine.UI
                 ? $"Bravo ! Tu as battu {friendName} !"
                 : $"{friendName} a ete meilleur(e) cette fois...";
             _resultMessageText.color = won ? Color.green : new Color(1f, 0.5f, 0.3f);
+
+            if (_rewardText != null)
+            {
+                _rewardText.gameObject.SetActive(won && rewardCauris > 0);
+                if (won && rewardCauris > 0)
+                    _rewardText.text = $"+{rewardCauris} cauris";
+            }
 
             _receivedPanel.SetActive(false);
             _resultPanel.SetActive(true);

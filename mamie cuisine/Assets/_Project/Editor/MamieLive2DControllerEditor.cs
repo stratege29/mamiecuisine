@@ -31,33 +31,33 @@ namespace MamieCuisine.Editor
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("😊 Happy", GUILayout.Height(40)))
             {
-                controller.SetEmotion(MamieLive2DController.Emotion.Happy, true);
+                controller.SetEmotion(MamieLive2DController.Emotion.Happy);
             }
             if (GUILayout.Button("😢 Sad", GUILayout.Height(40)))
             {
-                controller.SetEmotion(MamieLive2DController.Emotion.Sad, true);
+                controller.SetEmotion(MamieLive2DController.Emotion.Sad);
             }
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("😠 Angry", GUILayout.Height(40)))
             {
-                controller.SetEmotion(MamieLive2DController.Emotion.Angry, true);
+                controller.SetEmotion(MamieLive2DController.Emotion.Angry);
             }
             if (GUILayout.Button("😲 Surprised", GUILayout.Height(40)))
             {
-                controller.SetEmotion(MamieLive2DController.Emotion.Surprised, true);
+                controller.SetEmotion(MamieLive2DController.Emotion.Surprised);
             }
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("🤔 Thinking", GUILayout.Height(40)))
             {
-                controller.SetEmotion(MamieLive2DController.Emotion.Thinking, true);
+                controller.SetEmotion(MamieLive2DController.Emotion.Thinking);
             }
-            if (GUILayout.Button("😐 Idle", GUILayout.Height(40)))
+            if (GUILayout.Button("😐 Neutral", GUILayout.Height(40)))
             {
-                controller.SetEmotion(MamieLive2DController.Emotion.Idle, true);
+                controller.SetEmotion(MamieLive2DController.Emotion.Neutral);
             }
             GUILayout.EndHorizontal();
 

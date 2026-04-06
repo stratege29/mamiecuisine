@@ -108,6 +108,7 @@ namespace MamieCuisine.Gameplay
         [SerializeField] private GameObject _mamieDialogueUIObject;
         [SerializeField] private VoiceManager _voiceManager;
         [SerializeField] private GameObject _mamieHostessUIObject;
+        private IMamieHostess _mamieHostess;
 
         [Header("Tutorial")]
         [SerializeField] private TutorialManager _tutorialManager;
@@ -422,26 +423,38 @@ namespace MamieCuisine.Gameplay
                 _equippedPowerUps[i] = null;
             }
 
-            // Set current Mamie for voice manager
+            // Set current Mamie + dish for voice manager
             if (_voiceManager != null && _levelConfig.mamie != null)
             {
                 _voiceManager.SetCurrentMamie(_levelConfig.mamie);
+                _voiceManager.SetCurrentDish(_levelConfig.dish);
             }
 
-            // Intro phase is now merged into the map popup (LevelInfoPopupUI).
-            // Debug auto-equip if configured (works even without selection UI)
-            if (_debugAutoEquipPowerUp != PowerUpType.None
-                && _equippedPowerUps[0] == null && _equippedPowerUps[1] == null && _equippedPowerUps[2] == null)
+            // Show pre-market hostess screen, then proceed to power-up selection or market
+            if (_mamieHostessUIObject != null && _levelConfig.mamie != null)
             {
-                LogDebug($"[DEBUG] Auto-equipping PowerUp={_debugAutoEquipPowerUp}");
-                ApplyDebugAutoEquip();
-            }
+                _mamieHostessUIObject.SetActive(true);
+                if (_mamieHostess == null)
+                    _mamieHostess = _mamieHostessUIObject.GetComponent<IMamieHostess>();
 
-            // Power-up selection or skip to market
-            if (_powerUpSelectionSection != null)
-                StartPowerUpSelectionPhase();
+                if (_mamieHostess != null)
+                {
+                    _mamieHostess.SetCurrentDish(_levelConfig.dish);
+                    string dishName = _levelConfig.dish?.dishName ?? "un bon plat";
+                    LogDebug($"Showing pre-market hostess. dishName={dishName}");
+                    _mamieHostess.ShowPreMarket(_levelConfig.mamie, dishName, OnPreMarketHostessComplete);
+                }
+                else
+                {
+                    Debug.LogWarning("[LevelFlowManager] _mamieHostessUIObject has no IMamieHostess component!");
+                    OnPreMarketHostessComplete();
+                }
+            }
             else
-                StartMarketPhase();
+            {
+                LogDebug($"Skipping pre-market hostess (obj={_mamieHostessUIObject != null}, mamie={_levelConfig.mamie != null}).");
+                OnPreMarketHostessComplete();
+            }
         }
 
         /// <summary>
@@ -522,13 +535,34 @@ namespace MamieCuisine.Gameplay
                 return;
             }
 
+            // Preparation/PowerUp selection step removed from flow — auto-equip from inventory.
             if (_powerUpSelectionSection != null)
+                SetSectionActive(_powerUpSelectionSection, false);
+            AutoEquipFromInventory();
+            StartMarketPhase();
+        }
+
+        /// <summary>
+        /// Auto-equips up to 3 power-ups from the player's inventory (in PowerUpType enum order).
+        /// Replaces the removed Preparation step. Each equipped power-up is consumed from inventory.
+        /// </summary>
+        private void AutoEquipFromInventory()
+        {
+            int slot = 0;
+            foreach (PowerUpType type in System.Enum.GetValues(typeof(PowerUpType)))
             {
-                StartPowerUpSelectionPhase();
-            }
-            else
-            {
-                StartMarketPhase();
+                if (slot >= 3) break;
+                if (type == PowerUpType.None) continue;
+                if (InventoryManager.GetPowerUpCount(type) <= 0) continue;
+
+                var powerUp = PowerUpFactory.Create(type);
+                if (powerUp == null) continue;
+
+                _equippedPowerUpTypes[slot] = type;
+                _equippedPowerUps[slot] = powerUp;
+                InventoryManager.ConsumePowerUp(type);
+                LogDebug($"Auto-equipped power-up slot {slot}: {PowerUpTypeHelper.GetDisplayName(type)}");
+                slot++;
             }
         }
 
@@ -673,6 +707,10 @@ namespace MamieCuisine.Gameplay
             // Start tutorial for market phase if this is a tutorial level
             if (_levelConfig.isTutorialLevel && _tutorialManager != null)
             {
+                // Activate the tutorial overlay so its OnEnable subscribes to events
+                if (_tutorialOverlay != null && !_tutorialOverlay.activeSelf)
+                    _tutorialOverlay.SetActive(true);
+
                 SetupTutorialSteps();
                 _tutorialManager.StartPhase("Market");
             }
@@ -737,13 +775,25 @@ namespace MamieCuisine.Gameplay
             // Show pre-kitchen hostess screen with basket quality comment
             if (_mamieHostessUIObject != null && _levelConfig.mamie != null)
             {
-                string qualityComment = EvaluateBasketQuality();
-                _mamieHostessUIObject.SendMessage("ShowPreKitchenSM",
-                    new object[] { _levelConfig.mamie, qualityComment, new System.Action(StartKitchenPhase) },
-                    SendMessageOptions.DontRequireReceiver);
+                _mamieHostessUIObject.SetActive(true);
+                if (_mamieHostess == null)
+                    _mamieHostess = _mamieHostessUIObject.GetComponent<IMamieHostess>();
+
+                if (_mamieHostess != null)
+                {
+                    string qualityComment = EvaluateBasketQuality();
+                    Debug.Log($"[LevelFlowManager] Showing pre-kitchen hostess. qualityComment={qualityComment}");
+                    _mamieHostess.ShowPreKitchen(_levelConfig.mamie, qualityComment, StartKitchenPhase);
+                }
+                else
+                {
+                    Debug.LogWarning("[LevelFlowManager] _mamieHostessUIObject has no IMamieHostess component!");
+                    StartKitchenPhase();
+                }
             }
             else
             {
+                LogDebug("Skipping pre-kitchen hostess. Going directly to kitchen.");
                 StartKitchenPhase();
             }
         }
@@ -810,7 +860,8 @@ namespace MamieCuisine.Gameplay
                     _levelConfig.fireDecayMultiplier,
                     recipeTiles,
                     activeFillers,
-                    _levelConfig.ingredientRarity
+                    _levelConfig.ingredientRarity,
+                    _levelConfig.tutorialKitchenLayout
                 );
 
                 // Apply grid size override if configured
@@ -835,6 +886,9 @@ namespace MamieCuisine.Gameplay
             // Start tutorial for kitchen phase if this is a tutorial level
             if (_levelConfig.isTutorialLevel && _tutorialManager != null)
             {
+                if (_tutorialOverlay != null && !_tutorialOverlay.activeSelf)
+                    _tutorialOverlay.SetActive(true);
+
                 _tutorialManager.StartPhase("Kitchen");
             }
 
@@ -949,13 +1003,11 @@ namespace MamieCuisine.Gameplay
                 }
             }
 
-            // Complete tutorial if this was the last tutorial level
+            // Mark this tutorial level as complete so it doesn't replay on retry.
+            // Persists per-level via PlayerPrefs (TutorialLevel_{N}_Complete).
             if (_levelConfig.isTutorialLevel && _tutorialManager != null)
             {
-                if (_levelConfig.levelNumber >= GameConstants.TUTORIAL_LEVELS_COUNT)
-                {
-                    _tutorialManager.CompleteTutorial();
-                }
+                _tutorialManager.CompleteTutorial();
             }
 
             // Publish level completed event
@@ -1097,6 +1149,8 @@ namespace MamieCuisine.Gameplay
                 return;
             }
 
+            EnsureResultsCanvasOnTop();
+
             SetSectionActive(_resultsSection, true);
             SetSectionActive(_victoryScreen, true);
             SetSectionActive(_defeatScreen, false);
@@ -1121,6 +1175,8 @@ namespace MamieCuisine.Gameplay
                 Debug.LogError("[LevelFlowManager] _defeatScreen is NULL! Assign it in Inspector or run 'Mamie Cuisine > Wire LevelPlay Scene'.");
                 return;
             }
+
+            EnsureResultsCanvasOnTop();
 
             SetSectionActive(_resultsSection, true);
             SetSectionActive(_defeatScreen, true);
@@ -1189,6 +1245,7 @@ namespace MamieCuisine.Gameplay
         public void OnVictoryContinue()
         {
             LogDebug("Victory continue → returning to map");
+            ResetResultsCanvasSortOrder();
             SetSectionActive(_resultsSection, false);
             UnsubscribeAll();
             _currentFlowState = FlowState.Idle;
@@ -1206,6 +1263,7 @@ namespace MamieCuisine.Gameplay
         public void OnRetryKitchen()
         {
             LogDebug("Retrying kitchen with saved basket...");
+            ResetResultsCanvasSortOrder();
             SetSectionActive(_resultsSection, false);
 
             // Don't call ResetAndRestart — StartKitchenPhase handles everything:
@@ -1221,6 +1279,7 @@ namespace MamieCuisine.Gameplay
         public void OnRetryMarket()
         {
             LogDebug("Retrying from market...");
+            ResetResultsCanvasSortOrder();
             SetSectionActive(_resultsSection, false);
             SetSectionActive(_kitchenSection, false);
 
@@ -1234,6 +1293,7 @@ namespace MamieCuisine.Gameplay
         public void OnReturnToMap()
         {
             LogDebug("Returning to map");
+            ResetResultsCanvasSortOrder();
             SetSectionActive(_resultsSection, false);
             UnsubscribeAll();
             _currentFlowState = FlowState.Idle;
@@ -1481,6 +1541,82 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
+        /// Ensures the UICanvas hosting the results section is enabled and renders above
+        /// all gameplay canvases.
+        ///
+        /// CoteIvoireMapUI.HideGameplayCanvases() disables the UICanvas Canvas component
+        /// when the map shows as hub. Nobody re-enables it when a level starts because the
+        /// gameplay sections (Market, Kitchen) live under LevelFlowManager, not UICanvas.
+        /// Without this fix, the results screen activates but the disabled Canvas prevents
+        /// any rendering → black screen.
+        /// </summary>
+        private void EnsureResultsCanvasOnTop()
+        {
+            if (_resultsSection == null) return;
+
+            // Walk up to the root Canvas hosting ResultsSection
+            var parentCanvas = _resultsSection.GetComponentInParent<Canvas>(true);
+            if (parentCanvas != null)
+            {
+                // Re-enable the Canvas component (disabled by HideGameplayCanvases)
+                if (!parentCanvas.enabled)
+                {
+                    parentCanvas.enabled = true;
+                    LogDebug($"Re-enabled disabled Canvas '{parentCanvas.name}'");
+                }
+
+                parentCanvas.sortingOrder = 110;
+                LogDebug($"Results canvas '{parentCanvas.name}' sortingOrder set to 110");
+            }
+
+            // Also re-enable the GraphicRaycaster so buttons are clickable
+            if (_resultsSection.transform.parent != null)
+            {
+                var raycaster = _resultsSection.GetComponentInParent<UnityEngine.UI.GraphicRaycaster>(true);
+                if (raycaster != null && !raycaster.enabled)
+                {
+                    raycaster.enabled = true;
+                    LogDebug($"Re-enabled GraphicRaycaster on '{raycaster.gameObject.name}'");
+                }
+            }
+
+            // Hide gameplay HUD CanvasGroups to prevent bleed-through
+            string[] hudCanvasNames = { "KitchenHud_Canvas", "MarketHud_Canvas" };
+            var allCanvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var canvas in allCanvases)
+            {
+                foreach (var hudName in hudCanvasNames)
+                {
+                    if (canvas.gameObject.name == hudName)
+                    {
+                        var cg = canvas.GetComponent<CanvasGroup>();
+                        if (cg != null)
+                        {
+                            cg.alpha = 0f;
+                            cg.blocksRaycasts = false;
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Restores the UICanvas sortingOrder to its default value (10) after
+        /// the results screen is dismissed.
+        /// </summary>
+        private void ResetResultsCanvasSortOrder()
+        {
+            if (_resultsSection == null) return;
+
+            var parentCanvas = _resultsSection.GetComponentInParent<Canvas>(true);
+            if (parentCanvas != null)
+            {
+                parentCanvas.sortingOrder = 10;
+            }
+        }
+
+        /// <summary>
         /// Ensures HUD canvases (KitchenHud, MarketHud) are active so their OnEnable()
         /// fires and events get subscribed. HUDs use CanvasGroup for visibility, not SetActive.
         /// Searches for canvases by name in case they were created inactive by Sprint11UISetup.
@@ -1493,14 +1629,40 @@ namespace MamieCuisine.Gameplay
             {
                 foreach (var name in hudCanvasNames)
                 {
-                    if (canvas.gameObject.name == name && !canvas.gameObject.activeSelf)
+                    if (canvas.gameObject.name == name)
                     {
-                        canvas.gameObject.SetActive(true);
-                        LogDebug($"Activated inactive HUD canvas: {name}");
+                        // Ensure GameObject is active
+                        if (!canvas.gameObject.activeSelf)
+                        {
+                            canvas.gameObject.SetActive(true);
+                            LogDebug($"Activated inactive HUD canvas: {name}");
+                        }
+
+                        // Re-enable Canvas component (may be disabled by MainMenuUI/CoteIvoireMapUI)
+                        if (!canvas.enabled)
+                        {
+                            canvas.enabled = true;
+                            LogDebug($"Re-enabled Canvas component: {name}");
+                        }
+
+                        // Fix canvases stuck at scale (0,0,0)
+                        if (canvas.transform.localScale == Vector3.zero)
+                        {
+                            canvas.transform.localScale = Vector3.one;
+                            LogDebug($"Rescaled HUD canvas from (0,0,0) to (1,1,1): {name}");
+                        }
+
+                        // Reset CanvasGroup alpha if it was zeroed by menu screens
+                        var cg = canvas.GetComponent<CanvasGroup>();
+                        if (cg != null && cg.alpha < 0.01f)
+                        {
+                            cg.alpha = 1f;
+                            cg.blocksRaycasts = true;
+                            LogDebug($"Reset CanvasGroup alpha to 1: {name}");
+                        }
                     }
                 }
             }
-
         }
 
         /// <summary>
@@ -1559,16 +1721,33 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Creates TutorialStep objects from the level config's tutorial messages
-        /// and assigns them to the TutorialManager.
+        /// Configures the TutorialManager with tutorial steps from SO_LevelConfig.
+        /// Uses the new tutorialSteps list if populated, otherwise falls back to legacy string lists.
         /// </summary>
         private void SetupTutorialSteps()
         {
             if (_tutorialManager == null || _levelConfig == null) return;
 
+            // Prefer the new rich TutorialStep list from SO
+            if (_levelConfig.tutorialSteps != null && _levelConfig.tutorialSteps.Count > 0)
+            {
+                _tutorialManager.SetSteps(_levelConfig.tutorialSteps, _levelConfig.levelNumber);
+                LogDebug($"Tutorial configured with {_levelConfig.tutorialSteps.Count} rich steps from SO");
+                return;
+            }
+
+            // Try TutorialDataProvider (built-in data for levels 1-3)
+            var providerSteps = TutorialDataProvider.GetStepsForLevel(_levelConfig.levelNumber);
+            if (providerSteps.Count > 0)
+            {
+                _tutorialManager.SetSteps(providerSteps, _levelConfig.levelNumber);
+                LogDebug($"Tutorial configured with {providerSteps.Count} steps from TutorialDataProvider");
+                return;
+            }
+
+            // Legacy fallback: build steps from string message lists
             var steps = new System.Collections.Generic.List<TutorialStep>();
 
-            // Market phase steps
             foreach (var msg in _levelConfig.tutorialMarketMessages)
             {
                 steps.Add(new TutorialStep
@@ -1577,13 +1756,12 @@ namespace MamieCuisine.Gameplay
                     phase = "Market",
                     highlightGrid = true,
                     showPointer = true,
-                    waitForMatch = false,
+                    requiredAction = TutorialActionType.None,
                     autoAdvance = false,
                     autoAdvanceDelay = 3f
                 });
             }
 
-            // Kitchen phase steps
             foreach (var msg in _levelConfig.tutorialKitchenMessages)
             {
                 steps.Add(new TutorialStep
@@ -1592,14 +1770,14 @@ namespace MamieCuisine.Gameplay
                     phase = "Kitchen",
                     highlightGrid = true,
                     showPointer = false,
-                    waitForMatch = false,
+                    requiredAction = TutorialActionType.None,
                     autoAdvance = false,
                     autoAdvanceDelay = 3f
                 });
             }
 
-            _tutorialManager.SetSteps(steps);
-            LogDebug($"Tutorial configured with {steps.Count} steps");
+            _tutorialManager.SetSteps(steps, _levelConfig.levelNumber);
+            LogDebug($"Tutorial configured with {steps.Count} legacy steps");
         }
 
         private void LogDebug(string message)

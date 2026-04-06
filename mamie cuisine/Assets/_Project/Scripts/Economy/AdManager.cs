@@ -8,7 +8,7 @@ namespace MamieCuisine.Economy
     /// <summary>
     /// Reward type granted after watching a rewarded ad.
     /// </summary>
-    public enum AdRewardType { Cauris, Life }
+    public enum AdRewardType { Cauris, Life, Ingredients }
 
     /// <summary>
     /// Static manager for Unity Ads integration.
@@ -233,6 +233,13 @@ namespace MamieCuisine.Economy
                             CaurisManager.Earn(AD_REWARD_CAURIS, "AdReward");
                             rewardAmount = AD_REWARD_CAURIS;
                             rewardTypeStr = "Cauris";
+                        }
+                        else if (_pendingRewardType == AdRewardType.Ingredients)
+                        {
+                            // Ingredients reward: publish event for KitchenGameManager to inject tiles
+                            rewardAmount = 0; // No currency reward
+                            rewardTypeStr = "Ingredients";
+                            GameEvents.Publish(new GameEvents.AdRewardIngredientsEvent());
                         }
                         else
                         {

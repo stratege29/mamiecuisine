@@ -110,4 +110,45 @@ namespace MamieCuisine.Network
         public int level_number;
         public string friend_id;
     }
+
+    [Serializable]
+    public class ChallengeResultResponse
+    {
+        public bool won;
+        public int player_score;
+        public int challenger_score;
+        public string challenger_name;
+        public int level_number;
+        public int reward_cauris;
+    }
+
+    [Serializable]
+    public class DeviceTokenRequest
+    {
+        public string device_token;
+        public string platform;
+    }
+
+    [Serializable]
+    public class DeepLinkInviteResponse
+    {
+        public string invite_url;
+        public string friend_code;
+    }
+
+    [Serializable]
+    public class FacebookFriendData
+    {
+        public string facebook_id;
+        public string display_name;
+        public string player_id;
+        public bool is_registered;
+    }
+
+    [Serializable]
+    public class FacebookFriendsResponse
+    {
+        public FacebookFriendData[] friends;
+        public int auto_added_count;
+    }
 }

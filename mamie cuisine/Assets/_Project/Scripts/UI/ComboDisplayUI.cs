@@ -31,12 +31,9 @@ namespace MamieCuisine.UI
         [SerializeField] private float _megaFontSize = 72f;
         [SerializeField] private float _shakeIntensity = 5f;
 
-        private float _timer;
         private float _currentDuration;
-        private bool _isShaking;
-        private Vector3 _originalPosition;
 
-        // Phase 1: DOTween sequence replaces manual Update loop
+        // DOTween sequence drives all animation - no Update() needed
         private Sequence _dotweenSequence;
 
         private void Start()
@@ -57,54 +54,6 @@ namespace MamieCuisine.UI
             }
         }
 
-        private void Update()
-        {
-            if (_timer <= 0f) return;
-
-            _timer -= Time.deltaTime;
-            float t = 1f - (_timer / _currentDuration);
-
-            if (_canvasGroup != null)
-            {
-                // Fade in quickly, fade out in last 30%
-                if (t < 0.1f)
-                    _canvasGroup.alpha = t / 0.1f;
-                else if (t > 0.7f)
-                    _canvasGroup.alpha = 1f - (t - 0.7f) / 0.3f;
-                else
-                    _canvasGroup.alpha = 1f;
-            }
-
-            // Scale punch at start
-            if (_comboText != null)
-            {
-                float scale = t < 0.15f ? 1f + (1f - t / 0.15f) * 0.5f : 1f;
-                _comboText.rectTransform.localScale = Vector3.one * scale;
-            }
-
-            // Screen shake for DJAKOUADJO
-            if (_isShaking && _comboText != null)
-            {
-                float shakeAmount = _shakeIntensity * (1f - t);
-                Vector3 offset = new Vector3(
-                    Random.Range(-shakeAmount, shakeAmount),
-                    Random.Range(-shakeAmount, shakeAmount),
-                    0f);
-                _comboText.rectTransform.localPosition = _originalPosition + offset;
-            }
-
-            if (_timer <= 0f)
-            {
-                if (_comboText != null)
-                {
-                    _comboText.gameObject.SetActive(false);
-                    if (_isShaking)
-                        _comboText.rectTransform.localPosition = _originalPosition;
-                }
-                _isShaking = false;
-            }
-        }
-
         private void OnDestroy()
         {
             GameEvents.Unsubscribe<GameEvents.CascadeComboEvent>(OnCascadeCombo);
@@ -117,7 +66,6 @@ namespace MamieCuisine.UI
 
             _dotweenSequence?.Kill();
             _comboText.gameObject.SetActive(true);
-            _isShaking = false;
 
             if (evt.IsMegaCombo)
             {
@@ -126,8 +74,6 @@ namespace MamieCuisine.UI
                 _comboText.fontSize = _megaFontSize;
                 _comboText.color    = GameUIColors.ComboMega;
                 _currentDuration    = _megaDuration;
-                _isShaking          = true;
-                _originalPosition   = _comboText.rectTransform.localPosition;
             }
             else
             {
@@ -182,9 +128,6 @@ namespace MamieCuisine.UI
                                 if (_bonusPointsText != null)
                                     _bonusPointsText.gameObject.SetActive(false);
                             });
-
-            // Keep legacy timer in sync so Update() coroutine path still works
-            _timer = _currentDuration;
         }
     }
 }

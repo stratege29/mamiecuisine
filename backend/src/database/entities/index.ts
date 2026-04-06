@@ -14,3 +14,4 @@ export { Friendship, FriendshipStatus } from './friendship.entity';
 export { LifeGift } from './life-gift.entity';
 export { IapReceipt } from './iap-receipt.entity';
 export { CinetPayTransaction } from './cinetpay-transaction.entity';
+export { PaystackTransaction } from './paystack-transaction.entity';

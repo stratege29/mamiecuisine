@@ -32,6 +32,10 @@ namespace MamieCuisine.UI
         private Rect _lastSafeArea;
         private Vector2Int _lastScreenSize;
 
+        // Only poll for orientation/safe area changes every N frames
+        private const int k_PollInterval = 30;
+        private int _pollCounter;
+
         #endregion
 
         #region Unity Lifecycle
@@ -48,7 +52,11 @@ namespace MamieCuisine.UI
 
         private void Update()
         {
-            // Poll for changes (orientation, resolution, or safe area change)
+            // Poll at reduced frequency - orientation/safe area changes never happen every frame
+            _pollCounter++;
+            if (_pollCounter < k_PollInterval) return;
+            _pollCounter = 0;
+
             if (HasSafeAreaChanged())
             {
                 ApplySafeArea();

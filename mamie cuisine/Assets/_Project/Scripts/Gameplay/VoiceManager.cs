@@ -30,6 +30,9 @@ namespace MamieCuisine.Gameplay
         [SerializeField] [Tooltip("Current Mamie data for voice phrases")]
         private SO_MamieData _currentMamie;
 
+        [SerializeField] [Tooltip("Current dish — dish-specific phrases take priority over generic Mamie ones")]
+        private SO_DishData _currentDish;
+
         [SerializeField] [Tooltip("AudioSource for voice playback")]
         private AudioSource _voiceAudioSource;
 
@@ -113,6 +116,20 @@ namespace MamieCuisine.Gameplay
             if (_enableDebugLogs && mamie != null)
             {
                 Debug.Log($"[VoiceManager] Current Mamie set to: {mamie.mamieName}");
+            }
+        }
+
+        /// <summary>
+        /// Sets the current dish so dish-specific voice phrases take priority
+        /// over generic Mamie phrases. Pass null to clear.
+        /// </summary>
+        public void SetCurrentDish(SO_DishData dish)
+        {
+            _currentDish = dish;
+
+            if (_enableDebugLogs && dish != null)
+            {
+                Debug.Log($"[VoiceManager] Current dish set to: {dish.dishName}");
             }
         }
 
@@ -270,8 +287,8 @@ namespace MamieCuisine.Gameplay
             if (!_isActive || _currentMamie == null) return;
 
             // Market uses shorter cooldown (faster-paced phase)
-            float cooldownMin = _currentStageType == "Market" ? 8f : GameConstants.VOICE_COOLDOWN_MIN;
-            float cooldownMax = _currentStageType == "Market" ? 12f : GameConstants.VOICE_COOLDOWN_MAX;
+            float cooldownMin = _currentStageType == "Market" ? 6f : GameConstants.VOICE_COOLDOWN_MIN;
+            float cooldownMax = _currentStageType == "Market" ? 10f : GameConstants.VOICE_COOLDOWN_MAX;
             float cooldown = Random.Range(cooldownMin, cooldownMax);
             if (Time.time - _lastCommentTime < cooldown) return;
 
@@ -292,7 +309,16 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         private void PlayComment(string triggerType)
         {
-            string phrase = _currentMamie.GetRandomVoicePhrase(triggerType);
+            // Dish-specific phrases take priority over generic Mamie phrases.
+            string phrase = null;
+            if (_currentDish != null && triggerType == "PlatProduit")
+            {
+                phrase = SO_DishData.PickRandom(_currentDish.platProduitPhrases);
+            }
+            if (string.IsNullOrEmpty(phrase))
+            {
+                phrase = _currentMamie.GetRandomVoicePhrase(triggerType);
+            }
             if (string.IsNullOrEmpty(phrase)) return;
 
             _lastCommentTime = Time.time;

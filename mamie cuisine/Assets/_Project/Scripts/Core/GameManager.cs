@@ -262,6 +262,10 @@ namespace MamieCuisine.Core
                            to == GameState.Results ||
                            to == GameState.Map;
 
+                case GameState.Map:
+                    return to == GameState.Loading ||
+                           to == GameState.MainMenu;
+
                 case GameState.Results:
                     return to == GameState.Loading ||
                            to == GameState.MainMenu ||

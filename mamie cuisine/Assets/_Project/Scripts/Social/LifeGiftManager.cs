@@ -77,6 +77,11 @@ namespace MamieCuisine.Social
                     _pendingGifts = new List<LifeGiftData>(
                         JsonHelper.FromJsonArray<LifeGiftData>(response));
 
+                    GameEvents.Publish(new GameEvents.PendingLivesCountChangedEvent
+                    {
+                        Count = _pendingGifts.Count,
+                    });
+
                     if (_pendingGifts.Count > 0)
                     {
                         GameEvents.Publish(new GameEvents.LivesReceivedEvent
@@ -101,6 +106,12 @@ namespace MamieCuisine.Social
                 {
                     var data = JsonUtility.FromJson<ClaimLifeResponse>(response);
                     _pendingGifts.RemoveAll(g => g.gift_id == giftId);
+
+                    GameEvents.Publish(new GameEvents.PendingLivesCountChangedEvent
+                    {
+                        Count = _pendingGifts.Count,
+                    });
+
                     callback?.Invoke(true, data.lives);
                 }
                 else

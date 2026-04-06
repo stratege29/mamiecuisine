@@ -99,6 +99,7 @@ namespace MamieCuisine.Gameplay
         private GravitySystem _gravitySystem;
         private FireGaugeManager _fireGauge;
         private FillerEffectManager _fillerEffects;
+        private List<Vector2Int> _pendingUstensileCompactionCenters = new List<Vector2Int>();
         private DishProductionTracker _dishTracker;
 
         // Sprint 10 systems
@@ -123,9 +124,16 @@ namespace MamieCuisine.Gameplay
 
         // Active fillers for this level (null/empty = use all defaults)
         private TileType[] _activeFillers;
+        private string[] _tutorialKitchenLayout;
 
         // Configured ingredient rarity override from level config (0 = use serialized default)
         private float _configuredIngredientRarity;
+
+        // Popup timeouts
+        private Coroutine _derniereChanceTimeout;
+        private const float DERNIERE_CHANCE_TIMEOUT = 10f;
+        private Coroutine _ingredientPopupTimeout;
+        private const float INGREDIENT_POPUP_TIMEOUT = 15f;
 
         // State
         private bool _isKitchenActive;
@@ -139,6 +147,7 @@ namespace MamieCuisine.Gameplay
 
         // Ingredient purchase tracking
         private int _ingredientPurchaseCount;
+        private int _adWatchCount;
         private List<TileType> _pendingPurchaseMissingTypes;
         private int _pendingPurchaseCost;
 
@@ -210,6 +219,8 @@ namespace MamieCuisine.Gameplay
                     // Validate basket - log missing ingredients (no injection, market performance matters)
                     BasketToKitchenConverter.ValidateBasketForRecipe(basket, recipe, out _);
 
+                    if (_tutorialKitchenLayout != null && KitchenGridGenerator.TryGenerateFromLayout(gridData, _tutorialKitchenLayout))
+                        return;
                     KitchenGridGenerator.GenerateKitchenGrid(gridData, basket, recipe);
                 };
             }
@@ -223,11 +234,15 @@ namespace MamieCuisine.Gameplay
         private void OnEnable()
         {
             GameEvents.Subscribe<GameEvents.PauseStateChangedEvent>(OnPauseStateChanged);
+            GameEvents.Subscribe<GameEvents.TutorialPauseEvent>(OnTutorialPause);
+            GameEvents.Subscribe<GameEvents.TutorialGridResetRequestedEvent>(OnTutorialGridResetRequested);
         }
 
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.PauseStateChangedEvent>(OnPauseStateChanged);
+            GameEvents.Unsubscribe<GameEvents.TutorialPauseEvent>(OnTutorialPause);
+            GameEvents.Unsubscribe<GameEvents.TutorialGridResetRequestedEvent>(OnTutorialGridResetRequested);
         }
 
         private void Update()
@@ -303,6 +318,38 @@ namespace MamieCuisine.Gameplay
             }
         }
 
+        /// <summary>
+        /// Pauses/resumes the fire gauge during tutorial reading steps so the feu
+        /// doesn't drain while the player is reading Mamie's dialogue. Doesn't lock
+        /// grid input — tutorial steps with required actions (swipe/match) need the
+        /// player to interact with the grid.
+        /// </summary>
+        private void OnTutorialPause(GameEvents.TutorialPauseEvent evt)
+        {
+            if (!_isKitchenActive) return;
+
+            if (evt.IsPaused)
+                _fireGauge?.PauseFire();
+            else
+                _fireGauge?.ResumeFire();
+        }
+
+        /// <summary>
+        /// Handler for TutorialGridResetRequestedEvent: rebuilds the kitchen grid from
+        /// the current GridPopulator (which re-applies the tutorial layout when one is set).
+        /// Resets cascade state so any in-flight cascades from the previous match are aborted.
+        /// </summary>
+        private void OnTutorialGridResetRequested(GameEvents.TutorialGridResetRequestedEvent evt)
+        {
+            if (!_isKitchenActive) return;
+            if (_tutorialKitchenLayout == null) return;
+            if (_gridController == null) return;
+
+            Debug.Log("[KitchenGameManager] TutorialGridResetRequested: rebuilding kitchen grid from layout.");
+            _isProcessingCascade = false;
+            _gridController.RefreshGrid();
+        }
+
         #endregion
 
         #region Initialization
@@ -349,6 +396,7 @@ namespace MamieCuisine.Gameplay
                 : _ingredientRarityStart;
             _cascadeDepth = 0;
             _ingredientPurchaseCount = 0;
+            _adWatchCount = 0;
 
             // Create Sprint 10 systems
             _scoringManager = new ScoringManager(_isMamieChallenge);
@@ -586,7 +634,14 @@ namespace MamieCuisine.Gameplay
                 // 6. Destroy matched tiles
                 yield return DestroyPositions(allPositionsToDestroy);
 
-                // 6. Apply gravity and spawn new tiles
+                // 6b. Apply Ustensile horizontal compaction if any Ustensile was matched
+                if (_pendingUstensileCompactionCenters.Count > 0)
+                {
+                    yield return ApplyUstensileCompaction();
+                    _pendingUstensileCompactionCenters.Clear();
+                }
+
+                // 7. Apply gravity and spawn new tiles
                 yield return ApplyKitchenGravity();
 
                 // 7. Fire cascade boost if deep enough
@@ -694,20 +749,28 @@ namespace MamieCuisine.Gameplay
                         _pendingPurchaseMissingTypes = missingTypes;
                         _pendingPurchaseCost = cost;
 
-                        // Move popup to scene root so it's not blocked by inactive parents
-                        _ingredientPurchasePopup.transform.SetParent(null);
+                        // Activate popup (keep under its Canvas parent for raycasting)
                         _ingredientPurchasePopup.SetActive(true);
 
+                        bool canWatchAd = _adWatchCount < GameConstants.KITCHEN_MAX_AD_WATCHES
+#if UNITY_ADS
+                            && AdManager.IsRewardedAdReady
+#endif
+                            ;
+
                         Debug.Log($"[KitchenGameManager] Showing IngredientPurchasePopup. " +
-                            $"Missing={string.Join(",", missingTypes)}, Cost={cost}");
+                            $"Missing={string.Join(",", missingTypes)}, Cost={cost}, CanWatchAd={canWatchAd}");
 
                         _ingredientPurchasePopup.BroadcastMessage("Configure",
-                            new System.Action<bool>(OnIngredientPurchaseCallback),
+                            new System.Action<int>(OnIngredientPurchaseCallback),
                             SendMessageOptions.DontRequireReceiver);
-                        // Also send the display data
+                        // Also send the display data (now includes canWatchAd flag)
                         _ingredientPurchasePopup.BroadcastMessage("SetPurchaseInfo",
-                            new object[] { missingTypes, cost },
+                            new object[] { missingTypes, cost, canWatchAd },
                             SendMessageOptions.DontRequireReceiver);
+
+                        // Fallback: auto-decline if popup never receives a response
+                        _ingredientPopupTimeout = StartCoroutine(IngredientPopupTimeoutCoroutine());
 
                         // Control flow continues in OnIngredientPurchaseCallback
                         yield break;
@@ -722,6 +785,22 @@ namespace MamieCuisine.Gameplay
                             Debug.Log($"[KitchenGameManager] Max purchases ({GameConstants.KITCHEN_MAX_INGREDIENT_PURCHASES}) reached. Player must rely on filler matches.");
                     }
                 }
+            }
+
+            // Safety: reset IsMatched on all surviving tiles to prevent stale flags
+            // from blocking swap validation after cascades (e.g. post-Louche).
+            if (_gridController != null)
+            {
+                var grid = _gridController.GridData;
+                for (int c = 0; c < grid.Cols; c++)
+                {
+                    for (int r = 0; r < grid.Rows; r++)
+                    {
+                        var tile = grid.GetTile(c, r);
+                        if (tile != null) tile.IsMatched = false;
+                    }
+                }
+                MatchDetector.MarkAllDirty();
             }
 
             // Unlock input and process any queued swipes
@@ -826,6 +905,11 @@ namespace MamieCuisine.Gameplay
                     break;
 
                 case FillerEffectType.Ustensile:
+                    if (match.Tiles.Count > 0)
+                    {
+                        Vector2Int ustCenter = match.Tiles[0].GridPosition;
+                        _pendingUstensileCompactionCenters.Add(ustCenter);
+                    }
                     break;
             }
 
@@ -887,6 +971,74 @@ namespace MamieCuisine.Gameplay
             }
         }
 
+        /// <summary>
+        /// Applies the Ustensile "Aimant" horizontal compaction effect.
+        /// Ingredients slide toward the center of each affected row; fillers are pushed to edges.
+        /// </summary>
+        private IEnumerator ApplyUstensileCompaction()
+        {
+            var gridData = _gridController.GridData;
+            var gridView = GetGridView();
+
+            // Collect all moves from all Ustensile match centers
+            var allMoves = new List<(Vector2Int from, Vector2Int to)>();
+            foreach (var center in _pendingUstensileCompactionCenters)
+            {
+                var moves = FillerEffectManager.GetUstensileCompactionMoves(gridData, center);
+                allMoves.AddRange(moves);
+            }
+
+            if (allMoves.Count == 0) yield break;
+
+            Debug.Log($"[KitchenGameManager] Ustensile compaction: {allMoves.Count} tile(s) moving.");
+
+            // Phase 1: Detach all moving tiles from their current cells and store views
+            var tileData = new List<(Vector2Int from, Vector2Int to, IMatchable tile, TileView view)>();
+            var processed = new HashSet<Vector2Int>();
+
+            foreach (var (from, to) in allMoves)
+            {
+                if (processed.Contains(from)) continue;
+                processed.Add(from);
+
+                var tile = gridData.GetTile(from.x, from.y);
+                if (tile == null) continue;
+
+                var view = gridView.GetTileViewAt(from);
+                tileData.Add((from, to, tile, view));
+            }
+
+            // Phase 2: Clear all source cells in grid data
+            foreach (var (from, to, tile, view) in tileData)
+            {
+                gridData.ClearTile(from.x, from.y);
+                gridView.RemoveTileViewAt(from);
+            }
+
+            // Phase 3: Place tiles in destination cells and animate
+            float duration = GameConstants.USTENSILE_COMPACTION_DURATION;
+            bool hasAnimations = false;
+
+            foreach (var (from, to, tile, view) in tileData)
+            {
+                gridData.SetTile(to.x, to.y, tile);
+                gridView.SetTileViewAt(to, view);
+
+                if (view != null)
+                {
+                    Vector3 targetWorld = gridView.GridToWorldPosition(to);
+                    view.AnimateMoveTo(targetWorld, duration);
+                    hasAnimations = true;
+                }
+            }
+
+            // Wait for all animations to finish
+            if (hasAnimations)
+            {
+                yield return new WaitForSeconds(duration);
+            }
+        }
+
         private IEnumerator ApplyKitchenGravity()
         {
             if (_gravitySystem != null && _gravitySystem.HasEmptyCells())
@@ -919,6 +1071,9 @@ namespace MamieCuisine.Gameplay
                 _derniereChancePopup.BroadcastMessage("Configure",
                     new System.Action<bool>(OnDerniereChanceResult),
                     SendMessageOptions.DontRequireReceiver);
+
+                // Fallback: auto-decline if popup never receives a response
+                _derniereChanceTimeout = StartCoroutine(DerniereChanceTimeoutCoroutine());
                 return;
             }
 
@@ -929,8 +1084,22 @@ namespace MamieCuisine.Gameplay
         /// <summary>
         /// Called when the player responds to the Derniere Chance popup.
         /// </summary>
+        private System.Collections.IEnumerator DerniereChanceTimeoutCoroutine()
+        {
+            yield return new WaitForSecondsRealtime(DERNIERE_CHANCE_TIMEOUT);
+            Debug.LogWarning($"[KitchenGameManager] Derniere Chance popup timed out after {DERNIERE_CHANCE_TIMEOUT}s. Auto-declining.");
+            OnDerniereChanceResult(false);
+        }
+
         private void OnDerniereChanceResult(bool useRescue)
         {
+            // Cancel timeout if it's still running
+            if (_derniereChanceTimeout != null)
+            {
+                StopCoroutine(_derniereChanceTimeout);
+                _derniereChanceTimeout = null;
+            }
+
             if (_derniereChancePopup != null)
                 _derniereChancePopup.SetActive(false);
 
@@ -952,38 +1121,98 @@ namespace MamieCuisine.Gameplay
 
         /// <summary>
         /// Called when the player responds to the ingredient purchase popup.
-        /// If they buy, injects ingredients on the grid and resumes play.
-        /// If they decline, resumes play without ingredients (fire will likely run out).
+        /// Result maps to IngredientPopupResult: 0=Decline, 1=Buy, 2=WatchAd.
         /// </summary>
-        private void OnIngredientPurchaseCallback(bool bought)
+        private System.Collections.IEnumerator IngredientPopupTimeoutCoroutine()
         {
+            yield return new WaitForSecondsRealtime(INGREDIENT_POPUP_TIMEOUT);
+            Debug.LogWarning($"[KitchenGameManager] Ingredient popup timed out after {INGREDIENT_POPUP_TIMEOUT}s. Auto-declining.");
+            OnIngredientPurchaseCallback(0); // 0 = Decline
+        }
+
+        private void OnIngredientPurchaseCallback(int resultCode)
+        {
+            // Cancel timeout if it's still running
+            if (_ingredientPopupTimeout != null)
+            {
+                StopCoroutine(_ingredientPopupTimeout);
+                _ingredientPopupTimeout = null;
+            }
+
             if (_ingredientPurchasePopup != null)
                 _ingredientPurchasePopup.SetActive(false);
 
-            if (bought && _pendingPurchaseMissingTypes != null
-                && CaurisManager.Spend(_pendingPurchaseCost, "KitchenIngredientPurchase"))
+            // Result codes: 0=Decline, 1=Buy, 2=WatchAd (matches IngredientPopupResult enum in UI assembly)
+            switch (resultCode)
             {
-                _ingredientPurchaseCount++;
+                case 1: // Buy
+                    if (_pendingPurchaseMissingTypes != null
+                        && CaurisManager.Spend(_pendingPurchaseCost, "KitchenIngredientPurchase"))
+                    {
+                        _ingredientPurchaseCount++;
 
-                Debug.Log($"[KitchenGameManager] Player purchased ingredients for {_pendingPurchaseCost} cauris. " +
-                    $"Purchase {_ingredientPurchaseCount}/{GameConstants.KITCHEN_MAX_INGREDIENT_PURCHASES}");
+                        Debug.Log($"[KitchenGameManager] Player purchased ingredients for {_pendingPurchaseCost} cauris. " +
+                            $"Purchase {_ingredientPurchaseCount}/{GameConstants.KITCHEN_MAX_INGREDIENT_PURCHASES}");
 
-                // Inject purchased ingredients onto the grid
-                InjectPurchasedIngredients(_pendingPurchaseMissingTypes);
+                        InjectPurchasedIngredients(_pendingPurchaseMissingTypes);
+                        _gridController.RefreshAllTileSprites();
+                    }
+                    ResumeAfterPopup();
+                    break;
 
-                // Refresh visuals after injection
+                case 2: // WatchAd
+                    _adWatchCount++;
+                    Debug.Log($"[KitchenGameManager] Player chose to watch ad for ingredients. " +
+                        $"Ad watch {_adWatchCount}/{GameConstants.KITCHEN_MAX_AD_WATCHES}");
+
+                    // Subscribe to the ad reward event before showing ad
+                    GameEvents.Subscribe<GameEvents.AdRewardIngredientsEvent>(OnAdRewardIngredients);
+
+#if UNITY_ADS
+                    AdManager.ShowRewardedAd(AdRewardType.Ingredients);
+#else
+                    // Editor fallback: simulate ad completion
+                    Debug.Log("[KitchenGameManager] UNITY_ADS not defined. Simulating ad reward.");
+                    OnAdRewardIngredients(new GameEvents.AdRewardIngredientsEvent());
+#endif
+                    // Flow continues in OnAdRewardIngredients (fire stays paused, input stays locked)
+                    break;
+
+                default: // Decline
+                    Debug.Log("[KitchenGameManager] Player declined ingredient purchase. Continuing without.");
+                    ResumeAfterPopup();
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Called when the rewarded ad for ingredients completes.
+        /// Injects free ingredients onto the grid and resumes play.
+        /// </summary>
+        private void OnAdRewardIngredients(GameEvents.AdRewardIngredientsEvent e)
+        {
+            GameEvents.Unsubscribe<GameEvents.AdRewardIngredientsEvent>(OnAdRewardIngredients);
+
+            if (_pendingPurchaseMissingTypes != null)
+            {
+                Debug.Log($"[KitchenGameManager] Ad reward: injecting {GameConstants.KITCHEN_AD_INGREDIENT_COUNT} " +
+                    $"of each missing ingredient type.");
+
+                InjectPurchasedIngredients(_pendingPurchaseMissingTypes, GameConstants.KITCHEN_AD_INGREDIENT_COUNT);
                 _gridController.RefreshAllTileSprites();
             }
-            else
-            {
-                Debug.Log("[KitchenGameManager] Player declined ingredient purchase. Continuing without.");
-            }
 
-            // Clear pending state
+            ResumeAfterPopup();
+        }
+
+        /// <summary>
+        /// Clears pending purchase state and resumes fire + input after popup interaction.
+        /// </summary>
+        private void ResumeAfterPopup()
+        {
             _pendingPurchaseMissingTypes = null;
             _pendingPurchaseCost = 0;
 
-            // Resume fire and unlock input
             _fireGauge.ResumeFire();
             if (_isKitchenActive)
             {
@@ -992,14 +1221,16 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Injects purchased ingredients onto the grid by replacing filler tiles.
-        /// Places KITCHEN_INGREDIENT_PURCHASE_COUNT tiles of each missing type.
+        /// Injects ingredients onto the grid by replacing filler tiles.
+        /// Places countPerType tiles of each missing type.
         /// Tries to place them in positions that create potential recipe matches.
         /// </summary>
-        private void InjectPurchasedIngredients(List<TileType> missingTypes)
+        /// <param name="missingTypes">Ingredient types to inject.</param>
+        /// <param name="overrideCount">If > 0, overrides the default KITCHEN_INGREDIENT_PURCHASE_COUNT.</param>
+        private void InjectPurchasedIngredients(List<TileType> missingTypes, int overrideCount = 0)
         {
             var grid = _gridController.GridData;
-            int countPerType = GameConstants.KITCHEN_INGREDIENT_PURCHASE_COUNT;
+            int countPerType = overrideCount > 0 ? overrideCount : GameConstants.KITCHEN_INGREDIENT_PURCHASE_COUNT;
 
             // Collect all filler positions
             var fillerPositions = new List<Vector2Int>();
@@ -1067,7 +1298,7 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         private void OnPowerUpSlotTapped(int slotIndex)
         {
-            if (!_isKitchenActive) return;
+            if (!_isKitchenActive || _isProcessingCascade) return;
             if (slotIndex < 0 || slotIndex >= _equippedPowerUps.Length) return;
 
             var powerUp = _equippedPowerUps[slotIndex];
@@ -1111,10 +1342,15 @@ namespace MamieCuisine.Gameplay
                         }
                     }
 
-                    // Refresh sprites after LoucheDeMamie shuffle
+                    // Refresh sprites after LoucheDeMamie shuffle, then cascade
+                    // the pre-existing matches the shuffle guaranteed on the grid.
+                    // Without this, matches sit unprocessed and WouldCreateKitchenMatch
+                    // only checks swap positions, so all swaps appear invalid.
                     if (powerUp.PowerUpType == PowerUpType.LoucheDeMamie && _gridController != null)
                     {
+                        MatchDetector.MarkAllDirty();
                         _gridController.RefreshAllTileSprites();
+                        StartCoroutine(ProcessKitchenCascades());
                     }
 
                     // Publish event so HUD can refresh (BUG-02 fix: single source of truth)
@@ -1464,7 +1700,7 @@ namespace MamieCuisine.Gameplay
         /// Configures kitchen parameters from an external LevelFlowManager before initialization.
         /// Call this before InitializeKitchen().
         /// </summary>
-        public void ConfigureFromLevel(string dishName, int targetDishes, float fireStart, float fireDecayMult, TileType[] recipe, TileType[] activeFillers = null, float ingredientRarity = 0f)
+        public void ConfigureFromLevel(string dishName, int targetDishes, float fireStart, float fireDecayMult, TileType[] recipe, TileType[] activeFillers = null, float ingredientRarity = 0f, string[] tutorialKitchenLayout = null)
         {
             // Disable auto-initialize so Start() doesn't run InitializeKitchen()
             // before LevelFlowManager has finished configuring everything.
@@ -1477,6 +1713,7 @@ namespace MamieCuisine.Gameplay
             _recipeIngredients = recipe;
             _activeFillers = activeFillers;
             _configuredIngredientRarity = ingredientRarity;
+            _tutorialKitchenLayout = (tutorialKitchenLayout != null && tutorialKitchenLayout.Length > 0) ? tutorialKitchenLayout : null;
 
             // Re-filter basket data with the CORRECT recipe now that we have it.
             // SetBasketData() may have been called before ConfigureFromLevel with
@@ -1497,10 +1734,13 @@ namespace MamieCuisine.Gameplay
             if (_gridController != null)
             {
                 TileType[] capturedRecipe = _recipeIngredients;
+                string[] capturedLayout = _tutorialKitchenLayout;
                 _gridController.GridPopulator = (gridData) =>
                 {
                     var basket = _runtimeBasketData ?? BuildBasketContents();
                     BasketToKitchenConverter.ValidateBasketForRecipe(basket, capturedRecipe, out _);
+                    if (capturedLayout != null && KitchenGridGenerator.TryGenerateFromLayout(gridData, capturedLayout))
+                        return;
                     KitchenGridGenerator.GenerateKitchenGrid(gridData, basket, capturedRecipe);
                 };
             }
@@ -1534,6 +1774,8 @@ namespace MamieCuisine.Gameplay
                     // Validate basket - log missing ingredients (no injection)
                     BasketToKitchenConverter.ValidateBasketForRecipe(basket, recipe, out _);
 
+                    if (_tutorialKitchenLayout != null && KitchenGridGenerator.TryGenerateFromLayout(gridData, _tutorialKitchenLayout))
+                        return;
                     KitchenGridGenerator.GenerateKitchenGrid(gridData, basket, recipe);
                 };
             }
@@ -1657,6 +1899,9 @@ namespace MamieCuisine.Gameplay
             }
 
             _rawMarketBasketData = null;
+
+            // Safety: unsubscribe from ad reward event in case kitchen ended while waiting for ad
+            GameEvents.Unsubscribe<GameEvents.AdRewardIngredientsEvent>(OnAdRewardIngredients);
         }
 
         #endregion

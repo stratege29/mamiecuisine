@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Query, ParseIntPipe, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { IapService } from './iap.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -34,8 +34,16 @@ export class IapController {
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 50 })
   async getHistory(
     @CurrentUser() user: Player,
-    @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
+    @Query('limit') limitStr?: string,
   ) {
-    return this.iapService.getHistory(user.id, limit || 50);
+    const limit = limitStr ? parseInt(limitStr, 10) : 50;
+    return this.iapService.getHistory(user.id, isNaN(limit) ? 50 : limit);
+  }
+
+  @Get('restore')
+  @ApiOperation({ summary: 'Restore validated purchases (for settings restore button)' })
+  @ApiResponse({ status: 200, description: 'Validated purchases restored' })
+  async restorePurchases(@CurrentUser() user: Player) {
+    return this.iapService.restorePurchases(user.id);
   }
 }

@@ -5,7 +5,32 @@
 		"Textures": [
 			"Mamie_NAN_Clean.2048/texture_00.png"
 		],
-		"DisplayInfo": "Mamie_NAN_Clean.cdi3.json"
+		"DisplayInfo": "Mamie_NAN_Clean.cdi3.json",
+		"Expressions": [
+			{ "Name": "neutral", "File": "expressions/neutral.exp3.json" },
+			{ "Name": "happy", "File": "expressions/happy.exp3.json" },
+			{ "Name": "sad", "File": "expressions/sad.exp3.json" },
+			{ "Name": "angry", "File": "expressions/angry.exp3.json" },
+			{ "Name": "surprised", "File": "expressions/surprised.exp3.json" },
+			{ "Name": "worried", "File": "expressions/worried.exp3.json" },
+			{ "Name": "laughing", "File": "expressions/laughing.exp3.json" },
+			{ "Name": "sleepy", "File": "expressions/sleepy.exp3.json" },
+			{ "Name": "embarrassed", "File": "expressions/embarrassed.exp3.json" },
+			{ "Name": "wink_left", "File": "expressions/wink_left.exp3.json" },
+			{ "Name": "wink_right", "File": "expressions/wink_right.exp3.json" },
+			{ "Name": "thinking", "File": "expressions/thinking.exp3.json" },
+			{ "Name": "disappointed", "File": "expressions/disappointed.exp3.json" },
+			{ "Name": "loving", "File": "expressions/loving.exp3.json" },
+			{ "Name": "determined", "File": "expressions/determined.exp3.json" },
+			{ "Name": "proud", "File": "expressions/proud.exp3.json" },
+			{ "Name": "scared", "File": "expressions/scared.exp3.json" },
+			{ "Name": "confused", "File": "expressions/confused.exp3.json" },
+			{ "Name": "talking_open", "File": "expressions/talking_open.exp3.json" },
+			{ "Name": "talking_mid", "File": "expressions/talking_mid.exp3.json" },
+			{ "Name": "talking_closed", "File": "expressions/talking_closed.exp3.json" },
+			{ "Name": "talking_smile", "File": "expressions/talking_smile.exp3.json" },
+			{ "Name": "talking_wide", "File": "expressions/talking_wide.exp3.json" }
+		]
 	},
 	"Groups": [
 		{
@@ -16,7 +41,7 @@
 		{
 			"Target": "Parameter",
 			"Name": "LipSync",
-			"Ids": []
+			"Ids": ["ParamMouthOpenY"]
 		}
 	]
 }

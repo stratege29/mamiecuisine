@@ -6,7 +6,7 @@ using MamieCuisine.Core;
 namespace MamieCuisine.UI
 {
     /// <summary>
-    /// Popup to choose payment method: Store (Google Play / App Store) or Mobile Money (Orange, MTN, Wave).
+    /// Popup to choose payment method: Store (Google Play / App Store) or Paystack (Mobile Money, Card, Bank Transfer).
     /// Shown when the player wants to purchase a product.
     /// </summary>
     public class PaymentMethodPopupUI : MonoBehaviour
@@ -21,10 +21,10 @@ namespace MamieCuisine.UI
         [SerializeField] private Button _storeButton;
         [SerializeField] private Text _storeButtonText;
 
-        [Header("Mobile Money")]
-        [SerializeField] private Button _orangeMoneyButton;
-        [SerializeField] private Button _mtnMomoButton;
-        [SerializeField] private Button _waveButton;
+        [Header("Paystack Payment")]
+        [SerializeField] private Button _mobileMoneyButton;
+        [SerializeField] private Button _cardButton;
+        [SerializeField] private Button _bankTransferButton;
 
         [Header("Loading")]
         [SerializeField] private GameObject _loadingSpinner;
@@ -48,9 +48,9 @@ namespace MamieCuisine.UI
         {
             if (_closeButton != null) _closeButton.onClick.AddListener(Hide);
             if (_storeButton != null) _storeButton.onClick.AddListener(OnStorePayment);
-            if (_orangeMoneyButton != null) _orangeMoneyButton.onClick.AddListener(() => OnMobileMoneyPayment("orange_money"));
-            if (_mtnMomoButton != null) _mtnMomoButton.onClick.AddListener(() => OnMobileMoneyPayment("mtn_momo"));
-            if (_waveButton != null) _waveButton.onClick.AddListener(() => OnMobileMoneyPayment("wave"));
+            if (_mobileMoneyButton != null) _mobileMoneyButton.onClick.AddListener(() => OnPaystackPayment("mobile_money"));
+            if (_cardButton != null) _cardButton.onClick.AddListener(() => OnPaystackPayment("card"));
+            if (_bankTransferButton != null) _bankTransferButton.onClick.AddListener(() => OnPaystackPayment("bank_transfer"));
 
             if (_panel != null) _panel.SetActive(false);
         }
@@ -130,21 +130,21 @@ namespace MamieCuisine.UI
 #endif
         }
 
-        private void OnMobileMoneyPayment(string method)
+        private void OnPaystackPayment(string channel)
         {
             if (_isProcessing) return;
             _isProcessing = true;
 
-            if (_enableDebugLogs) Debug.Log($"[PaymentMethodPopup] Mobile Money ({method}) for: {_currentProductId}");
+            if (_enableDebugLogs) Debug.Log($"[PaymentMethodPopup] Paystack ({channel}) for: {_currentProductId}");
 
             SetButtonsInteractable(false);
             ShowLoading("Paiement en cours...");
 
-            // Publish sync request for CinetPay initiate
+            // Publish sync request for Paystack initiate
             GameEvents.Publish(new GameEvents.EconomySyncRequestEvent
             {
-                ActionType = 8, // CinetPayInitiate
-                Payload = $"{{\"product_id\":\"{_currentProductId}\",\"payment_method\":\"{method}\"}}"
+                ActionType = 8, // PaystackInitiate
+                Payload = $"{{\"product_id\":\"{_currentProductId}\",\"payment_channel\":\"{channel}\"}}"
             });
         }
 
@@ -197,9 +197,9 @@ namespace MamieCuisine.UI
         private void SetButtonsInteractable(bool interactable)
         {
             if (_storeButton != null) _storeButton.interactable = interactable;
-            if (_orangeMoneyButton != null) _orangeMoneyButton.interactable = interactable;
-            if (_mtnMomoButton != null) _mtnMomoButton.interactable = interactable;
-            if (_waveButton != null) _waveButton.interactable = interactable;
+            if (_mobileMoneyButton != null) _mobileMoneyButton.interactable = interactable;
+            if (_cardButton != null) _cardButton.interactable = interactable;
+            if (_bankTransferButton != null) _bankTransferButton.interactable = interactable;
             if (_closeButton != null) _closeButton.interactable = interactable;
         }
 

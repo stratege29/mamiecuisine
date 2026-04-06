@@ -29,6 +29,7 @@ namespace MamieCuisine.Gameplay
         public void SetType(TileType newType)
         {
             _type = newType;
+            IsMatched = false;
         }
 
         /// <summary>

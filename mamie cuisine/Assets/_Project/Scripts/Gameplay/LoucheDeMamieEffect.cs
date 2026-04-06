@@ -49,6 +49,7 @@ namespace MamieCuisine.Gameplay
             for (int attempt = 0; attempt < MAX_SHUFFLE_ATTEMPTS; attempt++)
             {
                 ShuffleTiles(grid);
+                MatchDetector.MarkAllDirty(); // Shuffle invalidates all match caches
 
                 // Kitchen uses recipe matches (3 different ingredients) + filler matches (3+ same fillers)
                 // Market uses standard same-type matching
@@ -98,7 +99,10 @@ namespace MamieCuisine.Gameplay
         {
             int count = 0;
 
-            // Collect all non-empty tile positions and types
+            // Collect only matchable tile positions and types.
+            // Blockers (Caisses, Obstacles) and SpecialTiles must stay in place —
+            // shuffling them scatters immovable tiles across the grid, breaking
+            // match detection and leaving Caisses with invalid health.
             for (int col = 0; col < grid.Cols; col++)
             {
                 for (int row = 0; row < grid.Rows; row++)
@@ -108,6 +112,10 @@ namespace MamieCuisine.Gameplay
 
                     var tileData = tile as Tile;
                     if (tileData == null) continue;
+
+                    // Skip blockers (Caisse, Obstacle) and special tiles
+                    if (tileData.IsBlocker) continue;
+                    if (TileTypeHelper.IsSpecial(tileData.Type)) continue;
 
                     _positionBuffer[count] = new Vector2Int(col, row);
                     _typeBuffer[count] = tileData.Type;

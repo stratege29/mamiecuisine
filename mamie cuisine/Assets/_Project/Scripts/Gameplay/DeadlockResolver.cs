@@ -86,6 +86,7 @@ namespace MamieCuisine.Gameplay
             }
 
             GuidedShuffle(grid, recipeIngredients);
+            MatchDetector.MarkAllDirty(); // Shuffle invalidates all match caches
 
             bool isLastChance = !isFreeShuffle
                 && _paidShuffleCount >= GameConstants.DEADLOCK_MAX_SHUFFLES;

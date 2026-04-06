@@ -15,8 +15,10 @@ import { AnticheatModule } from './modules/anticheat/anticheat.module';
 import { EventsModule } from './modules/events/events.module';
 import { RemoteConfigModule } from './modules/remote-config/remote-config.module';
 import { SocialModule } from './modules/social/social.module';
+import { NotificationModule } from './modules/notification/notification.module';
 import { IapModule } from './modules/iap/iap.module';
 import { CinetPayModule } from './modules/cinetpay/cinetpay.module';
+import { PaystackModule } from './modules/paystack/paystack.module';
 import { VipModule } from './modules/vip/vip.module';
 
 @Module({
@@ -50,8 +52,10 @@ import { VipModule } from './modules/vip/vip.module';
     EventsModule,
     RemoteConfigModule,
     SocialModule,
+    NotificationModule,
     IapModule,
     CinetPayModule,
+    PaystackModule,
     VipModule,
   ],
 })

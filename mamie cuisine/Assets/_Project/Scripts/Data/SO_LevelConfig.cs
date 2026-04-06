@@ -64,11 +64,19 @@ namespace MamieCuisine.Data
         [Tooltip("If true, this level includes tutorial guidance.")]
         public bool isTutorialLevel;
 
-        [Tooltip("Tutorial messages shown during the market phase. Empty = no market tutorial.")]
+        [Tooltip("Full tutorial steps for this level (market + kitchen phases). Replaces legacy string lists.")]
+        public List<TutorialStep> tutorialSteps = new List<TutorialStep>();
+
+        [Tooltip("(Legacy) Tutorial messages shown during the market phase. Use tutorialSteps instead.")]
         public List<string> tutorialMarketMessages = new List<string>();
 
-        [Tooltip("Tutorial messages shown during the kitchen phase. Empty = no kitchen tutorial.")]
+        [Tooltip("(Legacy) Tutorial messages shown during the kitchen phase. Use tutorialSteps instead.")]
         public List<string> tutorialKitchenMessages = new List<string>();
+
+        [Tooltip("Hardcoded kitchen grid for tutorial levels. One entry per row (top→bottom), comma-separated tile names per column (left→right). " +
+                 "Tile names must match TileType enum values (e.g. Poisson, Attieke, Tomate, Charbon, Maggi, Eau, Ustensile, Piment). " +
+                 "Row count must equal kitchen grid rows; column count must equal kitchen grid cols. Empty = use procedural generator.")]
+        public string[] tutorialKitchenLayout;
 
         [Header("Market Phase - Sprint 19 Balance")]
         [Tooltip("Number of moves (swaps) allowed at market. 0 = use zone default.")]

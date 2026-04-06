@@ -288,6 +288,7 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         public void OnSwapComplete(Vector2Int posA, Vector2Int posB)
         {
+            Debug.Log($"[MarketGameManager] OnSwapComplete({posA}, {posB}). _isProcessingCascade={_isProcessingCascade}, _isMarketActive={_isMarketActive}");
             if (_isProcessingCascade)
             {
                 // BUGFIX: If already processing, unlock input to prevent permanent lock.
@@ -329,7 +330,41 @@ namespace MamieCuisine.Gameplay
             // Don't start cascade processing if market just ended.
             if (!_isMarketActive) return;
 
+            // If the player swapped against a SpecialTile, queue its activation.
+            // The special now sits at one of the swapped positions (or both, if combo).
+            QueueSpecialActivationsFromSwap(posA, posB);
+
             StartCoroutine(ProcessSwapCascades());
+        }
+
+        /// <summary>
+        /// Inspects the two swapped positions for SpecialTiles and queues them
+        /// for activation on the next cascade pass. Handles single and combo cases.
+        /// </summary>
+        private void QueueSpecialActivationsFromSwap(Vector2Int posA, Vector2Int posB)
+        {
+            if (_gridController == null || _cascadeController == null) return;
+
+            var grid = _gridController.GridData;
+            if (grid == null) return;
+
+            var tileA = grid.GetTile(posA.x, posA.y) as SpecialTile;
+            var tileB = grid.GetTile(posB.x, posB.y) as SpecialTile;
+
+            if (tileA != null && tileB != null)
+            {
+                // Combo: both swapped tiles are specials. Detonate at posB (the
+                // destination of the player's drag) for predictable VFX framing.
+                _cascadeController.QueueComboActivation(tileA, tileB, posB);
+            }
+            else if (tileA != null)
+            {
+                _cascadeController.QueueExternalActivation(tileA);
+            }
+            else if (tileB != null)
+            {
+                _cascadeController.QueueExternalActivation(tileB);
+            }
         }
 
         /// <summary>
@@ -361,6 +396,141 @@ namespace MamieCuisine.Gameplay
             }
 
             // Unlock input and process any queued swipes
+            _gridController.UnlockInput();
+        }
+
+        /// <summary>
+        /// Cascade coroutine specific to Louche de Mamie activation.
+        /// Same as ProcessSwapCascades but with diagnostic logging to trace
+        /// post-shuffle grid state and deadlock detection.
+        /// </summary>
+        private IEnumerator ProcessLoucheCascade()
+        {
+            _isProcessingCascade = true;
+            _gridController.LockInput();
+
+            // Log pre-cascade match count
+            var preMatches = MatchDetector.FindAllMatches(_gridController.GridData);
+            Debug.Log($"[MarketGameManager] Louche cascade START: {preMatches.Count} matches found on grid.");
+
+            // Re-invalidate since FindAllMatches just cached
+            MatchDetector.MarkAllDirty();
+
+            // Disable Caisse spawning during Louche cascade — the Louche is meant
+            // to help the player, not flood the grid with more blockers.
+            float savedCaisseRatio = _cascadeController.Gravity.CaisseSpawnRatio;
+            _cascadeController.Gravity.CaisseSpawnRatio = 0f;
+
+            try
+            {
+                yield return StartCoroutine(_cascadeController.ProcessCascades());
+            }
+            finally
+            {
+                _isProcessingCascade = false;
+                _cascadeController.Gravity.CaisseSpawnRatio = savedCaisseRatio;
+            }
+
+            // Log post-cascade grid state
+            MatchDetector.MarkAllDirty(); // Ensure fresh scan for deadlock check
+            bool hasValidMove = MatchDetector.HasAnyValidMove(_gridController.GridData);
+
+            // Log the first valid move so we can verify visually
+            if (hasValidMove)
+            {
+                var grid = _gridController.GridData;
+                bool found = false;
+                for (int c = 0; c < grid.Cols && !found; c++)
+                {
+                    for (int r = 0; r < grid.Rows && !found; r++)
+                    {
+                        var tile = grid.GetTile(c, r);
+                        if (tile == null || !tile.CanMatch()) continue;
+                        var tObj = tile as Tile;
+                        if (tObj != null && tObj.IsBlocker) continue;
+                        // Check right
+                        if (c + 1 < grid.Cols)
+                        {
+                            var rt = grid.GetTile(c + 1, r);
+                            if (rt != null && rt.CanMatch() && MatchDetector.WouldCreateMatch(grid, new Vector2Int(c, r), new Vector2Int(c + 1, r)))
+                            {
+                                Debug.Log($"[MarketGameManager] Louche cascade END: hasValidMove=True — e.g. swap ({c},{r})↔({c+1},{r})");
+                                found = true;
+                            }
+                        }
+                        // Check up
+                        if (!found && r + 1 < grid.Rows)
+                        {
+                            var ut = grid.GetTile(c, r + 1);
+                            if (ut != null && ut.CanMatch() && MatchDetector.WouldCreateMatch(grid, new Vector2Int(c, r), new Vector2Int(c, r + 1)))
+                            {
+                                Debug.Log($"[MarketGameManager] Louche cascade END: hasValidMove=True — e.g. swap ({c},{r})↔({c},{r+1})");
+                                found = true;
+                            }
+                        }
+                    }
+                }
+            }
+            else
+            {
+                Debug.Log($"[MarketGameManager] Louche cascade END: hasValidMove=False");
+            }
+
+            if (_isMarketActive && _gridController != null && !hasValidMove)
+            {
+                Debug.Log("[MarketGameManager] Post-Louche deadlock detected! Shuffling...");
+                yield return StartCoroutine(ResolveMarketDeadlock());
+            }
+
+            // Safety: reset IsMatched on all surviving tiles to prevent stale flags
+            // from blocking swap validation after the Louche cascade.
+            if (_gridController != null)
+            {
+                var grid = _gridController.GridData;
+                for (int c = 0; c < grid.Cols; c++)
+                {
+                    for (int r = 0; r < grid.Rows; r++)
+                    {
+                        var tile = grid.GetTile(c, r);
+                        if (tile != null) tile.IsMatched = false;
+                    }
+                }
+                MatchDetector.MarkAllDirty();
+
+                // Debug: dump grid + sprite state to detect data/view desync
+                var sb = new System.Text.StringBuilder();
+                sb.AppendLine("[MarketGameManager] POST-LOUCHE GRID (data vs view):");
+                var gv = _gridController.GridView;
+                for (int r = grid.Rows - 1; r >= 0; r--)
+                {
+                    sb.Append($"  R{r}: ");
+                    for (int c = 0; c < grid.Cols; c++)
+                    {
+                        var matchable = grid.GetTile(c, r);
+                        var v = gv != null ? gv.GetTileViewAt(new UnityEngine.Vector2Int(c, r)) : null;
+                        string dataType;
+                        if (matchable is Tile tData)
+                            dataType = tData.Type.ToString();
+                        else if (matchable is SpecialTile sp)
+                            dataType = $"Special:{sp.SpecialType}";
+                        else
+                            dataType = "null";
+                        string viewType = v != null ? v.TileType.ToString() : "noView";
+                        // SpecialTile companion views use TileType like "Explosion" — match loosely
+                        bool isSynced = dataType == viewType
+                            || (matchable is SpecialTile s2 && viewType == s2.SpecialType.ToString());
+                        if (!isSynced)
+                            sb.Append($"[!!{dataType}/{viewType}] ");
+                        else
+                            sb.Append($"[{dataType}] ");
+                    }
+                    sb.AppendLine();
+                }
+                Debug.Log(sb.ToString());
+            }
+
+
+
             _gridController.UnlockInput();
         }
 
@@ -537,7 +707,7 @@ namespace MamieCuisine.Gameplay
 
         private void OnPowerUpSlotClicked(int slotIndex)
         {
-            if (!_isMarketActive || slotIndex < 0 || slotIndex >= _equippedPowerUps.Length) return;
+            if (!_isMarketActive || _isProcessingCascade || slotIndex < 0 || slotIndex >= _equippedPowerUps.Length) return;
 
             var powerUp = _equippedPowerUps[slotIndex];
             if (powerUp == null) return;
@@ -571,10 +741,24 @@ namespace MamieCuisine.Gameplay
                         }
                     }
 
-                    // Refresh sprites after LoucheDeMamie shuffle
-                    if (powerUp.PowerUpType == PowerUpType.LoucheDeMamie && _gridController != null)
+                    // Refresh sprites after CoupDePouceDeMamie special tile spawns
+                    if (powerUp.PowerUpType == PowerUpType.CoupDePouceDeMamie && _gridController != null)
                     {
                         _gridController.RefreshAllTileSprites();
+                    }
+
+                    // Refresh sprites after LoucheDeMamie shuffle, then cascade
+                    // the pre-existing matches the shuffle guaranteed on the grid.
+                    // Without this, matches sit unprocessed and WouldCreateMatch
+                    // only checks swap positions, so all swaps appear invalid.
+                    if (powerUp.PowerUpType == PowerUpType.LoucheDeMamie && _gridController != null)
+                    {
+                        // Force-invalidate all MatchDetector caches so the cascade
+                        // does a fresh full scan instead of using the stale cache
+                        // left by LoucheDeMamieEffect.Activate()'s FindAllMatches call.
+                        MatchDetector.MarkAllDirty();
+                        _gridController.RefreshAllTileSprites();
+                        StartCoroutine(ProcessLoucheCascade());
                     }
                 }
             }
@@ -864,6 +1048,7 @@ namespace MamieCuisine.Gameplay
 
                 // Shuffle all movable tiles
                 ShuffleMarketGrid(_gridController.GridData);
+                MatchDetector.MarkAllDirty(); // Full grid shuffle invalidates all caches
                 _gridController.RefreshAllTileSprites();
 
                 // Brief pause for visual feedback
@@ -956,6 +1141,10 @@ namespace MamieCuisine.Gameplay
 
             _isProcessingCascade = false;
 
+            // Stop ongoing cascades so they don't continue over the recap screen
+            if (_cascadeController != null)
+                _cascadeController.AbortCascades();
+
             Debug.Log($"[MarketGameManager] Market ended: {reason}");
             Debug.Log(_basketManager.GetSummary());
 
@@ -973,9 +1162,16 @@ namespace MamieCuisine.Gameplay
         {
             if (_recapScreen != null)
             {
+                Debug.Log("[MarketGameManager] Showing recap screen...");
                 _recapScreen.SetActive(true);
                 var recapData = new MarketRecapData(_basketManager, reason);
                 _recapScreen.SendMessage("ShowRecap", recapData, SendMessageOptions.DontRequireReceiver);
+            }
+            else
+            {
+                // No recap screen assigned — skip directly to continue callback
+                Debug.LogWarning("[MarketGameManager] _recapScreen is NULL. Skipping recap, invoking OnRecapContinueClicked directly.");
+                OnRecapContinueClicked?.Invoke();
             }
         }
 

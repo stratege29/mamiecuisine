@@ -1360,6 +1360,19 @@ namespace MamieCuisine.Editor
             fillImg.fillAmount = 0.50f;
             fillImg.raycastTarget = false;
 
+            // Drain trail (ghost bar behind fill, shows fire loss)
+            var drainTrail = MakePanelStretched(barBg.transform, "DrainTrailBar", new Color(1f, 0.4f, 0.1f, 0.5f),
+                Vector2.zero, Vector2.one,
+                Vector2.zero, Vector2.zero);
+            var drainTrailImg = drainTrail.GetComponent<Image>();
+            drainTrailImg.type = Image.Type.Filled;
+            drainTrailImg.fillMethod = Image.FillMethod.Vertical;
+            drainTrailImg.fillOrigin = 0; // Bottom
+            drainTrailImg.fillAmount = 0.50f;
+            drainTrailImg.raycastTarget = false;
+            // Place drain trail BEHIND the fill bar (sibling index before fillBar)
+            drainTrail.transform.SetSiblingIndex(fillBar.transform.GetSiblingIndex());
+
             // Zone markers (horizontal lines at %)
             float[] markerPositions = { 0.20f, 0.33f, 0.50f, 0.66f };
             string[] markerNames = { "ColdMarker", "TepidMarker", "OkMarker", "GoodMarker" };
@@ -1439,6 +1452,7 @@ namespace MamieCuisine.Editor
                 var so = new SerializedObject(fireComp);
                 WireField(so, "_fillImage", fillImg);
                 WireField(so, "_backgroundImage", barBg.GetComponent<Image>());
+                WireField(so, "_drainTrailImage", drainTrailImg);
                 WireField(so, "_dangerOverlay", dangerOverlay.GetComponent<Image>());
                 WireField(so, "_coldMarker", markers[0]);
                 WireField(so, "_tepidMarker", markers[1]);

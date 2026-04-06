@@ -15,4 +15,5 @@
   <Project Path="MamieCuisine.Network.csproj" />
   <Project Path="MamieCuisine.Audio.csproj" />
   <Project Path="MamieCuisine.Economy.csproj" />
+  <Project Path="FirebaseMessagingActivityGenerator.csproj" />
 </Solution>

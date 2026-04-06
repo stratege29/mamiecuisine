@@ -112,7 +112,8 @@ namespace MamieCuisine.Gameplay
                         var cell = _gridData.GetCell(c, r);
                         if (cell == null || cell.IsEmpty) continue;
 
-                        var tile = cell.CurrentTile as Tile;
+                        var matchable = cell.CurrentTile;
+                        var tile = matchable as Tile;
 
                         // Caisses are anchored: reset writeRow to above the caisse
                         if (tile != null && tile.IsBlocker)
@@ -123,9 +124,9 @@ namespace MamieCuisine.Gameplay
 
                         if (r != writeRow)
                         {
-                            // Move tile data down
+                            // Move tile data down (use matchable, not tile, to preserve SpecialTiles)
                             cell.ClearTile();
-                            _gridData.SetTile(c, writeRow, tile);
+                            _gridData.SetTile(c, writeRow, matchable);
 
                             // Move view
                             var oldPos = new Vector2Int(c, r);
@@ -143,7 +144,7 @@ namespace MamieCuisine.Gameplay
                                 tweens.Add(view.AnimateMoveTo(targetWorld, duration));
                                 fallenViews.Add(view);
                             }
-                            else
+                            else if (tile != null)
                             {
                                 // Data/view desync — create a repair view
                                 CreateRepairView(tile, newPos);
@@ -155,7 +156,7 @@ namespace MamieCuisine.Gameplay
                         {
                             // Tile stays in place — verify it has a view
                             var stayPos = new Vector2Int(c, r);
-                            if (_gridView.GetTileViewAt(stayPos) == null)
+                            if (_gridView.GetTileViewAt(stayPos) == null && tile != null)
                             {
                                 CreateRepairView(tile, stayPos);
                             }

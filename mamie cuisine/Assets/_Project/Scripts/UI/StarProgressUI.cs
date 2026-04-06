@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
 
@@ -16,7 +17,7 @@ namespace MamieCuisine.UI
     ///            AND cascade-x3 count >= GameConstants.STAR_3_MIN_CASCADE_X3 (2)
     ///
     /// Stars that are within 80% of their threshold pulse with a semi-transparent gold
-    /// to create a "near-miss" tension effect without adding a DOTween dependency.
+    /// to create a "near-miss" tension effect using DOTween looping tweens.
     ///
     /// Prefab hierarchy expected:
     ///   StarProgressUI (this component)
@@ -58,12 +59,16 @@ namespace MamieCuisine.UI
         private bool  _objectiveActive;
         private int   _currentStarLevel;
 
-        // Cached base alpha for near pulse (avoids repeated field access in Update)
+        // Cached base alpha for near pulse
         private float _nearColorBaseAlpha;
 
-        // Flags set in UpdateVisuals so Update() doesn't have to re-evaluate thresholds
+        // Flags set in UpdateVisuals to track current near state
         private bool _star2IsNear;
         private bool _star3IsNear;
+
+        // DOTween pulse tweens - looping alpha oscillation per near-star
+        private Tweener _star2PulseTween;
+        private Tweener _star3PulseTween;
 
         #endregion
 
@@ -91,21 +96,8 @@ namespace MamieCuisine.UI
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.StarProgressUpdatedEvent>(OnStarProgressUpdated);
-        }
-
-        private void Update()
-        {
-            // Pulse animation for stars that are close to their threshold
-            if (_star2IsNear && _star2 != null)
-            {
-                _star2.color = BuildPulseColor(_nearColor, _pulseSpeed);
-            }
-
-            if (_star3IsNear && _star3 != null)
-            {
-                // Slightly different speed so the two pulses feel independent
-                _star3.color = BuildPulseColor(_nearColor, _pulseSpeed * 1.3f);
-            }
+            StopPulseTween(ref _star2PulseTween);
+            StopPulseTween(ref _star3PulseTween);
         }
 
         #endregion
@@ -159,11 +151,19 @@ namespace MamieCuisine.UI
             _star2IsNear = !star2Active && (_avgFire >= star2NearThreshold);
 
             if (star2Active)
+            {
+                StopPulseTween(ref _star2PulseTween);
                 _star2.color = _activeColor;
+            }
             else if (_star2IsNear)
-                _star2.color = _nearColor; // Update() will animate it
+            {
+                StartPulseTween(ref _star2PulseTween, _star2, _pulseSpeed);
+            }
             else
+            {
+                StopPulseTween(ref _star2PulseTween);
                 _star2.color = _inactiveColor;
+            }
 
             // --- Star 3 ---
             // Active threshold: avg fire >= 66 AND cascades >= 2
@@ -177,22 +177,71 @@ namespace MamieCuisine.UI
             _star3IsNear = !star3Active && (fireNear || (fireMet && !cascadeMet));
 
             if (star3Active)
+            {
+                StopPulseTween(ref _star3PulseTween);
                 _star3.color = _activeColor;
+            }
             else if (_star3IsNear)
-                _star3.color = _nearColor; // Update() will animate it
+            {
+                // Slightly different speed so star3 pulse feels independent of star2
+                StartPulseTween(ref _star3PulseTween, _star3, _pulseSpeed * 1.3f);
+            }
             else
+            {
+                StopPulseTween(ref _star3PulseTween);
                 _star3.color = _inactiveColor;
+            }
         }
 
         /// <summary>
-        /// Returns a pulse-modulated version of <paramref name="baseColor"/>.
-        /// Alpha oscillates between baseColor.a * _pulseMin and baseColor.a.
+        /// Starts a looping DOTween alpha pulse on <paramref name="star"/> if not already running.
+        /// Alpha oscillates between _nearColor.a * _pulseMin and _nearColor.a at the given speed.
         /// </summary>
-        private Color BuildPulseColor(Color baseColor, float speed)
+        private void StartPulseTween(ref Tweener tween, Image star, float speed)
         {
-            float t     = (Mathf.Sin(Time.time * speed) + 1f) * 0.5f;   // 0 -> 1 -> 0
-            float alpha = Mathf.Lerp(_nearColorBaseAlpha * _pulseMin, _nearColorBaseAlpha, t);
-            return new Color(baseColor.r, baseColor.g, baseColor.b, alpha);
+            if (star == null) return;
+
+            // Only restart if not currently tweening this star
+            if (tween != null && tween.IsActive() && tween.IsPlaying()) return;
+
+            star.color = _nearColor;
+            float minAlpha = _nearColorBaseAlpha * _pulseMin;
+            float maxAlpha = _nearColorBaseAlpha;
+            float halfCycle = 1f / (speed * 2f); // speed = oscillations per second
+
+            tween = DOTween.To(
+                    () => star.color.a,
+                    a =>
+                    {
+                        Color c = star.color;
+                        c.a = a;
+                        star.color = c;
+                    },
+                    minAlpha,
+                    halfCycle)
+                .SetEase(Ease.InOutSine)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetAutoKill(false);
+
+            // Ensure color channels stay at nearColor values
+            Color baseC = _nearColor;
+            tween.OnUpdate(() =>
+            {
+                Color c = star.color;
+                c.r = baseC.r;
+                c.g = baseC.g;
+                c.b = baseC.b;
+                star.color = c;
+            });
+        }
+
+        /// <summary>
+        /// Kills the pulse tween and nulls the reference.
+        /// </summary>
+        private void StopPulseTween(ref Tweener tween)
+        {
+            tween?.Kill();
+            tween = null;
         }
 
         #endregion
