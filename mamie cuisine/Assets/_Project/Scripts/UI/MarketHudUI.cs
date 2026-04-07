@@ -280,7 +280,7 @@ namespace MamieCuisine.UI
             _movesText = numGO.AddComponent<TextMeshProUGUI>();
             _movesText.text          = "—";
             _movesText.alignment     = TextAlignmentOptions.Center;
-            _movesText.fontSize      = 44f;
+            UITypography.ApplyImpact(_movesText, UITypography.Size.DisplaySmall);
             _movesText.fontStyle     = FontStyles.Bold;
             _movesText.color         = Color.white;
             _movesText.raycastTarget = false;
@@ -292,7 +292,7 @@ namespace MamieCuisine.UI
             _movesLabel = lblGO.AddComponent<TextMeshProUGUI>();
             _movesLabel.text          = "COUPS";
             _movesLabel.alignment     = TextAlignmentOptions.Center;
-            _movesLabel.fontSize      = 12f;
+            UITypography.ApplyPrimary(_movesLabel, UITypography.Size.CaptionSmall);
             _movesLabel.color         = new Color(1f, 1f, 1f, 0.7f);
             _movesLabel.raycastTarget = false;
         }
@@ -355,7 +355,7 @@ namespace MamieCuisine.UI
             _caurisText = numGO.AddComponent<TextMeshProUGUI>();
             _caurisText.text          = CaurisManager.Balance.ToString();
             _caurisText.alignment     = TextAlignmentOptions.Center;
-            _caurisText.fontSize      = 28f;
+            UITypography.ApplyImpact(_caurisText, UITypography.Size.Body);
             _caurisText.fontStyle     = FontStyles.Bold;
             _caurisText.color         = new Color(1f, 0.85f, 0.3f); // gold
             _caurisText.raycastTarget = false;
@@ -367,7 +367,7 @@ namespace MamieCuisine.UI
             _caurisLabel = lblGO.AddComponent<TextMeshProUGUI>();
             _caurisLabel.text          = "CAURIS";
             _caurisLabel.alignment     = TextAlignmentOptions.Center;
-            _caurisLabel.fontSize      = 10f;
+            UITypography.ApplyPrimary(_caurisLabel, UITypography.Size.CaptionSmall);
             _caurisLabel.color         = new Color(1f, 1f, 1f, 0.7f);
             _caurisLabel.raycastTarget = false;
         }

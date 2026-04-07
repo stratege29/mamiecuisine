@@ -29,10 +29,15 @@ public static class iOSBuildRunner
         PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneAndiPad;
         PlayerSettings.iOS.sdkVersion = iOSSdkVersion.DeviceSDK;
 
-        // Build path
+        // Build path - wipe to force a clean Replace build (avoids 'level0 corrupted' from stale Data/)
         string buildPath = Path.Combine(Directory.GetCurrentDirectory(), BuildFolder);
-        if (!Directory.Exists(buildPath))
-            Directory.CreateDirectory(buildPath);
+        if (Directory.Exists(buildPath))
+        {
+            UnityEngine.Debug.Log($"[iOS Build] Cleaning previous build folder: {buildPath}");
+            try { Directory.Delete(buildPath, true); }
+            catch (System.Exception e) { UnityEngine.Debug.LogWarning($"[iOS Build] Could not fully clean build folder: {e.Message}"); }
+        }
+        Directory.CreateDirectory(buildPath);
 
         var buildOptions = new BuildPlayerOptions
         {
@@ -98,8 +103,27 @@ public static class iOSBuildRunner
             return;
         }
 
-        // Build and install via xcodebuild
-        RunXcodeBuild(buildPath);
+        // Run pod install + open Xcode workspace. Do NOT run xcodebuild here:
+        // it would lock DerivedData/build.db and clash when the user clicks Run in Xcode
+        // ("unable to attach DB ... database is locked"). User clicks Run manually in Xcode.
+        string script = $@"export LANG=en_US.UTF-8; export LC_ALL=en_US.UTF-8; cd ""{buildPath}"" && echo ""[iOS Build] Running pod install..."" && /opt/homebrew/bin/pod install 2>&1 | tail -10 && echo ""[iOS Build] Opening Xcode workspace - click Run (Cmd+R) to deploy to device."" && open Unity-iPhone.xcworkspace";
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = "/bin/bash",
+            Arguments = $"-c \"{script.Replace("\"", "\\\"")}\"",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+
+        var process = new Process { StartInfo = psi };
+        process.OutputDataReceived += (s, e) => { if (!string.IsNullOrEmpty(e.Data)) UnityEngine.Debug.Log($"[iOS Build] {e.Data}"); };
+        process.ErrorDataReceived += (s, e) => { if (!string.IsNullOrEmpty(e.Data)) UnityEngine.Debug.LogWarning($"[iOS Build] {e.Data}"); };
+        process.Start();
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
     }
 
     private static void RunXcodeBuild(string buildPath)

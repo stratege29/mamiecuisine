@@ -426,7 +426,7 @@ namespace MamieCuisine.UI
             _caurisText = numGO.AddComponent<TextMeshProUGUI>();
             _caurisText.text          = CaurisManager.Balance.ToString();
             _caurisText.alignment     = TextAlignmentOptions.Center;
-            _caurisText.fontSize      = 28f;
+            UITypography.ApplyImpact(_caurisText, UITypography.Size.Body);
             _caurisText.fontStyle     = FontStyles.Bold;
             _caurisText.color         = new Color(1f, 0.85f, 0.3f);
             _caurisText.raycastTarget = false;
@@ -437,7 +437,7 @@ namespace MamieCuisine.UI
             _caurisLabel = lblGO.AddComponent<TextMeshProUGUI>();
             _caurisLabel.text          = "CAURIS";
             _caurisLabel.alignment     = TextAlignmentOptions.Center;
-            _caurisLabel.fontSize      = 10f;
+            UITypography.ApplyPrimary(_caurisLabel, UITypography.Size.CaptionSmall);
             _caurisLabel.color         = new Color(1f, 1f, 1f, 0.7f);
             _caurisLabel.raycastTarget = false;
         }

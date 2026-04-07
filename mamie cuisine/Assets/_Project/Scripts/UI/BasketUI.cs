@@ -5,6 +5,7 @@ using UnityEngine.UI;
 using TMPro;
 using MamieCuisine.Gameplay;
 using MamieCuisine.Data;
+using MamieCuisine.Utils;
 
 namespace MamieCuisine.UI
 {
@@ -334,7 +335,7 @@ namespace MamieCuisine.UI
             var checkTMP = checkGO.AddComponent<TextMeshProUGUI>();
             checkTMP.text      = "\u2713";
             checkTMP.alignment = TextAlignmentOptions.Center;
-            checkTMP.fontSize  = 10f;
+            UITypography.ApplyPrimary(checkTMP, UITypography.Size.CaptionSmall);
             checkTMP.fontStyle = FontStyles.Bold;
             checkTMP.color     = Color.white;
             checkTMP.raycastTarget = false;

@@ -253,38 +253,11 @@ namespace MamieCuisine.Gameplay
             // Temporarily swap
             grid.SwapTiles(posA, posB);
 
-            var tileA = grid.GetTile(posA.x, posA.y) as Tile;
-            var tileB = grid.GetTile(posB.x, posB.y) as Tile;
-            Debug.Log($"[RecipeMatchDetector] After swap: posA={posA} type={tileA?.Type}, posB={posB} type={tileB?.Type}");
-
             bool recipeA = HasRecipeMatchAt(grid, posA, recipeIngredients);
             bool recipeB = HasRecipeMatchAt(grid, posB, recipeIngredients);
             bool fillerA = HasFillerMatchAt(grid, posA);
             bool fillerB = HasFillerMatchAt(grid, posB);
             bool found = recipeA || recipeB || fillerA || fillerB;
-
-            Debug.Log($"[RecipeMatchDetector] recipeA={recipeA} recipeB={recipeB} fillerA={fillerA} fillerB={fillerB} => {found}");
-
-            // Log neighbors for debugging
-            if (!found)
-            {
-                // Log horizontal neighbors of posB (where the swapped tile landed)
-                string neighbors = "";
-                for (int c = Mathf.Max(0, posB.x - 2); c <= Mathf.Min(grid.Cols - 1, posB.x + 2); c++)
-                {
-                    var t = grid.GetTile(c, posB.y) as Tile;
-                    neighbors += $"({c},{posB.y})={t?.Type} ";
-                }
-                Debug.Log($"[RecipeMatchDetector] Row {posB.y} around posB: {neighbors}");
-
-                neighbors = "";
-                for (int c = Mathf.Max(0, posA.x - 2); c <= Mathf.Min(grid.Cols - 1, posA.x + 2); c++)
-                {
-                    var t = grid.GetTile(c, posA.y) as Tile;
-                    neighbors += $"({c},{posA.y})={t?.Type} ";
-                }
-                Debug.Log($"[RecipeMatchDetector] Row {posA.y} around posA: {neighbors}");
-            }
 
             // Swap back
             grid.SwapTiles(posA, posB);
