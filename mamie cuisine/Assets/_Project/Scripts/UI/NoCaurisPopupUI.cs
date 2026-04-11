@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Core;
 using MamieCuisine.Economy;
 using MamieCuisine.Utils;
@@ -25,16 +26,16 @@ namespace MamieCuisine.UI
         #region Serialized Fields
 
         [Header("Text Elements")]
-        [SerializeField] private Text _messageText;
-        [SerializeField] private Text _balanceText;
-        [SerializeField] private Text _costText;
+        [SerializeField] private TextMeshProUGUI _messageText;
+        [SerializeField] private TextMeshProUGUI _balanceText;
+        [SerializeField] private TextMeshProUGUI _costText;
 
         [Header("Buttons")]
         [SerializeField] private Button _creditMamieButton;
-        [SerializeField] private Text _creditMamieLabel;
+        [SerializeField] private TextMeshProUGUI _creditMamieLabel;
 
         [SerializeField] private Button _watchAdButton;
-        [SerializeField] private Text _watchAdLabel;
+        [SerializeField] private TextMeshProUGUI _watchAdLabel;
 
         [SerializeField] private Button _returnButton;
 

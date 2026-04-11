@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
 
@@ -16,8 +18,8 @@ namespace MamieCuisine.UI
     public class PowerUpFirstUseTutorial : MonoBehaviour
     {
         [SerializeField] private GameObject _overlayPanel;
-        [SerializeField] private Text _titleText;
-        [SerializeField] private Text _descriptionText;
+        [SerializeField] private TextMeshProUGUI _titleText;
+        [SerializeField] private TextMeshProUGUI _descriptionText;
         [SerializeField] private Button _dismissButton;
 
         private const string PREF_PREFIX = "PowerUpTutorialSeen_";

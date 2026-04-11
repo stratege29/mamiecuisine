@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Data;
 using MamieCuisine.Economy;
 
@@ -33,16 +35,16 @@ namespace MamieCuisine.UI
         [SerializeField] private Button _mamieAdjouaButton;
 
         [Header("Power-Up Slot Labels")]
-        [SerializeField] private Text _eventailDeMamieLabel;
-        [SerializeField] private Text _oeilDeMamieLabel;
-        [SerializeField] private Text _charbonArdentLabel;
-        [SerializeField] private Text _loucheDeMamieLabel;
-        [SerializeField] private Text _pilonDestructeurLabel;
-        [SerializeField] private Text _pimentAtomiqueLabel;
-        [SerializeField] private Text _coupDePouceDeMamieLabel;
-        [SerializeField] private Text _maggiSecretLabel;
-        [SerializeField] private Text _canariDeGrandMereLabel;
-        [SerializeField] private Text _mamieAdjouaLabel;
+        [SerializeField] private TextMeshProUGUI _eventailDeMamieLabel;
+        [SerializeField] private TextMeshProUGUI _oeilDeMamieLabel;
+        [SerializeField] private TextMeshProUGUI _charbonArdentLabel;
+        [SerializeField] private TextMeshProUGUI _loucheDeMamieLabel;
+        [SerializeField] private TextMeshProUGUI _pilonDestructeurLabel;
+        [SerializeField] private TextMeshProUGUI _pimentAtomiqueLabel;
+        [SerializeField] private TextMeshProUGUI _coupDePouceDeMamieLabel;
+        [SerializeField] private TextMeshProUGUI _maggiSecretLabel;
+        [SerializeField] private TextMeshProUGUI _canariDeGrandMereLabel;
+        [SerializeField] private TextMeshProUGUI _mamieAdjouaLabel;
 
         [Header("Control Buttons")]
         [SerializeField] private Button _continueButton;
@@ -52,11 +54,11 @@ namespace MamieCuisine.UI
         [SerializeField] private GameObject _powerUpSelectionHighlight;
 
         [Header("Cauris Display")]
-        [SerializeField] private Text _caurisText;
+        [SerializeField] private TextMeshProUGUI _caurisText;
 
         [Header("Equipped Slots (3 bottom slots)")]
         [SerializeField] private Image[] _equippedSlotIcons = new Image[3];
-        [SerializeField] private Text[] _equippedSlotLabels = new Text[3];
+        [SerializeField] private TextMeshProUGUI[] _equippedSlotLabels = new TextMeshProUGUI[3];
         [SerializeField] private GameObject[] _equippedSlotRoots = new GameObject[3];
 
         [Header("Animation")]
@@ -130,7 +132,7 @@ namespace MamieCuisine.UI
             // Auto-find cauris text if not wired
             if (_caurisText == null)
             {
-                foreach (var t in GetComponentsInChildren<Text>(true))
+                foreach (var t in GetComponentsInChildren<TextMeshProUGUI>(true))
                     if (t.gameObject.name == "CaurisText") { _caurisText = t; break; }
             }
 
@@ -345,7 +347,7 @@ namespace MamieCuisine.UI
 
             _equippedSlotRoots = new GameObject[3];
             _equippedSlotIcons = new Image[3];
-            _equippedSlotLabels = new Text[3];
+            _equippedSlotLabels = new TextMeshProUGUI[3];
 
             for (int i = 0; i < 3; i++)
             {
@@ -363,7 +365,7 @@ namespace MamieCuisine.UI
                     }
                 }
                 // Label
-                var texts = go.GetComponentsInChildren<Text>(true);
+                var texts = go.GetComponentsInChildren<TextMeshProUGUI>(true);
                 foreach (var txt in texts)
                 {
                     if (txt.gameObject.name == "SlotLabel")
@@ -449,7 +451,7 @@ namespace MamieCuisine.UI
             RefreshPowerUpSlot(PowerUpType.MamieAdjoua, _mamieAdjouaLabel, _mamieAdjouaButton);
         }
 
-        private void RefreshPowerUpSlot(PowerUpType type, Text label, Button button)
+        private void RefreshPowerUpSlot(PowerUpType type, TextMeshProUGUI label, Button button)
         {
             if (label == null || button == null) return;
 

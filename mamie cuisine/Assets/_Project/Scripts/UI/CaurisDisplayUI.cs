@@ -1,6 +1,8 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Economy;
@@ -23,10 +25,10 @@ namespace MamieCuisine.UI
 
         [Header("UI Elements")]
         [SerializeField] [Tooltip("Text label showing cauris balance")]
-        private Text _balanceText;
+        private TextMeshProUGUI _balanceText;
 
         [SerializeField] [Tooltip("Text label showing delta flash (e.g. +50)")]
-        private Text _deltaFlashText;
+        private TextMeshProUGUI _deltaFlashText;
 
         [Header("Debug")]
         [SerializeField] [Tooltip("Enable debug logging for this component")]

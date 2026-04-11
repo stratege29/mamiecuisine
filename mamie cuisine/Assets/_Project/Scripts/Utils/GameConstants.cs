@@ -579,7 +579,7 @@ namespace MamieCuisine.Utils
         public const float DERNIERE_CHANCE_FIRE_BOOST = 20f;
 
         // Slot count
-        public const int POWERUP_SLOT_COUNT = 3;
+        public const int POWERUP_SLOT_COUNT = 4;
 
         #endregion
 

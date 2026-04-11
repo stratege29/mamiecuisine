@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Core;
 using MamieCuisine.Network;
 
@@ -17,23 +19,23 @@ namespace MamieCuisine.UI
 
         [Header("Challenge Received")]
         [SerializeField] private GameObject _receivedPanel;
-        [SerializeField] private Text _challengerNameText;
-        [SerializeField] private Text _challengeLevelText;
-        [SerializeField] private Text _challengeMessageText;
+        [SerializeField] private TextMeshProUGUI _challengerNameText;
+        [SerializeField] private TextMeshProUGUI _challengeLevelText;
+        [SerializeField] private TextMeshProUGUI _challengeMessageText;
         [SerializeField] private Button _acceptButton;
         [SerializeField] private Button _declineButton;
 
         [Header("Challenge Result")]
         [SerializeField] private GameObject _resultPanel;
-        [SerializeField] private Text _yourScoreText;
-        [SerializeField] private Text _friendScoreText;
-        [SerializeField] private Text _resultMessageText;
-        [SerializeField] private Text _rewardText;
+        [SerializeField] private TextMeshProUGUI _yourScoreText;
+        [SerializeField] private TextMeshProUGUI _friendScoreText;
+        [SerializeField] private TextMeshProUGUI _resultMessageText;
+        [SerializeField] private TextMeshProUGUI _rewardText;
         [SerializeField] private Button _resultCloseButton;
 
         [Header("Challenge Sent")]
         [SerializeField] private GameObject _sentPanel;
-        [SerializeField] private Text _sentMessageText;
+        [SerializeField] private TextMeshProUGUI _sentMessageText;
         [SerializeField] private Button _sentCloseButton;
 
         private ChallengeData _currentChallenge;

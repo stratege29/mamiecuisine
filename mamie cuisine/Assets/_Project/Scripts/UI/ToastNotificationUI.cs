@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Core;
 
 namespace MamieCuisine.UI
@@ -11,7 +13,7 @@ namespace MamieCuisine.UI
     /// </summary>
     public class ToastNotificationUI : MonoBehaviour
     {
-        [SerializeField] private Text _messageText;
+        [SerializeField] private TextMeshProUGUI _messageText;
         [SerializeField] private CanvasGroup _canvasGroup;
         [SerializeField] private RectTransform _toastRect;
         [SerializeField] private float _displayDuration = 2f;

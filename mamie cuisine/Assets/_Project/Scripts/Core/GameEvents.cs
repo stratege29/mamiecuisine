@@ -515,6 +515,13 @@ namespace MamieCuisine.Core
         /// </summary>
         public struct LevelRetryRequestedEvent { }
 
+        /// <summary>
+        /// Fired when the player requests to quit the current level and return to the map (e.g. from pause menu).
+        /// Published by: PauseMenuUI
+        /// Consumed by: LevelFlowManager (cleans up subscriptions + sections, then returns to map).
+        /// </summary>
+        public struct LevelQuitRequestedEvent { }
+
         #endregion
 
         #region Lives Events

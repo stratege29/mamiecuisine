@@ -1,18 +1,21 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using DG.Tweening;
 using MamieCuisine.Gameplay;
+using MamieCuisine.Utils;
 
 namespace MamieCuisine.UI
 {
     /// <summary>
     /// Visual component for a single power-up slot in the bottom HUD.
-    /// Supports 4 states: Empty, Equipped (active), Passive, Depleted.
+    /// Supports 4 states: Empty, PurchasableEmpty, Equipped, Passive.
+    /// When a powerup is depleted, the slot reverts to PurchasableEmpty.
     ///
     /// Tap feedback:
     /// - Equipped (active, has uses): punch scale + fly-out burst + invoke callback
     /// - Passive (auto-applied): gentle bounce + flash "Actif!" text
-    /// - Depleted (0 uses left): sad shake (horizontal wiggle)
+    /// - PurchasableEmpty: punch + open mid-game purchase
     /// - Empty: no reaction (button disabled)
     /// </summary>
     public class PowerUpSlotView : MonoBehaviour
@@ -20,10 +23,13 @@ namespace MamieCuisine.UI
         [Header("UI Elements")]
         [SerializeField] private Image _iconImage;
         [SerializeField] private GameObject _badgeRoot;
-        [SerializeField] private Text _badgeText;
+        [SerializeField] private TextMeshProUGUI _badgeText;
         [SerializeField] private GameObject _highlightBorder;
         [SerializeField] private Button _button;
         [SerializeField] private GameObject _emptyOverlay;
+
+        /// <summary>Default background color for empty/purchasable slots.</summary>
+        private static readonly Color EmptySlotColor = new Color(0.25f, 0.22f, 0.20f, 0.75f);
 
         // State
         private System.Action _onTap;
@@ -32,14 +38,15 @@ namespace MamieCuisine.UI
         private SlotState _currentState = SlotState.Empty;
         private string _powerUpName;
         private string _effectDescription;
+        private Color _equippedBgColor = EmptySlotColor;
+        private Image _bgImage;
 
         private enum SlotState
         {
             Empty,
             PurchasableEmpty,
             Equipped,
-            Passive,
-            Depleted
+            Passive
         }
 
         private bool _initialized;
@@ -56,6 +63,9 @@ namespace MamieCuisine.UI
             if (_initialized) return;
             if (_button == null && _iconImage == null) return;
             _initialized = true;
+
+            // Cache the background Image (on this same GameObject, used by Button.targetGraphic)
+            _bgImage = GetComponent<Image>();
 
             if (_button != null)
                 _button.onClick.AddListener(OnSlotTapped);
@@ -84,6 +94,7 @@ namespace MamieCuisine.UI
             _onEmptySlotTap = data.OnEmptySlotTap;
             _powerUpName = data.Name;
             _effectDescription = data.EffectDescription;
+            _equippedBgColor = data.BackgroundColor.a > 0f ? data.BackgroundColor : EmptySlotColor;
 
             // If no icon but has an empty-tap callback → purchasable empty slot
             if (data.Icon == null && _onEmptySlotTap != null)
@@ -98,7 +109,7 @@ namespace MamieCuisine.UI
             if (data.IsActive && data.MaxUses > 0)
                 SetEquipped(data.MaxUses);
             else if (data.IsActive && data.MaxUses <= 0)
-                SetDepleted();
+                SetPurchasableEmpty(); // Depleted → show as empty purchasable slot
             else
                 SetPassive();
         }
@@ -108,7 +119,7 @@ namespace MamieCuisine.UI
             if (remaining > 0)
                 SetBadge(remaining.ToString());
             else
-                SetDepleted();
+                SetPurchasableEmpty(); // No uses left → clean empty slot
         }
 
         public void SetHighlight(bool highlighted)
@@ -127,6 +138,7 @@ namespace MamieCuisine.UI
             _powerUpName = null;
             KillTweens();
 
+            ApplyBackground(EmptySlotColor);
             if (_iconImage != null) _iconImage.gameObject.SetActive(false);
             if (_emptyOverlay != null) _emptyOverlay.SetActive(true);
             if (_badgeRoot != null) _badgeRoot.SetActive(false);
@@ -136,19 +148,15 @@ namespace MamieCuisine.UI
 
         /// <summary>
         /// Empty slot that can be tapped to purchase a power-up mid-game.
-        /// Shows a "+" icon and green tint to indicate purchasability.
+        /// Shows a "+" overlay with neutral dark background.
         /// </summary>
         private void SetPurchasableEmpty()
         {
             _currentState = SlotState.PurchasableEmpty;
             KillTweens();
 
-            if (_iconImage != null)
-            {
-                _iconImage.gameObject.SetActive(true);
-                // Use a "+" placeholder: white with green tint
-                _iconImage.color = new Color(0.3f, 0.85f, 0.4f, 0.8f);
-            }
+            ApplyBackground(EmptySlotColor);
+            if (_iconImage != null) _iconImage.gameObject.SetActive(false);
             if (_emptyOverlay != null) _emptyOverlay.SetActive(true);
             if (_badgeRoot != null)
             {
@@ -163,6 +171,7 @@ namespace MamieCuisine.UI
         {
             _currentState = SlotState.Equipped;
 
+            ApplyBackground(_equippedBgColor);
             if (_iconImage != null)
             {
                 _iconImage.gameObject.SetActive(true);
@@ -179,6 +188,7 @@ namespace MamieCuisine.UI
         {
             _currentState = SlotState.Passive;
 
+            ApplyBackground(_equippedBgColor);
             if (_iconImage != null)
             {
                 _iconImage.gameObject.SetActive(true);
@@ -191,21 +201,10 @@ namespace MamieCuisine.UI
             if (_button != null) _button.interactable = true;
         }
 
-        private void SetDepleted()
+        private void ApplyBackground(Color color)
         {
-            _currentState = SlotState.Depleted;
-            KillTweens();
-
-            if (_iconImage != null)
-            {
-                _iconImage.gameObject.SetActive(true);
-                _iconImage.color = new Color(1f, 1f, 1f, 0.4f);
-            }
-            if (_emptyOverlay != null) _emptyOverlay.SetActive(false);
-            SetBadge("0");
-
-            // Depleted slots are tappable (for shake feedback)
-            if (_button != null) _button.interactable = true;
+            if (_bgImage != null)
+                _bgImage.color = color;
         }
 
         private void SetBadge(string text)
@@ -260,9 +259,6 @@ namespace MamieCuisine.UI
                     break;
                 case SlotState.Passive:
                     PlayPassiveFeedback();
-                    break;
-                case SlotState.Depleted:
-                    PlayDepletedFeedback();
                     break;
                 case SlotState.PurchasableEmpty:
                     PlayPurchasableEmptyFeedback();
@@ -336,39 +332,6 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Depleted (0 uses): horizontal shake to indicate "can't use".
-        /// </summary>
-        private void PlayDepletedFeedback()
-        {
-            _activeTween?.Kill();
-
-            // Horizontal wiggle (shake X)
-            var startPos = transform.localPosition;
-            _activeTween = transform.DOShakePosition(0.35f,
-                strength: new Vector3(12f, 0f, 0f),
-                vibrato: 12,
-                randomness: 0,
-                fadeOut: true)
-                .SetAutoKill(true)
-                .OnComplete(() => transform.localPosition = startPos);
-
-            // Flash icon red briefly
-            if (_iconImage != null)
-            {
-                var origColor = _iconImage.color;
-                _iconImage.DOColor(new Color(1f, 0.3f, 0.3f, 0.6f), 0.1f)
-                    .SetLoops(2, LoopType.Yoyo)
-                    .SetAutoKill(true)
-                    .OnComplete(() => _iconImage.color = origColor);
-            }
-
-            // Show "epuise" toast
-            SpawnFloatingToast("Epuise!", new Color(1f, 0.4f, 0.3f));
-
-            Debug.Log($"[PowerUpSlotView] Depleted power-up tapped: {_powerUpName ?? "?"} (no uses left)");
-        }
-
-        /// <summary>
         /// Purchasable empty slot: punch scale + invoke the mid-game purchase callback.
         /// </summary>
         private void PlayPurchasableEmptyFeedback()
@@ -396,16 +359,15 @@ namespace MamieCuisine.UI
             var toastGO = new GameObject("Toast");
             toastGO.transform.SetParent(canvas.transform, false);
 
-            var toastText = toastGO.AddComponent<Text>();
+            var toastText = toastGO.AddComponent<TextMeshProUGUI>();
             toastText.text = text;
-            toastText.fontSize = 22;
-            toastText.fontStyle = FontStyle.Bold;
+            UITypography.ApplyImpact(toastText, UITypography.Size.Caption);
+            toastText.fontStyle = FontStyles.Bold;
             toastText.color = color;
-            toastText.alignment = TextAnchor.MiddleCenter;
+            toastText.alignment = TextAlignmentOptions.Center;
             toastText.raycastTarget = false;
-            toastText.horizontalOverflow = HorizontalWrapMode.Overflow;
-            toastText.verticalOverflow = VerticalWrapMode.Overflow;
-            toastText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            toastText.enableWordWrapping = false;
+            toastText.overflowMode = TextOverflowModes.Overflow;
 
             var rect = toastGO.GetComponent<RectTransform>();
             rect.sizeDelta = new Vector2(250, 40);

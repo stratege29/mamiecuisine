@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Core;
 using MamieCuisine.Gameplay;
 using MamieCuisine.Utils;
@@ -16,7 +17,7 @@ namespace MamieCuisine.UI
         #region Serialized Fields
 
         [Header("Title")]
-        [SerializeField] private Text _titleText;
+        [SerializeField] private TextMeshProUGUI _titleText;
         [Tooltip("Logo image for the game")]
         [SerializeField] private Image _logoImage;
 
@@ -36,7 +37,7 @@ namespace MamieCuisine.UI
 
         [Header("Social Badges")]
         [SerializeField] private GameObject _friendsBadge;
-        [SerializeField] private Text _friendsBadgeText;
+        [SerializeField] private TextMeshProUGUI _friendsBadgeText;
 
         [Header("Header Display")]
         [SerializeField] private GameObject _caurisDisplay;
@@ -44,8 +45,8 @@ namespace MamieCuisine.UI
 
         [Header("Player Profile")]
         [SerializeField] private Image _avatarImage;
-        [SerializeField] private Text _playerNameText;
-        [SerializeField] private Text _playerLevelText;
+        [SerializeField] private TextMeshProUGUI _playerNameText;
+        [SerializeField] private TextMeshProUGUI _playerLevelText;
 
         [Header("Sub-screens")]
         [Tooltip("Map of Cote d'Ivoire with level progression.")]

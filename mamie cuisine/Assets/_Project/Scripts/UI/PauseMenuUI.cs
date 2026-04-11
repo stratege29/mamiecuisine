@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
@@ -37,16 +38,16 @@ namespace MamieCuisine.UI
         [SerializeField] private Slider _soundSlider;
         [SerializeField] private Slider _musicSlider;
         [SerializeField] private Slider _voiceSlider;
-        [SerializeField] private Text _soundLabel;
-        [SerializeField] private Text _musicLabel;
-        [SerializeField] private Text _voiceLabel;
+        [SerializeField] private TextMeshProUGUI _soundLabel;
+        [SerializeField] private TextMeshProUGUI _musicLabel;
+        [SerializeField] private TextMeshProUGUI _voiceLabel;
 
         [Header("Vibrations")]
         [SerializeField] private Toggle _vibrationsToggle;
 
         [Header("Countdown")]
         [Tooltip("Text display for 3-2-1 countdown")]
-        [SerializeField] private Text _countdownText;
+        [SerializeField] private TextMeshProUGUI _countdownText;
 
         [Header("Confirmation")]
         [Tooltip("Popup for restart/quit confirmations")]
@@ -414,6 +415,11 @@ namespace MamieCuisine.UI
             {
                 if (GameManager.Instance.IsPaused)
                     GameManager.Instance.ResumeGame();
+
+                // Notify LevelFlowManager to tear down active sections + subscriptions
+                // BEFORE returning to the map. Otherwise stale subscriptions on
+                // market/kitchen managers leak into the next level attempt.
+                GameEvents.Publish(new GameEvents.LevelQuitRequestedEvent());
 
                 GameManager.Instance.ReturnToMap();
             }

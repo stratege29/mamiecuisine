@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Data;
 using MamieCuisine.Utils;
 
@@ -18,17 +19,17 @@ namespace MamieCuisine.UI
         [Header("Unlocked State")]
         [SerializeField] private GameObject _unlockedPanel;
         [SerializeField] private Image _portraitImage;
-        [SerializeField] private Text _nameText;
-        [SerializeField] private Text _cityText;
-        [SerializeField] private Text _personalityText;
-        [SerializeField] private Text _specialtyText;
-        [SerializeField] private Text _biographyText;
-        [SerializeField] private Text _statsText;
+        [SerializeField] private TextMeshProUGUI _nameText;
+        [SerializeField] private TextMeshProUGUI _cityText;
+        [SerializeField] private TextMeshProUGUI _personalityText;
+        [SerializeField] private TextMeshProUGUI _specialtyText;
+        [SerializeField] private TextMeshProUGUI _biographyText;
+        [SerializeField] private TextMeshProUGUI _statsText;
 
         [Header("Locked State")]
         [SerializeField] private GameObject _lockedPanel;
         [SerializeField] private Image _silhouetteImage;
-        [SerializeField] private Text _lockedText;
+        [SerializeField] private TextMeshProUGUI _lockedText;
 
         [Header("Expandable Detail")]
         [SerializeField] private GameObject _detailPanel;

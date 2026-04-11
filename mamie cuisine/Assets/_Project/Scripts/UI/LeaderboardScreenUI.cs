@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Core;
 using MamieCuisine.Network;
 using MamieCuisine.Social;
@@ -29,9 +31,9 @@ namespace MamieCuisine.UI
         [SerializeField] private GameObject _emptyMessage;
 
         [Header("Player Info")]
-        [SerializeField] private Text _playerRankText;
-        [SerializeField] private Text _playerScoreText;
-        [SerializeField] private Text _totalPlayersText;
+        [SerializeField] private TextMeshProUGUI _playerRankText;
+        [SerializeField] private TextMeshProUGUI _playerScoreText;
+        [SerializeField] private TextMeshProUGUI _totalPlayersText;
 
         [Header("Tab Highlights")]
         [SerializeField] private Image _globalTabHighlight;
@@ -135,7 +137,7 @@ namespace MamieCuisine.UI
                 var go = Instantiate(_entryPrefab, _content);
                 go.SetActive(true);
 
-                var texts = go.GetComponentsInChildren<Text>();
+                var texts = go.GetComponentsInChildren<TextMeshProUGUI>();
                 if (texts.Length > 0) texts[0].text = $"#{entry.rank}";
                 if (texts.Length > 1) texts[1].text = entry.display_name ?? "Joueur";
                 if (texts.Length > 2) texts[2].text = entry.score.ToString("N0");

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
@@ -30,18 +31,23 @@ namespace MamieCuisine.UI
         [SerializeField] private Transform _itemContainer;
         [SerializeField] private GameObject _itemTemplate;
         [SerializeField] private Button _closeButton;
-        [SerializeField] private Text _titleText;
-        [SerializeField] private Text _caurisBalanceText;
+        [SerializeField] private TextMeshProUGUI _titleText;
+        [SerializeField] private TextMeshProUGUI _caurisBalanceText;
 
         private int _targetSlotIndex;
         private System.Action<PowerUpType, int> _onPurchased;
         private System.Action _onClosed;
         private List<GameObject> _spawnedItems = new List<GameObject>();
 
+        [SerializeField] private Button _overlayButton;
+
         private void Awake()
         {
             if (_closeButton != null)
                 _closeButton.onClick.AddListener(Close);
+
+            if (_overlayButton != null)
+                _overlayButton.onClick.AddListener(Close);
 
             // Don't touch panel/root visibility here — the factory or prefab handles initial state
         }
@@ -50,6 +56,8 @@ namespace MamieCuisine.UI
         {
             if (_closeButton != null)
                 _closeButton.onClick.RemoveListener(Close);
+            if (_overlayButton != null)
+                _overlayButton.onClick.RemoveListener(Close);
         }
 
         /// <summary>
@@ -118,7 +126,7 @@ namespace MamieCuisine.UI
                 iconImage.sprite = PowerUpTypeHelper.GetIcon(type);
 
             // Name
-            var nameText = item.transform.Find("Name")?.GetComponent<Text>();
+            var nameText = item.transform.Find("Name")?.GetComponent<TextMeshProUGUI>();
             if (nameText != null)
                 nameText.text = PowerUpTypeHelper.GetDisplayName(type);
 
@@ -126,7 +134,7 @@ namespace MamieCuisine.UI
             int midGameCost = PowerUpTypeHelper.GetMidGameCost(type);
             bool canAfford = CaurisManager.CanAfford(midGameCost);
 
-            var costText = item.transform.Find("Cost")?.GetComponent<Text>();
+            var costText = item.transform.Find("Cost")?.GetComponent<TextMeshProUGUI>();
             if (costText != null)
             {
                 costText.text = $"{midGameCost}c";
@@ -175,7 +183,7 @@ namespace MamieCuisine.UI
             }
 
             // Flash cost text red
-            var costText = item.transform.Find("Cost")?.GetComponent<Text>();
+            var costText = item.transform.Find("Cost")?.GetComponent<TextMeshProUGUI>();
             if (costText != null)
             {
                 var origColor = costText.color;
@@ -261,20 +269,18 @@ namespace MamieCuisine.UI
             var canvas = GetComponentInParent<Canvas>();
             if (canvas == null) return;
 
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var toastGO = new GameObject("Toast");
             toastGO.transform.SetParent(canvas.transform, false);
 
-            var toastText = toastGO.AddComponent<Text>();
+            var toastText = toastGO.AddComponent<TextMeshProUGUI>();
             toastText.text = text;
-            toastText.fontSize = 26;
-            toastText.fontStyle = FontStyle.Bold;
+            UITypography.ApplyImpact(toastText, UITypography.Size.Body);
+            toastText.fontStyle = FontStyles.Bold;
             toastText.color = color;
-            toastText.alignment = TextAnchor.MiddleCenter;
+            toastText.alignment = TextAlignmentOptions.Center;
             toastText.raycastTarget = false;
-            toastText.horizontalOverflow = HorizontalWrapMode.Overflow;
-            toastText.verticalOverflow = VerticalWrapMode.Overflow;
-            toastText.font = font;
+            toastText.enableWordWrapping = false;
+            toastText.overflowMode = TextOverflowModes.Overflow;
 
             var rect = toastGO.GetComponent<RectTransform>();
             rect.sizeDelta = new Vector2(400, 50);
@@ -302,7 +308,6 @@ namespace MamieCuisine.UI
         /// </summary>
         public static GameObject CreateRuntimePopup(Transform canvasTransform)
         {
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
             // Root
             var root = new GameObject("MidGamePowerUpPopup");
@@ -313,7 +318,7 @@ namespace MamieCuisine.UI
             rootRect.offsetMin = Vector2.zero;
             rootRect.offsetMax = Vector2.zero;
 
-            // Dark overlay
+            // Dark overlay (tap to close)
             var overlay = new GameObject("DarkOverlay");
             overlay.transform.SetParent(root.transform, false);
             var overlayRect = overlay.AddComponent<RectTransform>();
@@ -324,6 +329,8 @@ namespace MamieCuisine.UI
             var overlayImg = overlay.AddComponent<Image>();
             overlayImg.color = new Color(0f, 0f, 0f, 0.6f);
             overlayImg.raycastTarget = true;
+            var overlayBtn = overlay.AddComponent<Button>();
+            overlayBtn.transition = Selectable.Transition.None;
 
             // Panel
             var panel = new GameObject("Panel");
@@ -346,12 +353,12 @@ namespace MamieCuisine.UI
             panelLayout.childForceExpandHeight = false;
 
             // Title
-            var title = CreateText(panel.transform, "Title", "ACHETER UN POUVOIR", 24,
-                FontStyle.Bold, new Color(1f, 0.85f, 0f), 40, font);
+            var title = CreateText(panel.transform, "Title", "ACHETER UN POUVOIR",
+                UITypography.Size.BodySmall, FontStyles.Bold, new Color(1f, 0.85f, 0f), 40);
 
             // Cauris balance
-            var cauris = CreateText(panel.transform, "CaurisBalance", "---c", 20,
-                FontStyle.Normal, new Color(1f, 0.9f, 0.5f), 28, font);
+            var cauris = CreateText(panel.transform, "CaurisBalance", "---c",
+                UITypography.Size.Caption, FontStyles.Normal, new Color(1f, 0.9f, 0.5f), 28);
 
             // Item container
             var container = new GameObject("ItemContainer");
@@ -368,7 +375,7 @@ namespace MamieCuisine.UI
             containerLayout.childForceExpandHeight = false;
 
             // Item template
-            var template = CreateItemTemplate(container.transform, font);
+            var template = CreateItemTemplate(container.transform);
             template.SetActive(false);
 
             // Close button
@@ -380,7 +387,8 @@ namespace MamieCuisine.UI
             closeImg.color = new Color(0.6f, 0.2f, 0.2f, 0.9f);
             var closeBtn = closeGO.AddComponent<Button>();
             closeBtn.targetGraphic = closeImg;
-            CreateText(closeGO.transform, "Label", "FERMER", 20, FontStyle.Bold, Color.white, 0, font, true);
+            CreateText(closeGO.transform, "Label", "FERMER",
+                UITypography.Size.Caption, FontStyles.Bold, Color.white, 0, true);
 
             // Wire component
             var comp = root.AddComponent<MidGamePowerUpPopupUI>();
@@ -388,10 +396,12 @@ namespace MamieCuisine.UI
             comp._itemContainer = container.transform;
             comp._itemTemplate = template;
             comp._closeButton = closeBtn;
-            comp._titleText = title.GetComponent<Text>();
-            comp._caurisBalanceText = cauris.GetComponent<Text>();
+            comp._overlayButton = overlayBtn;
+            comp._titleText = title.GetComponent<TextMeshProUGUI>();
+            comp._caurisBalanceText = cauris.GetComponent<TextMeshProUGUI>();
 
             closeBtn.onClick.AddListener(comp.Close);
+            overlayBtn.onClick.AddListener(comp.Close);
             panel.SetActive(false);
 
             Debug.Log("[MidGamePowerUpPopupUI] Runtime popup created.");
@@ -399,7 +409,7 @@ namespace MamieCuisine.UI
         }
 
         private static GameObject CreateText(Transform parent, string name, string text,
-            int fontSize, FontStyle style, Color color, float height, Font font, bool fill = false)
+            float fontSize, FontStyles style, Color color, float height, bool fill = false)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -416,70 +426,69 @@ namespace MamieCuisine.UI
                 rect.sizeDelta = new Vector2(0, height);
                 go.AddComponent<LayoutElement>().preferredHeight = height;
             }
-            var t = go.AddComponent<Text>();
+            var t = go.AddComponent<TextMeshProUGUI>();
             t.text = text;
-            t.fontSize = fontSize;
+            UITypography.ApplyPrimary(t, fontSize);
             t.fontStyle = style;
             t.color = color;
-            t.alignment = TextAnchor.MiddleCenter;
-            t.font = font;
+            t.alignment = TextAlignmentOptions.Center;
             t.raycastTarget = false;
             return go;
         }
 
-        private static GameObject CreateItemTemplate(Transform parent, Font font)
+        private static GameObject CreateItemTemplate(Transform parent)
         {
             var item = new GameObject("ItemTemplate");
             item.transform.SetParent(parent, false);
-            item.AddComponent<RectTransform>().sizeDelta = new Vector2(0, 56);
-            item.AddComponent<LayoutElement>().preferredHeight = 56;
+            item.AddComponent<RectTransform>().sizeDelta = new Vector2(0, 80);
+            item.AddComponent<LayoutElement>().preferredHeight = 80;
             var bg = item.AddComponent<Image>();
             bg.color = new Color(0.25f, 0.18f, 0.10f, 0.85f);
 
             var layout = item.AddComponent<HorizontalLayoutGroup>();
-            layout.padding = new RectOffset(10, 10, 6, 6);
-            layout.spacing = 10;
+            layout.padding = new RectOffset(12, 12, 6, 6);
+            layout.spacing = 14;
             layout.childAlignment = TextAnchor.MiddleLeft;
             layout.childControlHeight = false;
             layout.childControlWidth = false;
             layout.childForceExpandWidth = false;
 
-            // Icon
+            // Icon (much larger)
             var icon = new GameObject("Icon");
             icon.transform.SetParent(item.transform, false);
-            icon.AddComponent<RectTransform>().sizeDelta = new Vector2(40, 40);
-            icon.AddComponent<LayoutElement>().preferredWidth = 40;
-            icon.GetComponent<LayoutElement>().preferredHeight = 40;
+            icon.AddComponent<RectTransform>().sizeDelta = new Vector2(64, 64);
+            var iconLE = icon.AddComponent<LayoutElement>();
+            iconLE.preferredWidth = 64;
+            iconLE.preferredHeight = 64;
             icon.AddComponent<Image>().color = Color.white;
 
             // Name
             var nameGO = new GameObject("Name");
             nameGO.transform.SetParent(item.transform, false);
-            nameGO.AddComponent<RectTransform>().sizeDelta = new Vector2(140, 40);
+            nameGO.AddComponent<RectTransform>().sizeDelta = new Vector2(160, 64);
             var nameLE = nameGO.AddComponent<LayoutElement>();
-            nameLE.preferredWidth = 140;
-            nameLE.preferredHeight = 40;
-            var nameT = nameGO.AddComponent<Text>();
+            nameLE.flexibleWidth = 1;
+            nameLE.preferredHeight = 64;
+            var nameT = nameGO.AddComponent<TextMeshProUGUI>();
             nameT.text = "Power-Up";
-            nameT.fontSize = 18;
+            UITypography.ApplyPrimary(nameT, UITypography.Size.Caption);
             nameT.color = Color.white;
-            nameT.alignment = TextAnchor.MiddleLeft;
-            nameT.font = font;
+            nameT.alignment = TextAlignmentOptions.Left;
+            nameT.enableWordWrapping = true;
 
             // Cost
             var cost = new GameObject("Cost");
             cost.transform.SetParent(item.transform, false);
-            cost.AddComponent<RectTransform>().sizeDelta = new Vector2(60, 40);
+            cost.AddComponent<RectTransform>().sizeDelta = new Vector2(70, 64);
             var costLE = cost.AddComponent<LayoutElement>();
-            costLE.preferredWidth = 60;
-            costLE.preferredHeight = 40;
-            var costT = cost.AddComponent<Text>();
+            costLE.preferredWidth = 70;
+            costLE.preferredHeight = 64;
+            var costT = cost.AddComponent<TextMeshProUGUI>();
             costT.text = "50c";
-            costT.fontSize = 20;
-            costT.fontStyle = FontStyle.Bold;
+            UITypography.ApplyImpact(costT, UITypography.Size.Body);
+            costT.fontStyle = FontStyles.Bold;
             costT.color = new Color(1f, 0.85f, 0f);
-            costT.alignment = TextAnchor.MiddleRight;
-            costT.font = font;
+            costT.alignment = TextAlignmentOptions.Right;
 
             return item;
         }

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.UI
@@ -38,10 +39,10 @@ namespace MamieCuisine.UI
         [SerializeField] private RectTransform _popupPanel;
 
         [Tooltip("Title text component")]
-        [SerializeField] private Text _titleText;
+        [SerializeField] private TextMeshProUGUI _titleText;
 
         [Tooltip("Message/body text component")]
-        [SerializeField] private Text _messageText;
+        [SerializeField] private TextMeshProUGUI _messageText;
 
         [Tooltip("Confirm/OK button")]
         [SerializeField] private Button _confirmButton;
@@ -50,10 +51,10 @@ namespace MamieCuisine.UI
         [SerializeField] private Button _cancelButton;
 
         [Tooltip("Text component inside confirm button")]
-        [SerializeField] private Text _confirmButtonText;
+        [SerializeField] private TextMeshProUGUI _confirmButtonText;
 
         [Tooltip("Text component inside cancel button")]
-        [SerializeField] private Text _cancelButtonText;
+        [SerializeField] private TextMeshProUGUI _cancelButtonText;
 
         [Header("Settings")]
         [Tooltip("Color of the dark overlay")]

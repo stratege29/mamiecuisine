@@ -126,7 +126,12 @@ namespace MamieCuisine.Gameplay
                 float mamieMultiplier = _isMamieChallenge ? GameConstants.MAMIE_SCORE_MULTIPLIER : 1f;
                 bonus = Mathf.RoundToInt(bonus * mamieMultiplier);
                 AddScore(bonus);
+            }
 
+            // Publish combo events starting at x2 so the on-screen multiplier
+            // display shows up even when no score bonus is awarded yet.
+            if (cascadeDepth >= 2)
+            {
                 GameEvents.Publish(new GameEvents.CascadeComboEvent
                 {
                     CascadeDepth = cascadeDepth,

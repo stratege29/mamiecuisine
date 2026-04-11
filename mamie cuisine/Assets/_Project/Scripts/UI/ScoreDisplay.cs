@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using DG.Tweening;
 using MamieCuisine.Core;
 
@@ -19,7 +21,7 @@ namespace MamieCuisine.UI
     public class ScoreDisplay : MonoBehaviour
     {
         [Header("References")]
-        [SerializeField] private Text _scoreText;
+        [SerializeField] private TextMeshProUGUI _scoreText;
 
         [Header("Tuning")]
         [SerializeField] private float _rollDuration  = 0.4f;
@@ -36,7 +38,7 @@ namespace MamieCuisine.UI
         private void Awake()
         {
             if (_scoreText == null)
-                _scoreText = GetComponent<Text>();
+                _scoreText = GetComponent<TextMeshProUGUI>();
         }
 
         private void OnEnable()

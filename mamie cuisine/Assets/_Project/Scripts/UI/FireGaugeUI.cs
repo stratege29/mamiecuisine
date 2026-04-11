@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using MamieCuisine.Utils;
 using DG.Tweening;
 using MamieCuisine.Core;
 
@@ -37,11 +38,11 @@ namespace MamieCuisine.UI
         [Header("Drain Trail")]
         [SerializeField] [Tooltip("Secondary fill image behind the main bar that shows where the fire was (drain ghost)")]
         private Image _drainTrailImage;
-        [SerializeField] private Color _drainTrailColor = new Color(1f, 0.4f, 0.1f, 0.5f);
+        [SerializeField] private Color _drainTrailColor = new Color(1f, 0.4f, 0.1f, 0.6f);
         [SerializeField] [Tooltip("How fast the trail catches up to the actual fill (lower = slower trail)")]
-        private float _drainTrailSpeed = 1.5f;
+        private float _drainTrailSpeed = 0.6f;
         [SerializeField] [Tooltip("Delay before trail starts catching up (seconds)")]
-        private float _drainTrailDelay = 0.3f;
+        private float _drainTrailDelay = 0.6f;
 
         [Header("Zone Markers")]
         [SerializeField] private RectTransform _coldMarker;
@@ -50,8 +51,8 @@ namespace MamieCuisine.UI
         [SerializeField] private RectTransform _goodMarker;
 
         [Header("Labels")]
-        [SerializeField] private Text _multiplierText;
-        [SerializeField] private Text _percentText;
+        [SerializeField] private TextMeshProUGUI _multiplierText;
+        [SerializeField] private TextMeshProUGUI _percentText;
 
         [Header("Sprint 10: Zone Transition Label")]
         [SerializeField] private TextMeshProUGUI _zoneLabelText;
@@ -67,13 +68,13 @@ namespace MamieCuisine.UI
         [SerializeField] private Color _hotColor = new Color(0.9f, 0.2f, 0.1f);
 
         [Header("Animation")]
-        [SerializeField] private float _fillSpeed = 5f;
+        [SerializeField] private float _fillSpeed = 2f;
         [SerializeField] private float _dangerFlashSpeed = 3f;
 
         [Header("Drain Pulse")]
         [SerializeField] [Tooltip("Pulse the bar width when fire is actively draining")]
-        private float _drainPulseStrength = 0.04f;
-        [SerializeField] private float _drainPulseSpeed = 4f;
+        private float _drainPulseStrength = 0.06f;
+        [SerializeField] private float _drainPulseSpeed = 3f;
 
         [Header("Flame Animation")]
         [SerializeField] [Tooltip("Flame sprite to animate with sway effect")]
@@ -107,6 +108,7 @@ namespace MamieCuisine.UI
         private float _currentFillAmount;
         private Color _targetBarColor;
         private bool _isDangerFlashing;
+        private RectTransform _fillRect;
 
         // Drain trail state
         private float _drainTrailFillAmount;
@@ -163,13 +165,20 @@ namespace MamieCuisine.UI
             if (_drainTrailImage != null)
             {
                 _drainTrailImage.color = _drainTrailColor;
-                _drainTrailImage.fillAmount = 0f;
                 _drainTrailFillAmount = 0f;
+                // Anchor-based resizing: start collapsed
+                RectTransform trailRect = _drainTrailImage.rectTransform;
+                Vector2 tMax = trailRect.anchorMax;
+                tMax.y = 0f;
+                trailRect.anchorMax = tMax;
             }
 
-            // Cache fill image base scale for pulse
+            // Cache fill RectTransform for anchor-based resizing
             if (_fillImage != null)
-                _fillImageBaseScale = _fillImage.rectTransform.localScale;
+            {
+                _fillRect = _fillImage.rectTransform;
+                _fillImageBaseScale = _fillRect.localScale;
+            }
 
             // Set initial display
             if (_multiplierText != null)
@@ -185,18 +194,27 @@ namespace MamieCuisine.UI
 
         private void Update()
         {
-            // Smooth bar fill animation
-            _currentFillAmount = Mathf.Lerp(_currentFillAmount, _targetFillAmount, Time.deltaTime * _fillSpeed);
+            // Smooth bar fill animation — use MoveTowards for linear, visible drain
+            float maxDelta = Time.deltaTime * _fillSpeed * 0.15f;
+            _currentFillAmount = Mathf.MoveTowards(_currentFillAmount, _targetFillAmount, maxDelta);
+
+            // Resize bar via anchorMax.y so the bar physically shrinks (bottom-up)
+            if (_fillRect != null)
+            {
+                Vector2 aMax = _fillRect.anchorMax;
+                aMax.y = Mathf.Clamp01(_currentFillAmount);
+                _fillRect.anchorMax = aMax;
+            }
 
             if (_fillImage != null)
             {
-                _fillImage.fillAmount = _currentFillAmount;
                 _fillImage.color = Color.Lerp(_fillImage.color, _targetBarColor, Time.deltaTime * _fillSpeed);
             }
 
             // Drain trail: ghost bar that lags behind when fire drops
             if (_drainTrailImage != null)
             {
+                RectTransform trailRect = _drainTrailImage.rectTransform;
                 if (_drainTrailFillAmount > _currentFillAmount + 0.005f)
                 {
                     // Trail is ahead of actual fill — show the drain
@@ -205,7 +223,9 @@ namespace MamieCuisine.UI
                     {
                         _drainTrailFillAmount = Mathf.Lerp(_drainTrailFillAmount, _currentFillAmount, Time.deltaTime * _drainTrailSpeed);
                     }
-                    _drainTrailImage.fillAmount = _drainTrailFillAmount;
+                    Vector2 tMax = trailRect.anchorMax;
+                    tMax.y = Mathf.Clamp01(_drainTrailFillAmount);
+                    trailRect.anchorMax = tMax;
 
                     // Fade trail color based on gap size for emphasis
                     float gap = _drainTrailFillAmount - _currentFillAmount;
@@ -217,7 +237,9 @@ namespace MamieCuisine.UI
                 {
                     // Trail caught up — snap to current and hide
                     _drainTrailFillAmount = _currentFillAmount;
-                    _drainTrailImage.fillAmount = _currentFillAmount;
+                    Vector2 tMax = trailRect.anchorMax;
+                    tMax.y = Mathf.Clamp01(_currentFillAmount);
+                    trailRect.anchorMax = tMax;
                     Color trailCol = _drainTrailColor;
                     trailCol.a = 0f;
                     _drainTrailImage.color = trailCol;
@@ -226,14 +248,14 @@ namespace MamieCuisine.UI
 
             // Drain pulse: throb the bar when fire is actively decreasing
             _isDraining = _targetFillAmount < _currentFillAmount - 0.01f;
-            if (_isDraining && _fillImage != null)
+            if (_isDraining && _fillRect != null)
             {
                 float pulse = 1f + Mathf.Sin(Time.time * _drainPulseSpeed) * _drainPulseStrength;
-                _fillImage.rectTransform.localScale = _fillImageBaseScale * pulse;
+                _fillRect.localScale = _fillImageBaseScale * pulse;
             }
-            else if (_fillImage != null)
+            else if (_fillRect != null)
             {
-                _fillImage.rectTransform.localScale = _fillImageBaseScale;
+                _fillRect.localScale = _fillImageBaseScale;
             }
 
             // Danger flash animation

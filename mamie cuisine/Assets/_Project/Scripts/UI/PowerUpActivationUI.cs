@@ -1,6 +1,8 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 
 namespace MamieCuisine.UI
 {
@@ -25,7 +27,7 @@ namespace MamieCuisine.UI
         private Image _iconImage;
 
         [SerializeField] [Tooltip("Text showing remaining uses (e.g., '2/2')")]
-        private Text _usesText;
+        private TextMeshProUGUI _usesText;
 
         [SerializeField] [Tooltip("Activation button")]
         private Button _activateButton;

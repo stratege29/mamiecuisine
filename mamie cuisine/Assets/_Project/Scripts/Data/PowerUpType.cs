@@ -167,7 +167,23 @@ namespace MamieCuisine.Data
         public static Sprite GetIcon(PowerUpType type)
         {
             if (type == PowerUpType.None) return null;
-            var sprite = Resources.Load<Sprite>($"PowerUpIcons/{type}");
+            string path = $"PowerUpIcons/{type}";
+            var sprite = Resources.Load<Sprite>(path);
+            if (sprite == null)
+            {
+                // Fallback: try loading as Texture2D and creating sprite manually
+                var tex = Resources.Load<Texture2D>(path);
+                if (tex != null)
+                {
+                    sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height),
+                        new Vector2(0.5f, 0.5f), 100f);
+                    Debug.Log($"[PowerUpTypeHelper] Loaded {type} icon as Texture2D fallback ({tex.width}x{tex.height})");
+                }
+                else
+                {
+                    Debug.LogWarning($"[PowerUpTypeHelper] Icon not found at Resources/{path} — using placeholder");
+                }
+            }
             return sprite != null ? sprite : CreatePlaceholder(GetPlaceholderColor(type));
         }
 
@@ -194,6 +210,25 @@ namespace MamieCuisine.Data
                     result.Add(type);
             }
             return result.ToArray();
+        }
+
+        /// <summary>Returns a distinct background color for each power-up slot.</summary>
+        public static Color GetSlotBackgroundColor(PowerUpType type)
+        {
+            return type switch
+            {
+                PowerUpType.EventailDeMamie => new Color(0.18f, 0.35f, 0.45f, 0.9f),     // deep teal
+                PowerUpType.OeilDeMamie => new Color(0.40f, 0.28f, 0.55f, 0.9f),          // mystic purple
+                PowerUpType.CharbonArdent => new Color(0.50f, 0.18f, 0.05f, 0.9f),        // ember brown
+                PowerUpType.LoucheDeMamie => new Color(0.25f, 0.35f, 0.15f, 0.9f),        // forest green
+                PowerUpType.PilonDestructeur => new Color(0.15f, 0.25f, 0.50f, 0.9f),     // impact blue
+                PowerUpType.PimentAtomique => new Color(0.55f, 0.10f, 0.10f, 0.9f),       // hot red
+                PowerUpType.CoupDePouceDeMamie => new Color(0.45f, 0.20f, 0.40f, 0.9f),   // warm pink
+                PowerUpType.MaggiSecret => new Color(0.50f, 0.40f, 0.10f, 0.9f),          // golden brown
+                PowerUpType.CanariDeGrandMere => new Color(0.40f, 0.22f, 0.10f, 0.9f),    // terracotta
+                PowerUpType.MamieAdjoua => new Color(0.45f, 0.35f, 0.05f, 0.9f),          // legendary gold
+                _ => new Color(0.2f, 0.15f, 0.1f, 0.7f)
+            };
         }
 
         private static Color GetPlaceholderColor(PowerUpType type)

@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
@@ -17,15 +18,15 @@ namespace MamieCuisine.UI
 
         [Header("Recipe Content")]
         [SerializeField] private Image _dishImage;
-        [SerializeField] private Text _dishNameText;
-        [SerializeField] private Text _cityNameText;
-        [SerializeField] private Text _ingredientListText;
-        [SerializeField] private Text _recipeDescriptionText;
-        [SerializeField] private Text _mamieCommentText;
+        [SerializeField] private TextMeshProUGUI _dishNameText;
+        [SerializeField] private TextMeshProUGUI _cityNameText;
+        [SerializeField] private TextMeshProUGUI _ingredientListText;
+        [SerializeField] private TextMeshProUGUI _recipeDescriptionText;
+        [SerializeField] private TextMeshProUGUI _mamieCommentText;
 
         [Header("Progress")]
         [SerializeField] private Image[] _starImages;
-        [SerializeField] private Text _bestScoreText;
+        [SerializeField] private TextMeshProUGUI _bestScoreText;
 
         [Header("Interaction")]
         [SerializeField] private Button _replayButton;

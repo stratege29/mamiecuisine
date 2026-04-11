@@ -55,9 +55,9 @@ namespace MamieCuisine.Utils
             if (tmp == null) return;
             var font = Primary;
             if (font != null) tmp.font = font;
-            tmp.fontSize     = size;
-            tmp.outlineWidth = OutlinePrimaryWidth;
-            tmp.outlineColor = OutlineDark;
+            tmp.fontSize = size;
+            // outlineWidth touches the font material — only safe if a font asset is bound.
+            TrySetOutline(tmp, OutlinePrimaryWidth);
         }
 
         /// <summary>
@@ -68,9 +68,29 @@ namespace MamieCuisine.Utils
             if (tmp == null) return;
             var font = Impact;
             if (font != null) tmp.font = font;
-            tmp.fontSize     = size;
-            tmp.outlineWidth = OutlineImpactWidth;
-            tmp.outlineColor = OutlineDark;
+            tmp.fontSize = size;
+            TrySetOutline(tmp, OutlineImpactWidth);
+        }
+
+        /// <summary>
+        /// TMP's SetOutlineThickness touches the font material and can NRE when
+        /// the TMP is freshly added via AddComponent (material instance not yet
+        /// ready). Outline is cosmetic — swallow and move on.
+        /// </summary>
+        private static void TrySetOutline(TMP_Text tmp, float width)
+        {
+            if (tmp == null || tmp.font == null) return;
+            try
+            {
+                // Force material instance creation before touching outlineWidth.
+                var _ = tmp.fontMaterial;
+                tmp.outlineWidth = width;
+                tmp.outlineColor = OutlineDark;
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"[UITypography] Outline skipped on '{tmp.name}': {e.GetType().Name}");
+            }
         }
     }
 }

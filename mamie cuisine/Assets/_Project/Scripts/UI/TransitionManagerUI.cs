@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
 
@@ -37,7 +38,7 @@ namespace MamieCuisine.UI
 
         [Header("Score Climb")]
         [SerializeField] [Tooltip("Text for score climb transition display")]
-        private Text _transitionScoreText;
+        private TextMeshProUGUI _transitionScoreText;
 
         [Header("Timing")]
         [SerializeField] [Tooltip("Duration of fade transitions in seconds")]

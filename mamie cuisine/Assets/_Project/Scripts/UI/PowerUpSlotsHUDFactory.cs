@@ -1,19 +1,22 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 
 namespace MamieCuisine.UI
 {
     /// <summary>
     /// Runtime factory that creates the PowerUpSlotsHUD hierarchy programmatically.
     /// Used as fallback when the Editor script hasn't been run or the prefab is missing.
-    /// Creates 3 slots (64x64) in a HorizontalLayoutGroup anchored at the bottom.
+    /// Creates 4 slots (64x64) in a HorizontalLayoutGroup anchored at the bottom.
     /// </summary>
     public static class PowerUpSlotsHUDFactory
     {
-        private const float SlotSize = 64f;
+        private const int SlotCount = 4;
+        private const float SlotSize = 108f;
         private const float Spacing = 12f;
-        private const float BadgeSize = 24f;
-        private const float HudHeight = 80f;
+        private const float BadgeSize = 30f;
+        private const float HudHeight = 130f;
 
         public static PowerUpSlotsHUD Create(Transform parent)
         {
@@ -36,9 +39,9 @@ namespace MamieCuisine.UI
 
             var hud = root.AddComponent<PowerUpSlotsHUD>();
 
-            // Create 3 slots
-            var slots = new PowerUpSlotView[3];
-            for (int i = 0; i < 3; i++)
+            // Create 4 slots
+            var slots = new PowerUpSlotView[SlotCount];
+            for (int i = 0; i < SlotCount; i++)
             {
                 slots[i] = CreateSlot(root.transform, i);
             }
@@ -49,7 +52,7 @@ namespace MamieCuisine.UI
             if (slotsField != null)
                 slotsField.SetValue(hud, slots);
 
-            Debug.Log("[PowerUpSlotsHUDFactory] Created PowerUpSlotsHUD with 3 slots at runtime");
+            Debug.Log($"[PowerUpSlotsHUDFactory] Created PowerUpSlotsHUD with {SlotCount} slots at runtime");
             return hud;
         }
 
@@ -103,13 +106,12 @@ namespace MamieCuisine.UI
             badgeTextRT.anchorMax = Vector2.one;
             badgeTextRT.offsetMin = Vector2.zero;
             badgeTextRT.offsetMax = Vector2.zero;
-            var badgeText = badgeTextGO.AddComponent<Text>();
+            var badgeText = badgeTextGO.AddComponent<TextMeshProUGUI>();
             badgeText.text = "0";
-            badgeText.fontSize = 14;
-            badgeText.fontStyle = FontStyle.Bold;
-            badgeText.alignment = TextAnchor.MiddleCenter;
+            UITypography.ApplyImpact(badgeText, UITypography.Size.CaptionSmall);
+            badgeText.fontStyle = FontStyles.Bold;
+            badgeText.alignment = TextAlignmentOptions.Center;
             badgeText.color = Color.white;
-            badgeText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             badgeText.raycastTarget = false;
 
             // Highlight border
@@ -131,13 +133,12 @@ namespace MamieCuisine.UI
             emptyRT.anchorMax = Vector2.one;
             emptyRT.offsetMin = Vector2.zero;
             emptyRT.offsetMax = Vector2.zero;
-            var emptyText = emptyGO.AddComponent<Text>();
+            var emptyText = emptyGO.AddComponent<TextMeshProUGUI>();
             emptyText.text = "+";
-            emptyText.fontSize = 32;
-            emptyText.fontStyle = FontStyle.Bold;
-            emptyText.alignment = TextAnchor.MiddleCenter;
+            UITypography.ApplyImpact(emptyText, UITypography.Size.Title);
+            emptyText.fontStyle = FontStyles.Bold;
+            emptyText.alignment = TextAlignmentOptions.Center;
             emptyText.color = new Color(0.6f, 0.6f, 0.6f, 0.8f);
-            emptyText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             emptyText.raycastTarget = false;
 
             // Add PowerUpSlotView component and wire fields via reflection
@@ -151,7 +152,7 @@ namespace MamieCuisine.UI
         }
 
         private static void WireSlotViewFields(PowerUpSlotView view, Image icon,
-            GameObject badgeRoot, Text badgeText, GameObject highlight, Button button, GameObject emptyOverlay)
+            GameObject badgeRoot, TextMeshProUGUI badgeText, GameObject highlight, Button button, GameObject emptyOverlay)
         {
             var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
             var type = typeof(PowerUpSlotView);

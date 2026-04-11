@@ -1,6 +1,8 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Gameplay;
 
 namespace MamieCuisine.UI
@@ -23,10 +25,10 @@ namespace MamieCuisine.UI
 
         [Header("Text Elements")]
         [SerializeField] [Tooltip("Main message: 'Plus d'energie de cuisine !'")]
-        private Text _messageText;
+        private TextMeshProUGUI _messageText;
 
         [SerializeField] [Tooltip("Countdown to next life (MM:SS)")]
-        private Text _timerText;
+        private TextMeshProUGUI _timerText;
 
         [Header("Buttons")]
         [SerializeField] [Tooltip("'Regarder une pub' button")]

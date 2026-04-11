@@ -68,7 +68,17 @@
       "Bash(mkdir -p firebase_extract)",
       "Bash(jar xf:*)",
       "Bash(ditto -x -k firebase_unity_sdk.zip firebase_extract)",
-      "Bash(xargs -I {} basename {} .meta)"
+      "Bash(xargs -I {} basename {} .meta)",
+      "Bash(xargs -I{} grep -c \"using TMPro;\" {})",
+      "Bash(cp \"/Users/arnaudkossea/development/Temp/bckgrd Large.png\" \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/Hostess/hostess_bg.png\")",
+      "Bash(cp \"/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_p1x3sbp1x3sbp1x3 Background Removed Large.png\" \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/Hostess/nameplate_banner.png\")",
+      "Bash(cp \"/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_q8xxa3q8xxa3q8xx Background Removed Large.png\" \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/Hostess/bubble_rounded.png\")",
+      "Bash(cp \"/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_zd5bxzd5bxzd5bxz Background Removed Large.png\" \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/Hostess/bubble_tail.png\")",
+      "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_dw11jcdw11jcdw11 Background Removed Medium.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Resources/PowerUpIcons/EventailDeMamie.png')",
+      "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_dw11jcdw11jcdw11-2 Background Removed Medium.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Resources/PowerUpIcons/OeilDeMamie.png')",
+      "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_dw11jcdw11jcdw11-3 Background Removed Medium.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Resources/PowerUpIcons/CharbonArdent.png')",
+      "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_dw11jcdw11jcdw11-4 Background Removed Medium.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Resources/PowerUpIcons/LoucheDeMamie.png')",
+      "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_dw11jcdw11jcdw11-5 Background Removed Medium.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Resources/PowerUpIcons/PilonDestructeur.png')"
     ],
     "additionalDirectories": [
       "/private/tmp",

@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using TMPro;
 using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
@@ -52,14 +53,14 @@ namespace MamieCuisine.UI
         private Image _bubbleTail;
 
         [SerializeField] [Tooltip("Main tutorial message text (inside bubble)")]
-        private Text _messageText;
+        private TextMeshProUGUI _messageText;
 
         [SerializeField] [Tooltip("Mamie name label above bubble")]
-        private Text _mamieNameText;
+        private TextMeshProUGUI _mamieNameText;
 
         [Header("Tap Prompt")]
         [SerializeField] [Tooltip("Tap prompt text: 'Appuie pour continuer'")]
-        private Text _tapPrompt;
+        private TextMeshProUGUI _tapPrompt;
 
         [Header("Pointer")]
         [SerializeField] [Tooltip("Animated hand pointer object")]
@@ -653,11 +654,10 @@ namespace MamieCuisine.UI
             nameRect.anchoredPosition = new Vector2(12f, 4f);
             nameRect.sizeDelta = new Vector2(-24f, 24f);
 
-            _mamieNameText = nameGO.AddComponent<Text>();
-            _mamieNameText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            _mamieNameText.fontSize = 20;
-            _mamieNameText.fontStyle = FontStyle.Bold;
-            _mamieNameText.alignment = TextAnchor.MiddleLeft;
+            _mamieNameText = nameGO.AddComponent<TextMeshProUGUI>();
+            UITypography.ApplyPrimary(_mamieNameText, UITypography.Size.Caption);
+            _mamieNameText.fontStyle = FontStyles.Bold;
+            _mamieNameText.alignment = TextAlignmentOptions.Left;
             _mamieNameText.color = new Color(0.55f, 0.30f, 0.10f, 1f);
             _mamieNameText.raycastTarget = false;
             _mamieNameText.text = "Mamie";
@@ -672,15 +672,14 @@ namespace MamieCuisine.UI
             textRect.offsetMin = new Vector2(16f, 12f);
             textRect.offsetMax = new Vector2(-16f, -32f);
 
-            _messageText = textGO.AddComponent<Text>();
-            _messageText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            _messageText.fontSize = 26;
-            _messageText.fontStyle = FontStyle.Bold;
-            _messageText.alignment = TextAnchor.MiddleLeft;
+            _messageText = textGO.AddComponent<TextMeshProUGUI>();
+            UITypography.ApplyPrimary(_messageText, UITypography.Size.Body);
+            _messageText.fontStyle = FontStyles.Bold;
+            _messageText.alignment = TextAlignmentOptions.Left;
             _messageText.color = _textColor;
             _messageText.raycastTarget = false;
-            _messageText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            _messageText.verticalOverflow = VerticalWrapMode.Overflow;
+            _messageText.enableWordWrapping = true;
+            _messageText.overflowMode = TextOverflowModes.Overflow;
 
             // Mamie portrait placeholder (left side)
             var portraitGO = new GameObject("MamiePortrait");
@@ -727,11 +726,10 @@ namespace MamieCuisine.UI
             promptRect.anchoredPosition = new Vector2(0f, -8f);
             promptRect.sizeDelta = new Vector2(0f, 24f);
 
-            _tapPrompt = promptGO.AddComponent<Text>();
-            _tapPrompt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            _tapPrompt.fontSize = 18;
-            _tapPrompt.fontStyle = FontStyle.Italic;
-            _tapPrompt.alignment = TextAnchor.MiddleCenter;
+            _tapPrompt = promptGO.AddComponent<TextMeshProUGUI>();
+            UITypography.ApplyPrimary(_tapPrompt, UITypography.Size.CaptionSmall);
+            _tapPrompt.fontStyle = FontStyles.Italic;
+            _tapPrompt.alignment = TextAlignmentOptions.Center;
             _tapPrompt.color = new Color(1f, 1f, 1f, 0.7f);
             _tapPrompt.raycastTarget = false;
             _tapPrompt.text = "Appuie pour continuer";
@@ -763,10 +761,9 @@ namespace MamieCuisine.UI
             skipTextRect.offsetMin = Vector2.zero;
             skipTextRect.offsetMax = Vector2.zero;
 
-            var skipText = skipTextGO.AddComponent<Text>();
-            skipText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            skipText.fontSize = 20;
-            skipText.alignment = TextAnchor.MiddleCenter;
+            var skipText = skipTextGO.AddComponent<TextMeshProUGUI>();
+            UITypography.ApplyPrimary(skipText, UITypography.Size.Caption);
+            skipText.alignment = TextAlignmentOptions.Center;
             skipText.color = Color.white;
             skipText.text = "Passer >";
             skipText.raycastTarget = false;

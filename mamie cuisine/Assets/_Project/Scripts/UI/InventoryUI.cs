@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
 using MamieCuisine.Economy;
@@ -26,52 +28,52 @@ namespace MamieCuisine.UI
         [Header("Power-Up Item Slots")]
         [SerializeField] [Tooltip("Eventail de Mamie slot")]
         private GameObject _eventailDeMamieSlot;
-        [SerializeField] private Text _eventailDeMamieLabel;
+        [SerializeField] private TextMeshProUGUI _eventailDeMamieLabel;
         [SerializeField] private Button _eventailDeMamieButton;
 
         [SerializeField] [Tooltip("Oeil de Mamie slot")]
         private GameObject _oeilDeMamieSlot;
-        [SerializeField] private Text _oeilDeMamieLabel;
+        [SerializeField] private TextMeshProUGUI _oeilDeMamieLabel;
         [SerializeField] private Button _oeilDeMamieButton;
 
         [SerializeField] [Tooltip("Charbon Ardent slot")]
         private GameObject _charbonArdentSlot;
-        [SerializeField] private Text _charbonArdentLabel;
+        [SerializeField] private TextMeshProUGUI _charbonArdentLabel;
         [SerializeField] private Button _charbonArdentButton;
 
         [SerializeField] [Tooltip("Louche de Mamie slot")]
         private GameObject _loucheDeMamieSlot;
-        [SerializeField] private Text _loucheDeMamieLabel;
+        [SerializeField] private TextMeshProUGUI _loucheDeMamieLabel;
         [SerializeField] private Button _loucheDeMamieButton;
 
         [SerializeField] [Tooltip("Pilon Destructeur slot")]
         private GameObject _pilonDestructeurSlot;
-        [SerializeField] private Text _pilonDestructeurLabel;
+        [SerializeField] private TextMeshProUGUI _pilonDestructeurLabel;
         [SerializeField] private Button _pilonDestructeurButton;
 
         [SerializeField] [Tooltip("Piment Atomique slot")]
         private GameObject _pimentAtomiqueSlot;
-        [SerializeField] private Text _pimentAtomiqueLabel;
+        [SerializeField] private TextMeshProUGUI _pimentAtomiqueLabel;
         [SerializeField] private Button _pimentAtomiqueButton;
 
         [SerializeField] [Tooltip("Coup de Pouce de Mamie slot")]
         private GameObject _coupDePouceDeMamieSlot;
-        [SerializeField] private Text _coupDePouceDeMamieLabel;
+        [SerializeField] private TextMeshProUGUI _coupDePouceDeMamieLabel;
         [SerializeField] private Button _coupDePouceDeMamieButton;
 
         [SerializeField] [Tooltip("Maggi Secret slot")]
         private GameObject _maggiSecretSlot;
-        [SerializeField] private Text _maggiSecretLabel;
+        [SerializeField] private TextMeshProUGUI _maggiSecretLabel;
         [SerializeField] private Button _maggiSecretButton;
 
         [SerializeField] [Tooltip("Canari de Grand-Mere slot")]
         private GameObject _canariDeGrandMereSlot;
-        [SerializeField] private Text _canariDeGrandMereLabel;
+        [SerializeField] private TextMeshProUGUI _canariDeGrandMereLabel;
         [SerializeField] private Button _canariDeGrandMereButton;
 
         [SerializeField] [Tooltip("Mamie Adjoua slot")]
         private GameObject _mamieAdjouaSlot;
-        [SerializeField] private Text _mamieAdjouaLabel;
+        [SerializeField] private TextMeshProUGUI _mamieAdjouaLabel;
         [SerializeField] private Button _mamieAdjouaButton;
 
         [Header("Control Buttons")]
@@ -271,7 +273,7 @@ namespace MamieCuisine.UI
         /// <summary>
         /// Refreshes a single power-up slot display.
         /// </summary>
-        private void RefreshPowerUpSlot(PowerUpType type, Text label, Button button)
+        private void RefreshPowerUpSlot(PowerUpType type, TextMeshProUGUI label, Button button)
         {
             if (label == null || button == null)
                 return;
@@ -288,7 +290,7 @@ namespace MamieCuisine.UI
             button.interactable = canAfford;
 
             // Update button label (if button has a Text child component)
-            var buttonText = button.GetComponentInChildren<Text>();
+            var buttonText = button.GetComponentInChildren<TextMeshProUGUI>();
             if (buttonText != null)
             {
                 buttonText.text = canAfford ? "Acheter" : "Trop cher";

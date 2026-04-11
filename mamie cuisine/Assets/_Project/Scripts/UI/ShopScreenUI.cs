@@ -1,6 +1,8 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Core;
 using MamieCuisine.Economy;
 
@@ -35,27 +37,27 @@ namespace MamieCuisine.UI
 
         [Header("Cauris Tab")]
         [SerializeField] private Button _buyPack500Button;
-        [SerializeField] private Text _pack500PriceText;
+        [SerializeField] private TextMeshProUGUI _pack500PriceText;
         [SerializeField] private Button _buyPack2000Button;
-        [SerializeField] private Text _pack2000PriceText;
+        [SerializeField] private TextMeshProUGUI _pack2000PriceText;
         [SerializeField] private Button _buyPack5000Button;
-        [SerializeField] private Text _pack5000PriceText;
+        [SerializeField] private TextMeshProUGUI _pack5000PriceText;
         [SerializeField] private Button _watchAdButton;
-        [SerializeField] private Text _caurisBalanceText;
+        [SerializeField] private TextMeshProUGUI _caurisBalanceText;
 
         [Header("Power-ups Tab")]
         [SerializeField] private Button _buyPowerPackButton;
-        [SerializeField] private Text _powerPackPriceText;
+        [SerializeField] private TextMeshProUGUI _powerPackPriceText;
 
         [Header("VIP Tab")]
-        [SerializeField] private Text _vipStatusText;
-        [SerializeField] private Text _vipExpiryText;
+        [SerializeField] private TextMeshProUGUI _vipStatusText;
+        [SerializeField] private TextMeshProUGUI _vipExpiryText;
         [SerializeField] private Button _buyVipButton;
-        [SerializeField] private Text _vipPriceText;
+        [SerializeField] private TextMeshProUGUI _vipPriceText;
         [SerializeField] private Button _claimDailyButton;
         [SerializeField] private Button _claimWeeklyButton;
-        [SerializeField] private Text _dailyBonusText;
-        [SerializeField] private Text _weeklyBonusText;
+        [SerializeField] private TextMeshProUGUI _dailyBonusText;
+        [SerializeField] private TextMeshProUGUI _weeklyBonusText;
 
         [Header("Payment Method")]
         [SerializeField] private PaymentMethodPopupUI _paymentMethodPopup;

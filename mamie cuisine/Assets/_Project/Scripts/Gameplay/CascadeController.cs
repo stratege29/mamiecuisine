@@ -36,6 +36,7 @@ namespace MamieCuisine.Gameplay
 
         private const int MAX_CASCADE_LOOPS = 20; // Safety limit to prevent infinite loops
         private const float DESTROY_ANIMATION_DURATION = 0.15f; // Time for matched tiles to "pop"
+        private const float MATCH_HIGHLIGHT_DURATION = 0.18f;   // Glow + micropause before break
 
         /// <summary>
         /// When true, the cascade loop exits at the next iteration.
@@ -398,6 +399,24 @@ namespace MamieCuisine.Gameplay
 
             // Fire event for collection/scoring systems
             OnTilesDestroyed?.Invoke(matches, cascadeMultiplier);
+
+            // --- Phase 4.5: Pre-destroy glow highlight + micropause ---
+            // Flash a luminous outline/pulse on every matched tile before breaking.
+            // Telegraphs the match to the player and improves game feel.
+            bool hasHighlight = false;
+            foreach (var tile in _allTilesToDestroy)
+            {
+                var hlView = _gridView.GetTileViewAt(tile.GridPosition);
+                if (hlView != null)
+                {
+                    hlView.AnimateMatchHighlight(MATCH_HIGHLIGHT_DURATION);
+                    hasHighlight = true;
+                }
+            }
+            if (hasHighlight)
+            {
+                yield return new WaitForSeconds(MATCH_HIGHLIGHT_DURATION);
+            }
 
             // --- Phase 5: Animate destruction ---
             bool hasAnimations = false;

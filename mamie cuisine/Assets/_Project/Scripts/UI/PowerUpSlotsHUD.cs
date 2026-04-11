@@ -8,20 +8,20 @@ namespace MamieCuisine.UI
     /// Each slot shows an icon + badge with remaining uses (Candy Crush style).
     ///
     /// Slot assignment:
-    ///   Slots 0-2 = equipped power-ups (tappable if active)
+    ///   Slots 0-3 = equipped power-ups (tappable if active)
     ///
     /// Setup in scene:
     /// - Anchor bottom-center, below the grid
     /// - HorizontalLayoutGroup with spacing 12, childAlignment MiddleCenter
-    /// - 3 PowerUpSlotView children (64x64 each)
+    /// - 4 PowerUpSlotView children (64x64 each)
     ///
     /// Configured via SendMessage("ConfigureSlots", PowerUpSlotsConfig) from GameManagers.
     /// </summary>
     public class PowerUpSlotsHUD : MonoBehaviour
     {
         [Header("Slots")]
-        [SerializeField] [Tooltip("3 slot views arranged horizontally")]
-        private PowerUpSlotView[] _slots = new PowerUpSlotView[3];
+        [SerializeField] [Tooltip("4 slot views arranged horizontally")]
+        private PowerUpSlotView[] _slots = new PowerUpSlotView[4];
 
         [Header("Debug")]
         [SerializeField] private bool _enableDebugLogs;

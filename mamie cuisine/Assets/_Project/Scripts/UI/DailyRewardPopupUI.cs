@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Core;
 using MamieCuisine.Economy;
 using MamieCuisine.Utils;
@@ -44,13 +45,13 @@ namespace MamieCuisine.UI
         [SerializeField] private GameObject _day7Slot;
 
         [Header("Day Labels")]
-        [SerializeField] private Text _day1Label;
-        [SerializeField] private Text _day2Label;
-        [SerializeField] private Text _day3Label;
-        [SerializeField] private Text _day4Label;
-        [SerializeField] private Text _day5Label;
-        [SerializeField] private Text _day6Label;
-        [SerializeField] private Text _day7Label;
+        [SerializeField] private TextMeshProUGUI _day1Label;
+        [SerializeField] private TextMeshProUGUI _day2Label;
+        [SerializeField] private TextMeshProUGUI _day3Label;
+        [SerializeField] private TextMeshProUGUI _day4Label;
+        [SerializeField] private TextMeshProUGUI _day5Label;
+        [SerializeField] private TextMeshProUGUI _day6Label;
+        [SerializeField] private TextMeshProUGUI _day7Label;
 
         [Header("Highlight Indicators (optional)")]
         [SerializeField] [Tooltip("Highlight border for current day")]
@@ -69,7 +70,7 @@ namespace MamieCuisine.UI
 
         [Header("Claim Animation")]
         [SerializeField] [Tooltip("Feedback text showing cauris gained")]
-        private Text _claimFeedbackText;
+        private TextMeshProUGUI _claimFeedbackText;
 
         [Header("Debug")]
         [SerializeField] private bool _enableDebugLogs;
@@ -262,7 +263,7 @@ namespace MamieCuisine.UI
         /// <param name="slotObject">Slot container GameObject</param>
         /// <param name="currentDay">Current streak day index</param>
         /// <param name="hasClaimedToday">Whether today's reward has been claimed</param>
-        private void RefreshDaySlot(int dayIndex, Text label, GameObject slotObject, int currentDay, bool hasClaimedToday)
+        private void RefreshDaySlot(int dayIndex, TextMeshProUGUI label, GameObject slotObject, int currentDay, bool hasClaimedToday)
         {
             if (label == null || slotObject == null)
                 return;

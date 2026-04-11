@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
 
@@ -23,7 +24,7 @@ namespace MamieCuisine.UI
 
         [Header("UI References")]
         [SerializeField] private GameObject _subtitlePanel;
-        [SerializeField] private Text _subtitleText;
+        [SerializeField] private TextMeshProUGUI _subtitleText;
         [SerializeField] private CanvasGroup _canvasGroup;
 
         [Header("Settings")]
@@ -61,7 +62,48 @@ namespace MamieCuisine.UI
                 _subtitlePanel.SetActive(false);
             }
 
+            EnsureReadableStyle();
             LoadSettings();
+        }
+
+        /// <summary>
+        /// Forces a readable subtitle style regardless of how the panel was
+        /// authored in the scene: semi-opaque dark background + white TMP with
+        /// outline + word wrap. Previously the text was rendered dark-on-black
+        /// with no background, which made Mamie's lines unreadable in-game.
+        /// </summary>
+        private void EnsureReadableStyle()
+        {
+            // 1. Panel background: add an Image if missing, ensure it is visible.
+            if (_subtitlePanel != null)
+            {
+                var bg = _subtitlePanel.GetComponent<Image>();
+                if (bg == null) bg = _subtitlePanel.AddComponent<Image>();
+                // Only override if the current color is essentially transparent.
+                if (bg.color.a < 0.35f)
+                    bg.color = new Color(0f, 0f, 0f, 0.72f);
+                bg.raycastTarget = false;
+            }
+
+            // 2. Text: white + wrap + comfortable size.
+            if (_subtitleText != null)
+            {
+                _subtitleText.color            = Color.white;
+                _subtitleText.alignment        = TextAlignmentOptions.Center;
+                _subtitleText.textWrappingMode = TextWrappingModes.Normal;
+                _subtitleText.overflowMode     = TextOverflowModes.Overflow;
+                _subtitleText.raycastTarget    = false;
+
+                // fontMaterial access forces a per-instance material so
+                // outlineWidth is safe to set (same caveat as UITypography).
+                try
+                {
+                    var _ = _subtitleText.fontMaterial;
+                    _subtitleText.outlineWidth = 0.2f;
+                    _subtitleText.outlineColor = new Color(0f, 0f, 0f, 1f);
+                }
+                catch { /* outline is cosmetic, swallow */ }
+            }
         }
 
         private void OnEnable()

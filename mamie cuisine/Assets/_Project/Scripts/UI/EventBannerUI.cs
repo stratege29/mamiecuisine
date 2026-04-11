@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Core;
 
 namespace MamieCuisine.UI
@@ -18,10 +20,10 @@ namespace MamieCuisine.UI
         [SerializeField] private GameObject _bannerPanel;
 
         [Header("Text Elements")]
-        [SerializeField] private Text _eventTitleText;
-        [SerializeField] private Text _progressText;
-        [SerializeField] private Text _rewardText;
-        [SerializeField] private Text _timeRemainingText;
+        [SerializeField] private TextMeshProUGUI _eventTitleText;
+        [SerializeField] private TextMeshProUGUI _progressText;
+        [SerializeField] private TextMeshProUGUI _rewardText;
+        [SerializeField] private TextMeshProUGUI _timeRemainingText;
 
         [Header("Progress Bar")]
         [SerializeField] private Image _progressBarFill;

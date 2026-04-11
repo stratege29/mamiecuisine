@@ -135,15 +135,39 @@ namespace MamieCuisine.Economy
             Debug.Log("[InventoryManager] Inventory synced from server");
         }
 
+        /// <summary>
+        /// Returns true if the player has at least one power-up of any type.
+        /// </summary>
+        public static bool HasAnyPowerUp()
+        {
+            EnsureLoaded();
+            foreach (PowerUpType type in System.Enum.GetValues(typeof(PowerUpType)))
+            {
+                if (type == PowerUpType.None) continue;
+                if (GetPowerUpCount(type) > 0) return true;
+            }
+            return false;
+        }
+
         public static void GrantStarterKit()
         {
-            const string STARTER_KIT_KEY = "StarterKitGranted_v2";
+            const string STARTER_KIT_KEY = "StarterKitGranted_v3";
             if (PlayerPrefs.GetInt(STARTER_KIT_KEY, 0) == 1) return;
 
-            GrantPowerUp(PowerUpType.OeilDeMamie, 1);
+            // Common (Market + Kitchen discovery)
+            GrantPowerUp(PowerUpType.EventailDeMamie, 2);  // Kitchen: fire gauge lock
+            GrantPowerUp(PowerUpType.OeilDeMamie, 2);      // Both: highlight best moves
+
+            // Uncommon (one of each)
+            GrantPowerUp(PowerUpType.CharbonArdent, 1);    // Kitchen: destroy charbons
+            GrantPowerUp(PowerUpType.LoucheDeMamie, 1);    // Both: shuffle + guarantee matches
+
+            // Rare (one market-only so player sees it there)
+            GrantPowerUp(PowerUpType.PilonDestructeur, 1); // Market: 3x3 destroy
+
             PlayerPrefs.SetInt(STARTER_KIT_KEY, 1);
             PlayerPrefs.Save();
-            Debug.Log("[InventoryManager] Starter kit granted: 1x Oeil de Mamie");
+            Debug.Log("[InventoryManager] Starter kit v3 granted: 2x Eventail, 2x Oeil, 1x Charbon, 1x Louche, 1x Pilon");
         }
 
         public static void ResetToDefault()

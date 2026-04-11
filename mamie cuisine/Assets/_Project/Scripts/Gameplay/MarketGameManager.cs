@@ -47,8 +47,8 @@ namespace MamieCuisine.Gameplay
         private BasketManager _basketManager;
         private BudgetManager _budgetManager;
 
-        // Power-ups (3 unified slots, no legendaries)
-        private IPowerUp[] _equippedPowerUps = new IPowerUp[3];
+        // Power-ups (4 unified slots, no legendaries)
+        private IPowerUp[] _equippedPowerUps = new IPowerUp[Utils.GameConstants.POWERUP_SLOT_COUNT];
 
         // Deadlock
         private int _shuffleCount;
@@ -71,7 +71,7 @@ namespace MamieCuisine.Gameplay
         public System.Action OnRecapContinueClicked;
 
         /// <summary>
-        /// Sets the equipped power-ups before initialization (3 unified slots, no legendaries).
+        /// Sets the equipped power-ups before initialization (4 unified slots, no legendaries).
         /// Called by LevelFlowManager after PowerUpSelection phase.
         /// </summary>
         public void SetEquippedPowerUps(IPowerUp[] powerUps)
@@ -198,6 +198,11 @@ namespace MamieCuisine.Gameplay
             if (_activeBonusUIObject != null)
             {
                 var slotsConfig = BuildSlotsConfig();
+                int filled = 0;
+                for (int i = 0; i < slotsConfig.Slots.Length; i++)
+                    if (slotsConfig.Slots[i]?.Icon != null) filled++;
+                Debug.Log($"[MarketGameManager] Configuring PowerUpSlotsHUD on '{_activeBonusUIObject.name}': {filled} slots with icons, {slotsConfig.Slots.Length} total");
+
                 _activeBonusUIObject.SendMessage("ConfigureSlots", slotsConfig,
                     SendMessageOptions.DontRequireReceiver);
             }
@@ -855,11 +860,16 @@ namespace MamieCuisine.Gameplay
         {
             if (_activeBonusUIObject == null) return;
 
-            var uses = new int[_equippedPowerUps.Length];
+            // Clear depleted powerups so slots revert to empty
             for (int i = 0; i < _equippedPowerUps.Length; i++)
-                uses[i] = _equippedPowerUps[i] != null ? _equippedPowerUps[i].RemainingUses : 0;
+            {
+                if (_equippedPowerUps[i] != null && _equippedPowerUps[i].RemainingUses <= 0)
+                    _equippedPowerUps[i] = null;
+            }
 
-            _activeBonusUIObject.SendMessage("UpdateSlotUses", uses,
+            // Full reconfigure so depleted slots become purchasable empty
+            var slotsConfig = BuildSlotsConfig();
+            _activeBonusUIObject.SendMessage("ConfigureSlots", slotsConfig,
                 SendMessageOptions.DontRequireReceiver);
         }
 
@@ -880,7 +890,8 @@ namespace MamieCuisine.Gameplay
                         MaxUses = pu.RemainingUses,
                         IsActive = pu.RemainingUses > 0,
                         OnTap = () => OnPowerUpSlotClicked(slotIdx),
-                        EffectDescription = Data.PowerUpTypeHelper.GetDescription(pu.PowerUpType)
+                        EffectDescription = Data.PowerUpTypeHelper.GetDescription(pu.PowerUpType),
+                        BackgroundColor = Data.PowerUpTypeHelper.GetSlotBackgroundColor(pu.PowerUpType)
                     };
                 }
                 else

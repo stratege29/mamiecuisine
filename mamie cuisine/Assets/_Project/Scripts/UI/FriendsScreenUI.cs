@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Core;
 using MamieCuisine.Network;
 using MamieCuisine.Social;
@@ -39,10 +41,10 @@ namespace MamieCuisine.UI
 
         [Header("Badges")]
         [SerializeField] private GameObject _requestsBadge;
-        [SerializeField] private Text _requestsBadgeText;
+        [SerializeField] private TextMeshProUGUI _requestsBadgeText;
 
         [Header("Info")]
-        [SerializeField] private Text _friendCountText;
+        [SerializeField] private TextMeshProUGUI _friendCountText;
 
         private readonly List<GameObject> _friendEntries = new List<GameObject>();
         private readonly List<GameObject> _requestEntries = new List<GameObject>();
@@ -116,7 +118,7 @@ namespace MamieCuisine.UI
                 entry.SetActive(true);
 
                 // Set friend info
-                var texts = entry.GetComponentsInChildren<Text>();
+                var texts = entry.GetComponentsInChildren<TextMeshProUGUI>();
                 if (texts.Length > 0) texts[0].text = friend.display_name ?? "Joueur";
                 if (texts.Length > 1) texts[1].text = $"Niveau {friend.current_level}";
                 if (texts.Length > 2) texts[2].text = $"Score: {friend.total_score}";
@@ -146,7 +148,7 @@ namespace MamieCuisine.UI
                 var entry = Instantiate(_requestEntryPrefab, _requestsContent);
                 entry.SetActive(true);
 
-                var texts = entry.GetComponentsInChildren<Text>();
+                var texts = entry.GetComponentsInChildren<TextMeshProUGUI>();
                 if (texts.Length > 0) texts[0].text = request.display_name ?? "Joueur";
                 if (texts.Length > 1) texts[1].text = $"Niveau {request.current_level}";
 

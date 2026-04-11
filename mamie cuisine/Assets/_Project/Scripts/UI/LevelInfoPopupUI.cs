@@ -8,21 +8,6 @@ using MamieCuisine.Gameplay;
 
 namespace MamieCuisine.UI
 {
-    /// <summary>
-    /// Enriched popup shown when tapping a level node on the map.
-    /// Replaces both the old LevelInfoPopupUI and LevelIntroUI into a single screen.
-    ///
-    /// Layout (matching mockup):
-    ///   - Dish name banner (top)
-    ///   - City name
-    ///   - "INGREDIENTS PRINCIPAUX" with 3 ingredient icons + labels
-    ///   - Dish image (center)
-    ///   - Mamie portrait + speech bubble (bottom-left)
-    ///   - Budget marche (bottom-right)
-    ///   - 3 stars
-    ///   - "Commencer" button
-    ///   - Close button (top-right)
-    /// </summary>
     public class LevelInfoPopupUI : MonoBehaviour
     {
         #region Serialized Fields
@@ -56,13 +41,6 @@ namespace MamieCuisine.UI
 
         [Header("Dish Image")]
         [SerializeField] private Image _dishImage;
-
-        [Header("Mamie")]
-        [SerializeField] private Image _mamiePortrait;
-        [SerializeField] private TextMeshProUGUI _mamieSpeechText;
-
-        [Header("Budget")]
-        [SerializeField] private TextMeshProUGUI _budgetText;
 
         [Header("Stars")]
         [SerializeField] private Image[] _starImages = new Image[3];
@@ -149,21 +127,11 @@ namespace MamieCuisine.UI
             // -- Ingredients --
             PopulateIngredients(config);
 
-            // -- Mamie portrait & speech --
-            PopulateMamie(config);
-
-            // -- Budget --
-            if (_budgetText != null)
-            {
-                int budget = config != null ? Mathf.RoundToInt(config.marketBudget) : 0;
-                _budgetText.text = $"{budget} Cauris";
-            }
+            // -- Dish image --
+            PopulateDishImage(config);
 
             // -- Stars (colors only, scale set by animation) --
             UpdateStarDisplay(bestStars);
-
-            // -- Play button affordability --
-            UpdatePlayButtonState(config);
 
             // -- Animated Show --
             AnimateShow();
@@ -313,24 +281,13 @@ namespace MamieCuisine.UI
             }
         }
 
-        private void PopulateMamie(SO_LevelConfig config)
+        private void PopulateDishImage(SO_LevelConfig config)
         {
-            if (config == null || config.mamie == null) return;
-
-            // Portrait
-            if (_mamiePortrait != null && config.mamie.portrait != null)
+            if (_dishImage == null) return;
+            if (config != null && config.dish != null && config.dish.dishSprite != null)
             {
-                _mamiePortrait.sprite = config.mamie.portrait;
-                _mamiePortrait.color = Color.white;
-            }
-
-            // Speech bubble - use first pre-market dialogue or fallback
-            if (_mamieSpeechText != null)
-            {
-                if (config.mamie.preMarketDialogues != null && config.mamie.preMarketDialogues.Count > 0)
-                    _mamieSpeechText.text = $"Mamie {config.mamie.mamieName}:\n\"{config.mamie.preMarketDialogues[0]}\"";
-                else
-                    _mamieSpeechText.text = $"Mamie {config.mamie.mamieName}:\n\"Collecte tout pour le chef-d'oeuvre!\"";
+                _dishImage.sprite = config.dish.dishSprite;
+                _dishImage.color = Color.white;
             }
         }
 
@@ -345,23 +302,6 @@ namespace MamieCuisine.UI
                     _starImages[i].gameObject.SetActive(true);
                     _starImages[i].color = (i < starCount) ? _starActiveColor : _starInactiveColor;
                 }
-            }
-        }
-
-        private void UpdatePlayButtonState(SO_LevelConfig config)
-        {
-            if (config == null) return;
-
-            int cost = Mathf.RoundToInt(config.marketBudget);
-            bool canAfford = GameSessionService.CanAffordLevel(cost);
-
-            if (_playButton != null)
-            {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                _playButton.interactable = true;
-#else
-                _playButton.interactable = canAfford;
-#endif
             }
         }
 

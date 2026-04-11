@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
@@ -23,13 +24,13 @@ namespace MamieCuisine.UI
 
         [Header("UI Elements")]
         [SerializeField] [Tooltip("Title text (e.g., 'Nouveau record!')")]
-        private Text _titleText;
+        private TextMeshProUGUI _titleText;
 
         [SerializeField] [Tooltip("Old score label and value (e.g., 'Ancien: 1250')")]
-        private Text _oldScoreText;
+        private TextMeshProUGUI _oldScoreText;
 
         [SerializeField] [Tooltip("New score label and animated value (e.g., 'Nouveau: 1800')")]
-        private Text _newScoreText;
+        private TextMeshProUGUI _newScoreText;
 
         [SerializeField] [Tooltip("Trophy or star icon image")]
         private Image _trophyImage;

@@ -1,6 +1,8 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Core;
 
 namespace MamieCuisine.UI
@@ -19,7 +21,7 @@ namespace MamieCuisine.UI
 
         [Header("Store Payment")]
         [SerializeField] private Button _storeButton;
-        [SerializeField] private Text _storeButtonText;
+        [SerializeField] private TextMeshProUGUI _storeButtonText;
 
         [Header("Paystack Payment")]
         [SerializeField] private Button _mobileMoneyButton;
@@ -28,7 +30,7 @@ namespace MamieCuisine.UI
 
         [Header("Loading")]
         [SerializeField] private GameObject _loadingSpinner;
-        [SerializeField] private Text _loadingText;
+        [SerializeField] private TextMeshProUGUI _loadingText;
 
         [Header("Debug")]
         [SerializeField] private bool _enableDebugLogs;

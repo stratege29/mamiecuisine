@@ -141,9 +141,9 @@ namespace MamieCuisine.Gameplay
         // Sprint 10: Level-wide score aggregation (weakest link rule)
         private LevelScoreManager _levelScoreManager;
 
-        // Power-up selections for the current level (3 slots, no legendaries)
-        private PowerUpType[] _equippedPowerUpTypes = new PowerUpType[3];
-        private IPowerUp[] _equippedPowerUps = new IPowerUp[3];
+        // Power-up selections for the current level (4 slots, no legendaries)
+        private PowerUpType[] _equippedPowerUpTypes = new PowerUpType[GameConstants.POWERUP_SLOT_COUNT];
+        private IPowerUp[] _equippedPowerUps = new IPowerUp[GameConstants.POWERUP_SLOT_COUNT];
 
         #endregion
 
@@ -238,12 +238,32 @@ namespace MamieCuisine.Gameplay
         {
             GameEvents.Subscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
             GameEvents.Subscribe<GameEvents.LevelRetryRequestedEvent>(OnLevelRetryRequested);
+            GameEvents.Subscribe<GameEvents.LevelQuitRequestedEvent>(OnLevelQuitRequested);
         }
 
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
             GameEvents.Unsubscribe<GameEvents.LevelRetryRequestedEvent>(OnLevelRetryRequested);
+            GameEvents.Unsubscribe<GameEvents.LevelQuitRequestedEvent>(OnLevelQuitRequested);
+        }
+
+        /// <summary>
+        /// Handles quit-to-map from the pause menu. Symmetric to OnReturnToMap (defeat screen),
+        /// but also tears down market/kitchen/mamie sections that are still active mid-level.
+        /// Without this cleanup, event subscriptions on _marketManager/_kitchenManager leak into
+        /// the next level attempt and input/state can get wedged.
+        /// </summary>
+        private void OnLevelQuitRequested(GameEvents.LevelQuitRequestedEvent evt)
+        {
+            LogDebug("Level quit requested from pause menu");
+            UnsubscribeAll();
+            SetSectionActive(_powerUpSelectionSection, false);
+            SetSectionActive(_marketSection, false);
+            SetSectionActive(_kitchenSection, false);
+            SetSectionActive(_mamieSection, false);
+            SetSectionActive(_resultsSection, false);
+            _currentFlowState = FlowState.Idle;
         }
 
         private void OnDestroy()
@@ -417,7 +437,7 @@ namespace MamieCuisine.Gameplay
             _kitchenScore = 0;
             _kitchenStars = 0;
             _levelScoreManager = new LevelScoreManager();
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < GameConstants.POWERUP_SLOT_COUNT; i++)
             {
                 _equippedPowerUpTypes[i] = PowerUpType.None;
                 _equippedPowerUps[i] = null;
@@ -538,12 +558,21 @@ namespace MamieCuisine.Gameplay
             // Preparation/PowerUp selection step removed from flow — auto-equip from inventory.
             if (_powerUpSelectionSection != null)
                 SetSectionActive(_powerUpSelectionSection, false);
+
+            // Grant free common powerups if inventory is completely empty
+            if (!InventoryManager.HasAnyPowerUp())
+            {
+                InventoryManager.GrantPowerUp(PowerUpType.OeilDeMamie, 1);
+                InventoryManager.GrantPowerUp(PowerUpType.EventailDeMamie, 1);
+                Debug.Log("[LevelFlowManager] Inventory empty — granted 1x Oeil + 1x Eventail as free refill");
+            }
+
             AutoEquipFromInventory();
             StartMarketPhase();
         }
 
         /// <summary>
-        /// Auto-equips up to 3 power-ups from the player's inventory (in PowerUpType enum order).
+        /// Auto-equips up to 4 power-ups from the player's inventory (in PowerUpType enum order).
         /// Replaces the removed Preparation step. Each equipped power-up is consumed from inventory.
         /// </summary>
         private void AutoEquipFromInventory()
@@ -551,19 +580,32 @@ namespace MamieCuisine.Gameplay
             int slot = 0;
             foreach (PowerUpType type in System.Enum.GetValues(typeof(PowerUpType)))
             {
-                if (slot >= 3) break;
+                if (slot >= GameConstants.POWERUP_SLOT_COUNT) break;
                 if (type == PowerUpType.None) continue;
-                if (InventoryManager.GetPowerUpCount(type) <= 0) continue;
+
+                int count = InventoryManager.GetPowerUpCount(type);
+                if (count <= 0) continue;
 
                 var powerUp = PowerUpFactory.Create(type);
-                if (powerUp == null) continue;
+                if (powerUp == null)
+                {
+                    Debug.LogWarning($"[LevelFlowManager] PowerUpFactory.Create({type}) returned null");
+                    continue;
+                }
 
                 _equippedPowerUpTypes[slot] = type;
                 _equippedPowerUps[slot] = powerUp;
                 InventoryManager.ConsumePowerUp(type);
-                LogDebug($"Auto-equipped power-up slot {slot}: {PowerUpTypeHelper.GetDisplayName(type)}");
+
+                var icon = PowerUpTypeHelper.GetIcon(type);
+                Debug.Log($"[LevelFlowManager] Auto-equipped slot {slot}: {type} (inventory had {count}, icon={icon?.name ?? "NULL"})");
                 slot++;
             }
+
+            if (slot == 0)
+                Debug.LogWarning("[LevelFlowManager] AutoEquipFromInventory: no power-ups in inventory!");
+            else
+                Debug.Log($"[LevelFlowManager] AutoEquipFromInventory: equipped {slot}/{GameConstants.POWERUP_SLOT_COUNT} slots");
         }
 
         /// <summary>
@@ -615,7 +657,7 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         private void OnPowerUpSelected(PowerUpType[] selectedTypes)
         {
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < GameConstants.POWERUP_SLOT_COUNT; i++)
             {
                 var type = (i < selectedTypes.Length) ? selectedTypes[i] : PowerUpType.None;
                 _equippedPowerUpTypes[i] = type;
@@ -689,8 +731,8 @@ namespace MamieCuisine.Gameplay
                     parasites, caisseCount, caisseHealth, caurisBudget);
 
                 // Pass equipped power-ups that target Market stage
-                var marketPowerUps = new IPowerUp[3];
-                for (int i = 0; i < 3; i++)
+                var marketPowerUps = new IPowerUp[GameConstants.POWERUP_SLOT_COUNT];
+                for (int i = 0; i < GameConstants.POWERUP_SLOT_COUNT; i++)
                 {
                     if (_equippedPowerUps[i] != null && Data.PowerUpTypeHelper.IsCompatibleWithStage(_equippedPowerUpTypes[i], "Market"))
                         marketPowerUps[i] = _equippedPowerUps[i];
@@ -870,12 +912,19 @@ namespace MamieCuisine.Gameplay
                     _kitchenManager.SetGridSize(_levelConfig.kitchenCols, _levelConfig.kitchenRows);
                 }
 
-                // Pass equipped power-ups that target Kitchen stage
-                var kitchenPowerUps = new IPowerUp[3];
-                for (int i = 0; i < 3; i++)
+                // Pass equipped power-ups that target Kitchen stage — create fresh instances
+                // for "Both" stage powerups so Market consumption doesn't deplete Kitchen uses
+                var kitchenPowerUps = new IPowerUp[GameConstants.POWERUP_SLOT_COUNT];
+                for (int i = 0; i < GameConstants.POWERUP_SLOT_COUNT; i++)
                 {
                     if (_equippedPowerUps[i] != null && Data.PowerUpTypeHelper.IsCompatibleWithStage(_equippedPowerUpTypes[i], "Kitchen"))
-                        kitchenPowerUps[i] = _equippedPowerUps[i];
+                    {
+                        // For "Both" stage powerups, create a fresh instance so Kitchen gets full uses
+                        if (Data.PowerUpTypeHelper.IsCompatibleWithStage(_equippedPowerUpTypes[i], "Market"))
+                            kitchenPowerUps[i] = PowerUpFactory.Create(_equippedPowerUpTypes[i]);
+                        else
+                            kitchenPowerUps[i] = _equippedPowerUps[i];
+                    }
                 }
                 _kitchenManager.SetEquippedPowerUps(kitchenPowerUps);
 

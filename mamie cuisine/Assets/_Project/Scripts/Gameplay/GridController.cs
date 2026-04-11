@@ -88,6 +88,7 @@ namespace MamieCuisine.Gameplay
         public void LockInput()
         {
             _inputManager.IsLocked = true;
+            _inputManager.ResetDragState();
         }
 
         /// <summary>
@@ -262,6 +263,17 @@ namespace MamieCuisine.Gameplay
             _gridView.Initialize(_gridData, _poolManager);
             _gravitySystem = new GravitySystem(_gridData, _gridView, _poolManager);
             _gravitySystem.NumTileTypes = _numTileTypes;
+
+            // Defensive re-subscribe: after a Quit→Restart, GridController persists
+            // but event subscriptions may have been dropped. Unsubscribe-then-subscribe
+            // prevents duplicates and guarantees input works again.
+            if (_inputManager != null)
+            {
+                _inputManager.OnSwipeDetected -= OnSwipeDetected;
+                _inputManager.OnTapDetected -= OnTapDetected;
+                _inputManager.OnSwipeDetected += OnSwipeDetected;
+                _inputManager.OnTapDetected += OnTapDetected;
+            }
 
             GenerateAndRender();
         }
@@ -601,6 +613,11 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         public void HighlightTiles(Vector2Int[] positions, float duration)
         {
+            HighlightTiles(positions, duration, new Color(1f, 0.85f, 0f));
+        }
+
+        public void HighlightTiles(Vector2Int[] positions, float duration, Color color)
+        {
             if (_gridView == null || positions == null) return;
 
             foreach (var pos in positions)
@@ -608,7 +625,7 @@ namespace MamieCuisine.Gameplay
                 var tileView = _gridView.GetTileViewAt(pos);
                 if (tileView != null)
                 {
-                    tileView.AnimateHighlight(duration, new Color(1f, 0.85f, 0f)); // Yellow glow
+                    tileView.AnimateHighlight(duration, color);
                 }
             }
         }

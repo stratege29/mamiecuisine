@@ -1,6 +1,8 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Data;
 using MamieCuisine.Economy;
 
@@ -25,7 +27,7 @@ namespace MamieCuisine.UI
 
         [Header("UI Elements")]
         [SerializeField] [Tooltip("Text showing remaining count (e.g., 'Derniere Chance (x2)')")]
-        private Text _countText;
+        private TextMeshProUGUI _countText;
 
         [SerializeField] [Tooltip("'Utiliser' button - use a Derniere Chance")]
         private Button _useButton;
@@ -34,7 +36,7 @@ namespace MamieCuisine.UI
         private Button _abandonButton;
 
         [SerializeField] [Tooltip("Optional description text")]
-        private Text _descriptionText;
+        private TextMeshProUGUI _descriptionText;
 
         #endregion
 

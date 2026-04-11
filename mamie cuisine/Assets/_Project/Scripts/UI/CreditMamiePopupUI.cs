@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Economy;
 using MamieCuisine.Utils;
 
@@ -28,10 +29,10 @@ namespace MamieCuisine.UI
         private Image _mamiePortrait;
 
         [SerializeField] [Tooltip("Main message: 'Mamie te prete 200 cauris !'")]
-        private Text _messageText;
+        private TextMeshProUGUI _messageText;
 
         [SerializeField] [Tooltip("Subtitle: 'Rembourse quand tu peux'")]
-        private Text _subtitleText;
+        private TextMeshProUGUI _subtitleText;
 
         [Header("Buttons")]
         [SerializeField] [Tooltip("'Accepter' button")]

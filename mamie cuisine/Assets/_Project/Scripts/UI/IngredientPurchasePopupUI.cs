@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Economy;
 using MamieCuisine.Gameplay;
 using MamieCuisine.Utils;
@@ -42,26 +43,26 @@ namespace MamieCuisine.UI
 
         [Header("UI Elements")]
         [SerializeField] [Tooltip("Title text (e.g., 'Ingredients manquants !')")]
-        private Text _titleText;
+        private TextMeshProUGUI _titleText;
 
         [SerializeField] [Tooltip("Description showing what's missing and cost")]
-        private Text _descriptionText;
+        private TextMeshProUGUI _descriptionText;
 
         [SerializeField] [Tooltip("Text showing current cauris balance")]
-        private Text _balanceText;
+        private TextMeshProUGUI _balanceText;
 
         [Header("Buttons")]
         [SerializeField] [Tooltip("'Regarder une pub' button - watch ad for free ingredients")]
         private Button _watchAdButton;
 
         [SerializeField] [Tooltip("Text on the watch ad button")]
-        private Text _watchAdButtonText;
+        private TextMeshProUGUI _watchAdButtonText;
 
         [SerializeField] [Tooltip("'Acheter' button - purchase ingredients")]
         private Button _buyButton;
 
         [SerializeField] [Tooltip("Text on the buy button showing the cost")]
-        private Text _buyButtonText;
+        private TextMeshProUGUI _buyButtonText;
 
         [SerializeField] [Tooltip("'Continuer sans' button - decline purchase")]
         private Button _declineButton;

@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
@@ -22,10 +23,10 @@ namespace MamieCuisine.UI
 
         [Header("UI References")]
         [SerializeField] [Tooltip("Move count text (e.g. '15')")]
-        private Text _moveCountText;
+        private TextMeshProUGUI _moveCountText;
 
         [SerializeField] [Tooltip("Move label text (e.g. 'moves restants')")]
-        private Text _moveLabelText;
+        private TextMeshProUGUI _moveLabelText;
 
         [SerializeField] [Tooltip("Root panel for move counter display")]
         private GameObject _moveCounterPanel;

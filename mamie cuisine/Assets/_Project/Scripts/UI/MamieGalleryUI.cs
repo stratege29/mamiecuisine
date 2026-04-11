@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
 using MamieCuisine.Utils;
@@ -30,7 +31,7 @@ namespace MamieCuisine.UI
         [SerializeField] private ScrollRect _scrollRect;
         [SerializeField] private Transform _contentParent;
         [SerializeField] private Button _backButton;
-        [SerializeField] private Text _titleText;
+        [SerializeField] private TextMeshProUGUI _titleText;
 
         [Header("Data")]
         [SerializeField] [Tooltip("All Mamie data assets, in order")]

@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 
 namespace MamieCuisine.UI
 {
@@ -25,10 +27,10 @@ namespace MamieCuisine.UI
         private Slider _progressBar;
 
         [SerializeField] [Tooltip("Loading text label (e.g., 'Chargement...')")]
-        private Text _loadingText;
+        private TextMeshProUGUI _loadingText;
 
         [SerializeField] [Tooltip("Random tip text display")]
-        private Text _tipText;
+        private TextMeshProUGUI _tipText;
 
         [Header("Tips - Mamie Phrases (Sprint 12 Couche 5)")]
         [SerializeField] [Tooltip("Array of loading tips (Mamie-style phrases)")]

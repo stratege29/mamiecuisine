@@ -162,6 +162,11 @@ namespace MamieCuisine.Core
             }
 
             ChangeState(_stateBeforePause);
+
+            // Notify listeners (MarketGameManager, KitchenGameManager, etc.)
+            // so they unlock input. The HUDs publish IsPaused=true on pause,
+            // but nobody was publishing IsPaused=false on resume.
+            GameEvents.Publish(new GameEvents.PauseStateChangedEvent { IsPaused = false });
         }
 
         /// <summary>

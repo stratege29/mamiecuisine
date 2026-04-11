@@ -12,13 +12,15 @@ namespace MamieCuisine.UI
     /// <summary>
     /// Market basket displayed as a compact horizontal top bar.
     /// Each ingredient: small icon with count badge — laid out horizontally.
-    /// Built programmatically at runtime — no prefab needed.
+    /// Rows are instantiated from the BasketIngredientRow prefab (no runtime UI).
     /// </summary>
     public class BasketUI : MonoBehaviour
     {
         [Header("References")]
         [SerializeField] private Transform _ingredientContainer;
         [SerializeField] private SO_TileSpriteConfig _tileSpriteConfig;
+        [Tooltip("Prefab: BasketIngredientRow. Structure: IconContainer/Icon, IconContainer/CappedBadge/BadgeLabel, Count.")]
+        [SerializeField] private GameObject _ingredientRowPrefab;
 
         [Header("Visual Settings")]
         [SerializeField] private Color _normalCountColor = Color.white;
@@ -230,115 +232,75 @@ namespace MamieCuisine.UI
         #region Row Creation
 
         /// <summary>
-        /// Builds a compact ingredient cell: square icon with count badge overlay.
-        /// Cells are laid out horizontally in the top bar.
+        /// Instantiates the BasketIngredientRow prefab and wires references by
+        /// child name. The prefab owns all TMP/Image components fully configured
+        /// in the editor — no runtime AddComponent, which avoids the TMP
+        /// outlineWidth NRE (material instance not ready on fresh AddComponent).
+        /// Expected prefab structure:
+        ///   BasketIngredientRow
+        ///     IconContainer          (Image = background tint)
+        ///       Icon                 (Image = ingredient sprite)
+        ///       CappedBadge          (Image, initially inactive)
+        ///         BadgeLabel         (TMP "✓")
+        ///     Count                  (TMP count)
         /// </summary>
         private void CreateIngredientRow(string ingredientName)
         {
             if (_ingredientContainer == null) return;
+            if (_ingredientRowPrefab == null)
+            {
+                Debug.LogError("[BasketUI] _ingredientRowPrefab is not assigned. Drag Assets/_Project/Prefabs/UI/BasketIngredientRow.prefab onto BasketUI in the scene.");
+                return;
+            }
 
-            // ── Cell root (fixed square) ──────────────────────────────────────
-            var cellGO = new GameObject($"Cell_{ingredientName}");
-            cellGO.transform.SetParent(_ingredientContainer, false);
-
-            var cellRect = cellGO.AddComponent<RectTransform>();
-            cellRect.sizeDelta = new Vector2(_iconSize, _iconSize);
+            var cellGO = Instantiate(_ingredientRowPrefab, _ingredientContainer, false);
+            cellGO.name = $"Cell_{ingredientName}";
 
             var row = new IngredientRow { GameObject = cellGO };
 
-            // Background square
+            // Resolve children by name — prefab structure is load-bearing here.
+            var iconContainer = cellGO.transform.Find("IconContainer");
+            var iconTr        = iconContainer != null ? iconContainer.Find("Icon")            : null;
+            var cappedTr      = iconContainer != null ? iconContainer.Find("CappedBadge")     : null;
+            var countTr       = cellGO.transform.Find("Count");
+
+            var bgImage   = iconContainer != null ? iconContainer.GetComponent<Image>() : null;
+            row.IconImage = iconTr        != null ? iconTr.GetComponent<Image>()        : null;
+            row.CappedBadge = cappedTr    != null ? cappedTr.GetComponent<Image>()      : null;
+            row.CountText = countTr       != null ? countTr.GetComponent<TextMeshProUGUI>() : null;
+
+            // Assign the ingredient sprite / fallback color.
             TileType tileType = TileTypeHelper.FromName(ingredientName);
             string spriteKey  = TileTypeHelper.GetRawSpriteKey(tileType);
             Sprite sprite     = (spriteKey != null && _tileSpriteConfig != null)
                                 ? _tileSpriteConfig.GetSprite(spriteKey) : null;
 
-            var bgImage = cellGO.AddComponent<Image>();
-            bgImage.color         = sprite != null
-                                    ? new Color(1f, 1f, 1f, 0.15f)
-                                    : TileTypeHelper.GetColorForType(tileType);
-            bgImage.raycastTarget = false;
+            if (bgImage != null)
+                bgImage.color = sprite != null
+                    ? new Color(1f, 1f, 1f, 0.15f)
+                    : TileTypeHelper.GetColorForType(tileType);
 
-            // Sprite inside the cell (10% inset)
-            var iconGO   = new GameObject("Icon");
-            iconGO.transform.SetParent(cellGO.transform, false);
-            var iconRect = iconGO.AddComponent<RectTransform>();
-            iconRect.anchorMin = new Vector2(0.1f, 0.1f);
-            iconRect.anchorMax = new Vector2(0.9f, 0.9f);
-            iconRect.offsetMin = Vector2.zero;
-            iconRect.offsetMax = Vector2.zero;
-            row.IconImage = iconGO.AddComponent<Image>();
-            row.IconImage.preserveAspect = true;
-            row.IconImage.raycastTarget  = false;
-
-            if (sprite != null)
+            if (row.IconImage != null)
             {
-                row.IconImage.sprite = sprite;
-                row.IconImage.color  = Color.white;
-            }
-            else
-            {
-                row.IconImage.color = Color.clear;
+                if (sprite != null)
+                {
+                    row.IconImage.sprite = sprite;
+                    row.IconImage.color  = Color.white;
+                }
+                else
+                {
+                    row.IconImage.color = Color.clear;
+                }
             }
 
-            // ── Count badge (bottom-right corner) ─────────────────────────────
-            // Background and text must be on SEPARATE GameObjects (both are Graphic)
-            var countBadgeGO = new GameObject("CountBadge");
-            countBadgeGO.transform.SetParent(cellGO.transform, false);
-            var countRect = countBadgeGO.AddComponent<RectTransform>();
-            countRect.anchorMin = new Vector2(0.5f, 0f);
-            countRect.anchorMax = new Vector2(1.15f, 0.5f);
-            countRect.offsetMin = Vector2.zero;
-            countRect.offsetMax = Vector2.zero;
+            if (row.CountText != null)
+            {
+                row.CountText.text  = "0";
+                row.CountText.color = _normalCountColor;
+            }
 
-            var countBg = countBadgeGO.AddComponent<Image>();
-            countBg.color = new Color(0f, 0f, 0f, 0.7f);
-            countBg.raycastTarget = false;
-
-            var countTextGO = new GameObject("CountText");
-            countTextGO.transform.SetParent(countBadgeGO.transform, false);
-            var countTextRect = countTextGO.AddComponent<RectTransform>();
-            countTextRect.anchorMin = Vector2.zero;
-            countTextRect.anchorMax = Vector2.one;
-            countTextRect.offsetMin = Vector2.zero;
-            countTextRect.offsetMax = Vector2.zero;
-
-            row.CountText = countTextGO.AddComponent<TextMeshProUGUI>();
-            row.CountText.text               = "0";
-            row.CountText.alignment          = TextAlignmentOptions.Center;
-            row.CountText.fontSize           = _countFontSize;
-            row.CountText.fontStyle          = FontStyles.Bold;
-            row.CountText.color              = _normalCountColor;
-            row.CountText.raycastTarget      = false;
-            row.CountText.overflowMode       = TextOverflowModes.Truncate;
-            row.CountText.textWrappingMode   = TextWrappingModes.NoWrap;
-
-            // ── Capped badge ✓ (top-right, hidden initially) ──────────────────
-            var cappedGO = new GameObject("CappedBadge");
-            cappedGO.transform.SetParent(cellGO.transform, false);
-            var cappedRect = cappedGO.AddComponent<RectTransform>();
-            cappedRect.anchorMin = new Vector2(0.6f, 0.6f);
-            cappedRect.anchorMax = new Vector2(1.1f, 1.1f);
-            cappedRect.offsetMin = Vector2.zero;
-            cappedRect.offsetMax = Vector2.zero;
-            row.CappedBadge = cappedGO.AddComponent<Image>();
-            row.CappedBadge.color = new Color(0.15f, 0.8f, 0.25f, 0.95f);
-            row.CappedBadge.raycastTarget = false;
-            cappedGO.SetActive(false);
-
-            var checkGO = new GameObject("Lbl");
-            checkGO.transform.SetParent(cappedGO.transform, false);
-            var checkRect = checkGO.AddComponent<RectTransform>();
-            checkRect.anchorMin = Vector2.zero;
-            checkRect.anchorMax = Vector2.one;
-            checkRect.offsetMin = Vector2.zero;
-            checkRect.offsetMax = Vector2.zero;
-            var checkTMP = checkGO.AddComponent<TextMeshProUGUI>();
-            checkTMP.text      = "\u2713";
-            checkTMP.alignment = TextAlignmentOptions.Center;
-            UITypography.ApplyPrimary(checkTMP, UITypography.Size.CaptionSmall);
-            checkTMP.fontStyle = FontStyles.Bold;
-            checkTMP.color     = Color.white;
-            checkTMP.raycastTarget = false;
+            if (row.CappedBadge != null)
+                row.CappedBadge.gameObject.SetActive(false);
 
             cellGO.SetActive(true);
             _ingredientRows[ingredientName] = row;

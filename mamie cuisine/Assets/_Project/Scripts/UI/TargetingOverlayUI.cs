@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Core;
 using MamieCuisine.Gameplay;
 
@@ -14,7 +16,7 @@ namespace MamieCuisine.UI
     public class TargetingOverlayUI : MonoBehaviour
     {
         [SerializeField] private GameObject _overlayRoot;
-        [SerializeField] private Text _instructionText;
+        [SerializeField] private TextMeshProUGUI _instructionText;
         [SerializeField] private Button _cancelButton;
         [SerializeField] private Image _dimBackground;
         [SerializeField] private float _timeoutSeconds = 15f;

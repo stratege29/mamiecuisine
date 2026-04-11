@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
 using MamieCuisine.Utils;
@@ -31,10 +32,10 @@ namespace MamieCuisine.UI
         private MamieFaceController _faceController;
 
         [SerializeField] [Tooltip("Constraint text (e.g. 'Sans Maggi !')")]
-        private Text _constraintText;
+        private TextMeshProUGUI _constraintText;
 
         [SerializeField] [Tooltip("Mamie name text")]
-        private Text _mamieNameText;
+        private TextMeshProUGUI _mamieNameText;
 
         [SerializeField] [Tooltip("Canvas group for fade effects")]
         private CanvasGroup _canvasGroup;

@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
@@ -31,8 +33,8 @@ namespace MamieCuisine.UI
         [SerializeField] private Image _ingredientIcon2;
 
         [Header("Labels")]
-        [SerializeField] private Text _dishCounterText;
-        [SerializeField] private Text _dishNameText;
+        [SerializeField] private TextMeshProUGUI _dishCounterText;
+        [SerializeField] private TextMeshProUGUI _dishNameText;
 
         [Header("Dish Display")]
         [SerializeField] [Tooltip("Image displaying the dish icon/sprite")]

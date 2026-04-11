@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
 using MamieCuisine.Utils;
@@ -30,10 +31,10 @@ namespace MamieCuisine.UI
         private MamieFaceController _faceController;
 
         [SerializeField] [Tooltip("Text component for dialogue lines")]
-        private Text _dialogueText;
+        private TextMeshProUGUI _dialogueText;
 
         [SerializeField] [Tooltip("Text component showing Mamie's name")]
-        private Text _mamieNameText;
+        private TextMeshProUGUI _mamieNameText;
 
         [SerializeField] [Tooltip("Root panel for the dialogue system")]
         private GameObject _dialoguePanel;
@@ -42,7 +43,7 @@ namespace MamieCuisine.UI
         private Button _continueButton;
 
         [SerializeField] [Tooltip("Text hint shown on continue button (e.g. 'Tap to continue')")]
-        private Text _continueHintText;
+        private TextMeshProUGUI _continueHintText;
 
         [Header("Animation")]
         [SerializeField] [Tooltip("Enable skip to full text on tap during typing")]
@@ -74,11 +75,85 @@ namespace MamieCuisine.UI
                 _continueButton.onClick.AddListener(OnContinueClicked);
             }
 
+            EnsureReadableStyle();
+
             // Hide panel by default
             if (_dialoguePanel != null)
             {
                 _dialoguePanel.SetActive(false);
             }
+        }
+
+        /// <summary>
+        /// Hardens the dialogue panel at runtime so Mamie's lines are always
+        /// readable regardless of the scene prefab state:
+        ///  - Adds a dark semi-opaque background if the panel has no Image.
+        ///  - Positions the name at the top of the panel and the dialogue
+        ///    below it so the two TMPs never overlap.
+        ///  - Forces white text + outline + word-wrap + comfortable font size.
+        /// </summary>
+        private void EnsureReadableStyle()
+        {
+            // 1. Panel background.
+            if (_dialoguePanel != null)
+            {
+                var bg = _dialoguePanel.GetComponent<Image>();
+                if (bg == null) bg = _dialoguePanel.AddComponent<Image>();
+                if (bg.color.a < 0.35f)
+                    bg.color = new Color(0.08f, 0.05f, 0.03f, 0.82f);
+                bg.raycastTarget = true;
+            }
+
+            // 2. Name: small, top of panel, left aligned.
+            if (_mamieNameText != null)
+            {
+                var rt = _mamieNameText.rectTransform;
+                rt.anchorMin = new Vector2(0f, 1f);
+                rt.anchorMax = new Vector2(1f, 1f);
+                rt.pivot     = new Vector2(0.5f, 1f);
+                rt.offsetMin = new Vector2(24f, -56f);
+                rt.offsetMax = new Vector2(-24f, -8f);
+
+                _mamieNameText.fontSize        = 32f;
+                _mamieNameText.alignment       = TextAlignmentOptions.Left;
+                _mamieNameText.color           = new Color(1f, 0.85f, 0.35f, 1f);
+                _mamieNameText.fontStyle       = FontStyles.Bold;
+                _mamieNameText.textWrappingMode = TextWrappingModes.NoWrap;
+                _mamieNameText.raycastTarget   = false;
+                TrySetOutline(_mamieNameText, 0.2f);
+            }
+
+            // 3. Dialogue: large, below the name, wrapped.
+            if (_dialogueText != null)
+            {
+                var rt = _dialogueText.rectTransform;
+                rt.anchorMin = new Vector2(0f, 0f);
+                rt.anchorMax = new Vector2(1f, 1f);
+                rt.pivot     = new Vector2(0.5f, 0.5f);
+                rt.offsetMin = new Vector2(24f, 56f);  // leave room for continue button
+                rt.offsetMax = new Vector2(-24f, -64f); // leave room for name
+                rt.anchoredPosition = rt.anchoredPosition; // force layout refresh
+
+                _dialogueText.fontSize         = 40f;
+                _dialogueText.alignment        = TextAlignmentOptions.TopLeft;
+                _dialogueText.color            = Color.white;
+                _dialogueText.textWrappingMode = TextWrappingModes.Normal;
+                _dialogueText.overflowMode     = TextOverflowModes.Overflow;
+                _dialogueText.raycastTarget    = false;
+                TrySetOutline(_dialogueText, 0.22f);
+            }
+        }
+
+        private static void TrySetOutline(TMP_Text tmp, float width)
+        {
+            if (tmp == null || tmp.font == null) return;
+            try
+            {
+                var _ = tmp.fontMaterial;
+                tmp.outlineWidth = width;
+                tmp.outlineColor = new Color(0f, 0f, 0f, 1f);
+            }
+            catch { /* cosmetic */ }
         }
 
         private void OnDestroy()

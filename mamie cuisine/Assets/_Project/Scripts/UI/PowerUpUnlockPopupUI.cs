@@ -1,6 +1,8 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Core;
+using MamieCuisine.Utils;
 
 namespace MamieCuisine.UI
 {
@@ -13,9 +15,9 @@ namespace MamieCuisine.UI
     public class PowerUpUnlockPopupUI : MonoBehaviour
     {
         [Header("UI References")]
-        [SerializeField] private Text _titleText;
-        [SerializeField] private Text _descriptionText;
-        [SerializeField] private Text _inventoryText;
+        [SerializeField] private TextMeshProUGUI _titleText;
+        [SerializeField] private TextMeshProUGUI _descriptionText;
+        [SerializeField] private TextMeshProUGUI _inventoryText;
         [SerializeField] private Button _confirmButton;
         [SerializeField] private GameObject _panel;
 
@@ -152,8 +154,6 @@ namespace MamieCuisine.UI
             var panelImg = panelGO.AddComponent<Image>();
             panelImg.color = new Color(0.15f, 0.1f, 0.05f, 0.95f);
 
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-
             // Title
             var titleGO = CreateUI("Title", panelGO.transform);
             var titleRT = titleGO.GetComponent<RectTransform>();
@@ -161,12 +161,11 @@ namespace MamieCuisine.UI
             titleRT.anchorMax = new Vector2(0.95f, 0.95f);
             titleRT.offsetMin = Vector2.zero;
             titleRT.offsetMax = Vector2.zero;
-            var titleText = titleGO.AddComponent<Text>();
+            var titleText = titleGO.AddComponent<TextMeshProUGUI>();
             titleText.text = "NOUVEAU POWER-UP !";
-            titleText.font = font;
-            titleText.fontSize = 28;
-            titleText.fontStyle = FontStyle.Bold;
-            titleText.alignment = TextAnchor.MiddleCenter;
+            UITypography.ApplyImpact(titleText, UITypography.Size.Title);
+            titleText.fontStyle = FontStyles.Bold;
+            titleText.alignment = TextAlignmentOptions.Center;
             titleText.color = new Color(1f, 0.85f, 0.2f);
 
             // Description
@@ -176,11 +175,11 @@ namespace MamieCuisine.UI
             descRT.anchorMax = new Vector2(0.9f, 0.72f);
             descRT.offsetMin = Vector2.zero;
             descRT.offsetMax = Vector2.zero;
-            var descText = descGO.AddComponent<Text>();
+            var descText = descGO.AddComponent<TextMeshProUGUI>();
             descText.text = "";
-            descText.font = font;
-            descText.fontSize = 20;
-            descText.alignment = TextAnchor.MiddleCenter;
+            UITypography.ApplyPrimary(descText, UITypography.Size.Body);
+            descText.alignment = TextAlignmentOptions.Center;
+            descText.enableWordWrapping = true;
             descText.color = Color.white;
 
             // Inventory note
@@ -190,12 +189,11 @@ namespace MamieCuisine.UI
             invRT.anchorMax = new Vector2(0.9f, 0.35f);
             invRT.offsetMin = Vector2.zero;
             invRT.offsetMax = Vector2.zero;
-            var invText = invGO.AddComponent<Text>();
+            var invText = invGO.AddComponent<TextMeshProUGUI>();
             invText.text = "1x ajoute a ton inventaire";
-            invText.font = font;
-            invText.fontSize = 16;
-            invText.fontStyle = FontStyle.Italic;
-            invText.alignment = TextAnchor.MiddleCenter;
+            UITypography.ApplyPrimary(invText, UITypography.Size.CaptionSmall);
+            invText.fontStyle = FontStyles.Italic;
+            invText.alignment = TextAlignmentOptions.Center;
             invText.color = new Color(0.7f, 0.9f, 0.7f);
 
             // Button
@@ -216,12 +214,11 @@ namespace MamieCuisine.UI
             btnTextRT.anchorMax = Vector2.one;
             btnTextRT.offsetMin = Vector2.zero;
             btnTextRT.offsetMax = Vector2.zero;
-            var btnText = btnTextGO.AddComponent<Text>();
+            var btnText = btnTextGO.AddComponent<TextMeshProUGUI>();
             btnText.text = "Compris !";
-            btnText.font = font;
-            btnText.fontSize = 22;
-            btnText.fontStyle = FontStyle.Bold;
-            btnText.alignment = TextAnchor.MiddleCenter;
+            UITypography.ApplyPrimary(btnText, UITypography.Size.Caption);
+            btnText.fontStyle = FontStyles.Bold;
+            btnText.alignment = TextAlignmentOptions.Center;
             btnText.color = Color.white;
 
             // Wire component

@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using UnityEngine.SceneManagement;
 using MamieCuisine.Core;
 using MamieCuisine.Economy;
@@ -19,11 +20,11 @@ namespace MamieCuisine.UI
 
         [Header("Audio")]
         [SerializeField] private Slider _musicVolumeSlider;
-        [SerializeField] private Text _musicVolumeLabel;
+        [SerializeField] private TextMeshProUGUI _musicVolumeLabel;
         [SerializeField] private Slider _sfxVolumeSlider;
-        [SerializeField] private Text _sfxVolumeLabel;
+        [SerializeField] private TextMeshProUGUI _sfxVolumeLabel;
         [SerializeField] private Slider _voiceVolumeSlider;
-        [SerializeField] private Text _voiceVolumeLabel;
+        [SerializeField] private TextMeshProUGUI _voiceVolumeLabel;
 
         [Header("Vibrations")]
         [SerializeField] private Toggle _vibrationsToggle;
@@ -38,7 +39,7 @@ namespace MamieCuisine.UI
         [SerializeField] private Button _linkFacebookButton;
         [SerializeField] private Button _linkGoogleButton;
         [SerializeField] private Button _linkAppleButton;
-        [SerializeField] private Text _accountStatusText;
+        [SerializeField] private TextMeshProUGUI _accountStatusText;
 
         [Header("Subtitles (Sprint 12)")]
         [SerializeField] private Toggle _subtitlesToggle;
@@ -55,7 +56,7 @@ namespace MamieCuisine.UI
 
         [Header("Info")]
         [SerializeField] private Button _creditsButton;
-        [SerializeField] private Text _versionText;
+        [SerializeField] private TextMeshProUGUI _versionText;
         [SerializeField] private GenericPopupUI _genericPopup;
 
         [Header("Navigation")]

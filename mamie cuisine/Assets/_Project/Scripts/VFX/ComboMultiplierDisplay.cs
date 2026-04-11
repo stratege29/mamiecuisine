@@ -28,7 +28,8 @@ namespace MamieCuisine.VFX
         [SerializeField] private float _hideDelay = 1.5f;
 
         [Header("Font")]
-        [SerializeField] private float _baseFontSize = 72f;
+        [SerializeField] private float _baseFontSize = 140f;
+        [SerializeField] private float _outlineWidth = 0.55f;
 
         // Colors driven by GameUIColors (centralized palette)
 
@@ -37,8 +38,10 @@ namespace MamieCuisine.VFX
         private int _currentCombo;
         private float _lastComboTime;
         private bool _isVisible;
-        private Tweener _pulseTween;
+        private Tween _pulseTween;
         private Tweener _fadeTween;
+        private Tween _idlePulseTween;
+        private Tween _wiggleTween;
 
         private void OnEnable()
         {
@@ -88,35 +91,60 @@ namespace MamieCuisine.VFX
             _comboText.text = $"x{_currentCombo}";
             _comboText.color = ComboToColor(_currentCombo);
 
-            float targetScale = 1f + (_currentCombo - 2) * 0.15f;
-            targetScale = Mathf.Clamp(targetScale, 1f, 2f);
+            float targetScale = 1f + (_currentCombo - 2) * 0.18f;
+            targetScale = Mathf.Clamp(targetScale, 1f, 2.2f);
+
+            var rt = _comboText.rectTransform;
 
             if (!_isVisible)
             {
                 _comboText.gameObject.SetActive(true);
-                _comboText.rectTransform.localScale = Vector3.zero;
+                rt.localScale = Vector3.zero;
+                rt.localEulerAngles = Vector3.zero;
                 _isVisible = true;
 
                 KillTweens();
-                _comboText.rectTransform
-                    .DOScale(Vector3.one * targetScale, 0.2f)
-                    .SetEase(Ease.OutBack);
+                // Big overshoot entrance
+                Sequence entry = DOTween.Sequence();
+                entry.Append(rt.DOScale(Vector3.one * targetScale * 1.35f, 0.18f).SetEase(Ease.OutCubic));
+                entry.Append(rt.DOScale(Vector3.one * targetScale, 0.12f).SetEase(Ease.OutBack));
+                entry.OnComplete(() => StartIdleAnimations(targetScale));
+                _pulseTween = entry;
             }
             else
             {
                 KillTweens();
-                _pulseTween = _comboText.rectTransform
-                    .DOPunchScale(Vector3.one * 0.3f, 0.25f, 1, 0.5f)
+                // Stronger punch + rotation wiggle on upgrade
+                _pulseTween = rt.DOPunchScale(Vector3.one * 0.5f, 0.3f, 2, 0.6f)
                     .OnComplete(() =>
                     {
                         if (_comboText != null)
+                        {
                             _comboText.rectTransform.localScale = Vector3.one * targetScale;
+                            StartIdleAnimations(targetScale);
+                        }
                     });
+                _wiggleTween = rt.DOPunchRotation(new Vector3(0f, 0f, 12f), 0.3f, 8, 0.6f);
             }
 
             Color c = _comboText.color;
             c.a = 1f;
             _comboText.color = c;
+        }
+
+        /// <summary>
+        /// Starts a subtle breathing pulse while the combo is on screen so the text
+        /// stays visually alive instead of looking frozen between upgrades.
+        /// </summary>
+        private void StartIdleAnimations(float targetScale)
+        {
+            if (_comboText == null) return;
+            _idlePulseTween?.Kill();
+            var rt = _comboText.rectTransform;
+            _idlePulseTween = rt.DOScale(Vector3.one * targetScale * 1.08f, 0.35f)
+                .SetEase(Ease.InOutSine)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetAutoKill(false);
         }
 
         private void HideCombo()
@@ -148,8 +176,14 @@ namespace MamieCuisine.VFX
         {
             _pulseTween?.Kill();
             _fadeTween?.Kill();
+            _idlePulseTween?.Kill();
+            _wiggleTween?.Kill();
             _pulseTween = null;
             _fadeTween = null;
+            _idlePulseTween = null;
+            _wiggleTween = null;
+            if (_comboText != null)
+                _comboText.rectTransform.localEulerAngles = Vector3.zero;
         }
 
         private void CreateOverlayUI()
@@ -173,14 +207,14 @@ namespace MamieCuisine.VFX
 
             _comboText = textGO.AddComponent<TextMeshProUGUI>();
             TextStyleHelper.SetupOverlayText(_comboText, _baseFontSize, FontManager.Get(FontManager.Bangers));
-            TextStyleHelper.SetOutline(_comboText, 0.3f, GameUIColors.OutlineComboMultiplier);
+            TextStyleHelper.SetOutline(_comboText, _outlineWidth, GameUIColors.OutlineComboMultiplier);
 
             // Position at center-ish of screen
             var rt = _comboText.rectTransform;
             rt.anchorMin = new Vector2(0.5f, _screenAnchorY);
             rt.anchorMax = new Vector2(0.5f, _screenAnchorY);
             rt.anchoredPosition = Vector2.zero;
-            rt.sizeDelta = new Vector2(400f, 100f);
+            rt.sizeDelta = new Vector2(600f, 200f);
         }
 
         private void OnDestroy()

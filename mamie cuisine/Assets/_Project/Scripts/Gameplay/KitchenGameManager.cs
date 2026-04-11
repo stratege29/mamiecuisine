@@ -113,8 +113,8 @@ namespace MamieCuisine.Gameplay
         // Raw basket data from market (unfiltered, kept for re-filtering when recipe changes)
         private Dictionary<string, int> _rawMarketBasketData;
 
-        // Unified power-up slots (up to 3, set by LevelFlowManager before init)
-        private IPowerUp[] _equippedPowerUps = new IPowerUp[3];
+        // Unified power-up slots (up to 4, set by LevelFlowManager before init)
+        private IPowerUp[] _equippedPowerUps = new IPowerUp[Utils.GameConstants.POWERUP_SLOT_COUNT];
 
         // Fire decay multiplier (configured externally by LevelFlowManager)
         private float _fireDecayMultiplier = 1f;
@@ -177,7 +177,7 @@ namespace MamieCuisine.Gameplay
         public System.Action<KitchenEndReason, int, int> OnKitchenEnded;
 
         /// <summary>
-        /// Sets all equipped power-ups (up to 3 slots) before initialization.
+        /// Sets all equipped power-ups (up to 4 slots) before initialization.
         /// Called by LevelFlowManager after PowerUpSelection phase.
         /// </summary>
         public void SetEquippedPowerUps(IPowerUp[] powerUps)
@@ -484,6 +484,11 @@ namespace MamieCuisine.Gameplay
             if (_activeBonusUIObject != null)
             {
                 var slotsConfig = BuildSlotsConfig();
+                int filled = 0;
+                for (int i = 0; i < slotsConfig.Slots.Length; i++)
+                    if (slotsConfig.Slots[i]?.Icon != null) filled++;
+                Debug.Log($"[KitchenGameManager] Configuring PowerUpSlotsHUD on '{_activeBonusUIObject.name}': {filled} slots with icons, {slotsConfig.Slots.Length} total");
+
                 _activeBonusUIObject.SendMessage("ConfigureSlots", slotsConfig,
                     SendMessageOptions.DontRequireReceiver);
             }
@@ -1432,13 +1437,20 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         private void UpdateActivationUI(int slotIndex)
         {
-            if (_activeBonusUIObject != null && slotIndex >= 0 && slotIndex < _equippedPowerUps.Length
-                && _equippedPowerUps[slotIndex] != null)
+            if (_activeBonusUIObject == null) return;
+
+            // Clear depleted powerup so slot reverts to empty
+            if (slotIndex >= 0 && slotIndex < _equippedPowerUps.Length
+                && _equippedPowerUps[slotIndex] != null
+                && _equippedPowerUps[slotIndex].RemainingUses <= 0)
             {
-                _activeBonusUIObject.SendMessage("UpdateSlotUses",
-                    new int[] { slotIndex, _equippedPowerUps[slotIndex].RemainingUses },
-                    SendMessageOptions.DontRequireReceiver);
+                _equippedPowerUps[slotIndex] = null;
             }
+
+            // Full reconfigure so depleted slots become purchasable empty
+            var slotsConfig = BuildSlotsConfig();
+            _activeBonusUIObject.SendMessage("ConfigureSlots", slotsConfig,
+                SendMessageOptions.DontRequireReceiver);
         }
 
         private static string GetPowerUpDescription(Data.PowerUpType type)
@@ -1447,12 +1459,12 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Builds the 3-slot configuration for the PowerUpSlotsHUD.
+        /// Builds the 4-slot configuration for the PowerUpSlotsHUD.
         /// Each slot maps to the corresponding entry in _equippedPowerUps.
         /// </summary>
         private PowerUpSlotsConfig BuildSlotsConfig()
         {
-            var config = new PowerUpSlotsConfig { Slots = new SlotData[3] };
+            var config = new PowerUpSlotsConfig { Slots = new SlotData[Utils.GameConstants.POWERUP_SLOT_COUNT] };
 
             for (int i = 0; i < _equippedPowerUps.Length; i++)
             {
@@ -1468,7 +1480,8 @@ namespace MamieCuisine.Gameplay
                         MaxUses = pu.RemainingUses,
                         IsActive = pu.RemainingUses > 0,
                         OnTap = () => OnPowerUpSlotTapped(slotIndex),
-                        EffectDescription = GetPowerUpDescription(pu.PowerUpType)
+                        EffectDescription = GetPowerUpDescription(pu.PowerUpType),
+                        BackgroundColor = Data.PowerUpTypeHelper.GetSlotBackgroundColor(pu.PowerUpType)
                     };
                 }
             }

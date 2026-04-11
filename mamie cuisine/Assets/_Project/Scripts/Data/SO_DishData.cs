@@ -27,6 +27,9 @@ namespace MamieCuisine.Data
         [Tooltip("City or region where the dish originates (e.g., Adjame, Bouake)")]
         public string cityName;
 
+        [Tooltip("Sprite displayed in the level info popup (photo or illustration of the dish)")]
+        public Sprite dishSprite;
+
         [Header("Recipe")]
         [Tooltip("Ingredient names required for this recipe (typically 3). Must match TileType enum names.")]
         public List<string> requiredIngredients = new List<string>();

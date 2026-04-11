@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Social;
 
 namespace MamieCuisine.UI
@@ -14,14 +16,14 @@ namespace MamieCuisine.UI
         [SerializeField] private GameObject _root;
 
         [Header("My Code")]
-        [SerializeField] private Text _myCodeText;
+        [SerializeField] private TextMeshProUGUI _myCodeText;
         [SerializeField] private Button _copyCodeButton;
-        [SerializeField] private Text _copyFeedbackText;
+        [SerializeField] private TextMeshProUGUI _copyFeedbackText;
 
         [Header("Add Friend")]
         [SerializeField] private InputField _codeInput;
         [SerializeField] private Button _addButton;
-        [SerializeField] private Text _statusText;
+        [SerializeField] private TextMeshProUGUI _statusText;
 
         [Header("Sharing")]
         [SerializeField] private Button _shareWhatsAppButton;

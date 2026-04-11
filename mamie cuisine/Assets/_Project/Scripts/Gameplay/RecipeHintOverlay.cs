@@ -14,9 +14,9 @@ namespace MamieCuisine.Gameplay
     public class RecipeHintOverlay : MonoBehaviour
     {
         [Header("Settings")]
-        [SerializeField] private float _scanInterval = 2.5f;
-        [SerializeField] private float _highlightDuration = 1.5f;
-        [SerializeField] private Color _hintColor = new Color(1f, 1f, 0.6f, 0.3f);
+        [SerializeField] private float _scanInterval = 8f;
+        [SerializeField] private float _highlightDuration = 1.2f;
+        [SerializeField] private Color _hintColor = new Color(1f, 1f, 0.8f, 0.15f);
         [SerializeField] private bool _hintEnabled = true;
 
         private GridController _gridController;
@@ -113,14 +113,14 @@ namespace MamieCuisine.Gameplay
                 }
             }
 
-            // Apply highlights to at most 4 tiles to avoid visual noise
+            // Apply highlights to at most 2 tiles to keep it subtle
             int count = _highlightedPositions.Count;
-            if (count > 4) count = 4;
+            if (count > 2) count = 2;
 
             for (int i = 0; i < count; i++)
             {
                 _singlePosArray[0] = _highlightedPositions[i];
-                _gridController.HighlightTiles(_singlePosArray, _highlightDuration);
+                _gridController.HighlightTiles(_singlePosArray, _highlightDuration, _hintColor);
             }
         }
 

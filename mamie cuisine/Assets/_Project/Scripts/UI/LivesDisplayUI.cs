@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using MamieCuisine.Core;
 using MamieCuisine.Utils;
 using MamieCuisine.Gameplay;
@@ -31,7 +32,7 @@ namespace MamieCuisine.UI
 
         [Header("Timer")]
         [SerializeField] [Tooltip("Text showing MM:SS until next life")]
-        private Text _timerText;
+        private TextMeshProUGUI _timerText;
 
         [Header("Debug")]
         [SerializeField] [Tooltip("Enable debug logging for this component")]

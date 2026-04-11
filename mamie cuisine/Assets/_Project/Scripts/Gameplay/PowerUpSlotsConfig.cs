@@ -47,6 +47,9 @@ namespace MamieCuisine.Gameplay
         /// Only used when Icon is null and this callback is set.
         /// </summary>
         public System.Action<int> OnEmptySlotTap;
+
+        /// <summary>Background color for this slot (distinct per power-up type).</summary>
+        public Color BackgroundColor;
     }
 
     /// <summary>

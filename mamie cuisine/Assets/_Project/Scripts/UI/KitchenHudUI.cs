@@ -31,8 +31,8 @@ namespace MamieCuisine.UI
         private GameObject _objectiveLabelGO;
 
         [Header("Score Display")]
-        [SerializeField] private Text _scoreText;
-        [SerializeField] private Text _multiplierText;
+        [SerializeField] private TextMeshProUGUI _scoreText;
+        [SerializeField] private TextMeshProUGUI _multiplierText;
 
         [Header("Cauris Display")]
         [SerializeField] private TextMeshProUGUI _caurisText;
@@ -330,7 +330,7 @@ namespace MamieCuisine.UI
         private static void SetTextOnGameObject(GameObject go, string text)
         {
             // Try legacy Text first
-            var legacyText = go.GetComponent<Text>();
+            var legacyText = go.GetComponent<TextMeshProUGUI>();
             if (legacyText != null)
             {
                 legacyText.text = text;

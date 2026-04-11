@@ -197,6 +197,52 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
+        /// Pre-destroy match highlight: flashes a bright "glow" on the tile with a
+        /// quick scale pop, then eases back to base state. Designed to read as a
+        /// luminous outline / pre-break telegraph before AnimateDestroy is called.
+        ///
+        /// Fire-and-forget — caller yields a WaitForSeconds(duration) then triggers destroy.
+        /// Only kills the scale tween (position tween is safe, e.g. if a late gravity
+        /// fall is still settling). Restores the original sprite color on completion.
+        /// </summary>
+        public Tween AnimateMatchHighlight(float duration)
+        {
+            _scaleTween?.Kill();
+            if (_spriteRenderer == null) return null;
+
+            SpriteRenderer sr = _spriteRenderer;
+            Color original = sr.color;
+            // Bright flash color: fully saturated white, fully opaque.
+            Color flash = new Color(1f, 1f, 1f, 1f);
+
+            transform.localScale = _baseScale;
+
+            float flashIn    = duration * 0.35f;
+            float hold       = duration * 0.25f;
+            float restore    = duration * 0.40f;
+            Vector3 peakScale = _baseScale * 1.18f;
+
+            Sequence seq = DOTween.Sequence();
+            // Flash to bright white + scale up
+            seq.Append(transform.DOScale(peakScale, flashIn).SetEase(Ease.OutQuad));
+            seq.Join(DOTween.To(() => sr.color, c => sr.color = c, flash, flashIn).SetEase(Ease.OutQuad));
+            // Hold the glow briefly (micropause feel)
+            seq.AppendInterval(hold);
+            // Settle back to base scale + original color (AnimateDestroy will overwrite immediately after)
+            seq.Append(transform.DOScale(_baseScale, restore).SetEase(Ease.InOutSine));
+            seq.Join(DOTween.To(() => sr.color, c => sr.color = c, original, restore).SetEase(Ease.InOutSine));
+
+            seq.OnKill(() =>
+            {
+                if (sr != null) sr.color = original;
+                transform.localScale = _baseScale;
+            });
+            seq.SetAutoKill(true);
+            _scaleTween = seq;
+            return seq;
+        }
+
+        /// <summary>
         /// Pulsing highlight animation for the given duration (Oeil de Mamie).
         /// Returns the Tween; fire-and-forget.
         /// </summary>
@@ -209,11 +255,11 @@ namespace MamieCuisine.Gameplay
             transform.localScale = _baseScale;
             SpriteRenderer sr = _spriteRenderer;
 
-            float halfPulse = 0.125f;
+            float halfPulse = 0.35f;
             int loops = Mathf.Max(1, Mathf.RoundToInt(duration / (halfPulse * 2f)));
 
             Sequence seq = DOTween.Sequence();
-            seq.Append(transform.DOScale(_baseScale * 1.15f, halfPulse).SetEase(Ease.InOutSine));
+            seq.Append(transform.DOScale(_baseScale * 1.05f, halfPulse).SetEase(Ease.InOutSine));
             seq.Append(transform.DOScale(_baseScale,          halfPulse).SetEase(Ease.InOutSine));
             seq.Join(DOTween.To(() => sr.color, c => sr.color = c, highlightColor, halfPulse).SetEase(Ease.InOutSine));
             seq.SetLoops(loops, LoopType.Restart);

@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
 
@@ -21,7 +23,7 @@ namespace MamieCuisine.UI
         [SerializeField] private RecipePageUI _recipePagePrefab;
 
         [Header("Progress")]
-        [SerializeField] private Text _collectionCounterText;
+        [SerializeField] private TextMeshProUGUI _collectionCounterText;
 
         [Header("Navigation")]
         [SerializeField] private Button _backButton;

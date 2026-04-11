@@ -1,6 +1,8 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using MamieCuisine.Utils;
 using MamieCuisine.Core;
 
 namespace MamieCuisine.UI
@@ -21,13 +23,13 @@ namespace MamieCuisine.UI
 
         [Header("Maggi Bonus")]
         [SerializeField] private GameObject _maggiBadge;
-        [SerializeField] private Text _maggiLabel;
+        [SerializeField] private TextMeshProUGUI _maggiLabel;
         [SerializeField] private Color _maggiColor = new Color(1f, 0.843f, 0f); // Gold
 
         [Header("Piment Bonus")]
         [SerializeField] private GameObject _pimentBadge;
-        [SerializeField] private Text _pimentLabel;
-        [SerializeField] private Text _pimentTimerText;
+        [SerializeField] private TextMeshProUGUI _pimentLabel;
+        [SerializeField] private TextMeshProUGUI _pimentTimerText;
         [SerializeField] private Image _pimentFillBar;
         [SerializeField] private Color _pimentColor = new Color(1f, 0.271f, 0f); // Hot red-orange
 
@@ -36,10 +38,10 @@ namespace MamieCuisine.UI
         private GameObject _legendaryBadge;
 
         [SerializeField] [Tooltip("Label showing legendary name")]
-        private Text _legendaryLabel;
+        private TextMeshProUGUI _legendaryLabel;
 
         [SerializeField] [Tooltip("Timer text for legendary duration countdown")]
-        private Text _legendaryTimerText;
+        private TextMeshProUGUI _legendaryTimerText;
 
         [SerializeField] [Tooltip("Fill bar showing remaining legendary duration")]
         private Image _legendaryFillBar;

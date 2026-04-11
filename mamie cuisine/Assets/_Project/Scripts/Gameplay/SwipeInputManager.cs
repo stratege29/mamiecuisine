@@ -33,6 +33,15 @@ namespace MamieCuisine.Gameplay
         /// <summary>When true, input is ignored (e.g., during animations).</summary>
         public bool IsLocked { get; set; }
 
+        /// <summary>
+        /// Cancels any in-progress drag. Called when input is locked (e.g. pause)
+        /// so that a stale drag does not block future swipes on resume.
+        /// </summary>
+        public void ResetDragState()
+        {
+            _isDragging = false;
+        }
+
         public void Initialize(GridView gridView)
         {
             _gridView = gridView;
