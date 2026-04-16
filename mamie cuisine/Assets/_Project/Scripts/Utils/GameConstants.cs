@@ -30,19 +30,25 @@ namespace MamieCuisine.Utils
         public const int KITCHEN_TOTAL_CELLS = KITCHEN_ROWS * KITCHEN_COLS;
 
         /// <summary>Default cell size in world units for both market and kitchen grids.</summary>
-        public const float GRID_CELL_SIZE = 0.8f;
+        public const float GRID_CELL_SIZE = 0.95f;
 
         /// <summary>Spacing between cells in world units. Lower = more compact grid.</summary>
         public const float GRID_CELL_SPACING = 0.02f;
 
         /// <summary>Vertical padding above grid for HUD elements (header, recipe panel).</summary>
-        public const float GRID_CAMERA_PADDING_VERTICAL = 2f;
+        public const float GRID_CAMERA_PADDING_VERTICAL = 1.4f;
 
         /// <summary>Horizontal padding beside the grid.</summary>
         public const float GRID_CAMERA_PADDING_HORIZONTAL = 0.4f;
 
         /// <summary>Minimum orthographic camera size to prevent excessive zoom on any device.</summary>
-        public const float GRID_CAMERA_MIN_SIZE = 5.8f;
+        public const float GRID_CAMERA_MIN_SIZE = 5.4f;
+
+        /// <summary>How much of a cell the ingredient sprite fills (0-1). Higher = bigger sprites.</summary>
+        public const float TILE_SPRITE_FILL_FACTOR = 0.92f;
+
+        /// <summary>Extra margin around grid for background sprite (world units).</summary>
+        public const float GRID_BACKGROUND_MARGIN = 0.3f;
 
         #endregion
 

@@ -145,6 +145,9 @@ namespace MamieCuisine.Editor
             }
             else preservedCount++;
 
+            // Wire background sprites on all GridControllers (always, even if sections were preserved)
+            WireBackgroundSprites(marketSection, kitchenSection, mamieSection);
+
             // Wire all LevelFlowManager references (always)
             WireLevelFlowManager(levelFlowManagerObj, marketSection, kitchenSection,
                 marketGameManager, kitchenGameManager, resultsSection,
@@ -285,7 +288,7 @@ namespace MamieCuisine.Editor
             camera.orthographic = true;
             camera.orthographicSize = 6f; // For level play flow
             camera.transform.position = new Vector3(0, 0, -10);
-            camera.backgroundColor = new Color(0.15f, 0.1f, 0.05f);
+            camera.backgroundColor = new Color(0.93f, 0.87f, 0.78f); // Warm beige fallback
 
             Debug.Log("[LevelPlay] Camera configured (orthographic, size=6)");
         }
@@ -335,7 +338,7 @@ namespace MamieCuisine.Editor
             if (rowsProp != null) rowsProp.intValue = 8;
 
             var cellSizeProp = gridSO.FindProperty("_cellSize");
-            if (cellSizeProp != null) cellSizeProp.floatValue = 0.8f;
+            if (cellSizeProp != null) cellSizeProp.floatValue = MamieCuisine.Utils.GameConstants.GRID_CELL_SIZE;
 
             var cellSpacingProp = gridSO.FindProperty("_cellSpacing");
             if (cellSpacingProp != null) cellSpacingProp.floatValue = 0.05f;
@@ -351,6 +354,13 @@ namespace MamieCuisine.Editor
                 spriteConfigProp.objectReferenceValue = spriteConfigAsset;
             var kitchenModeProp = gridSO.FindProperty("_isKitchenMode");
             if (kitchenModeProp != null) kitchenModeProp.boolValue = false;
+
+            // Wire background sprite (market)
+            var marketBgSprite = AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/_Project/Sprites/Tiles/Backgrounds/Background_Marche.png");
+            var bgSpriteProp = gridSO.FindProperty("_backgroundSprite");
+            if (bgSpriteProp != null && marketBgSprite != null)
+                bgSpriteProp.objectReferenceValue = marketBgSprite;
 
             gridSO.ApplyModifiedPropertiesWithoutUndo();
 
@@ -751,7 +761,7 @@ namespace MamieCuisine.Editor
             if (rowsProp != null) rowsProp.intValue = 7;
 
             var cellSizeProp = gridSO.FindProperty("_cellSize");
-            if (cellSizeProp != null) cellSizeProp.floatValue = 0.8f;
+            if (cellSizeProp != null) cellSizeProp.floatValue = MamieCuisine.Utils.GameConstants.GRID_CELL_SIZE;
 
             var cellSpacingProp = gridSO.FindProperty("_cellSpacing");
             if (cellSpacingProp != null) cellSpacingProp.floatValue = 0.05f;
@@ -767,6 +777,13 @@ namespace MamieCuisine.Editor
                 spriteConfigProp.objectReferenceValue = spriteConfigAsset;
             var kitchenModeProp = gridSO.FindProperty("_isKitchenMode");
             if (kitchenModeProp != null) kitchenModeProp.boolValue = true;
+
+            // Wire background sprite (kitchen)
+            var kitchenBgSprite = AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/_Project/Sprites/Tiles/Backgrounds/Background_Cuisine.png");
+            var bgSpriteProp = gridSO.FindProperty("_backgroundSprite");
+            if (bgSpriteProp != null && kitchenBgSprite != null)
+                bgSpriteProp.objectReferenceValue = kitchenBgSprite;
 
             gridSO.ApplyModifiedPropertiesWithoutUndo();
 
@@ -1347,7 +1364,7 @@ namespace MamieCuisine.Editor
             if (rowsProp != null) rowsProp.intValue = 7;
 
             var cellSizeProp = gridSO.FindProperty("_cellSize");
-            if (cellSizeProp != null) cellSizeProp.floatValue = 0.8f;
+            if (cellSizeProp != null) cellSizeProp.floatValue = MamieCuisine.Utils.GameConstants.GRID_CELL_SIZE;
 
             var cellSpacingProp = gridSO.FindProperty("_cellSpacing");
             if (cellSpacingProp != null) cellSpacingProp.floatValue = 0.05f;
@@ -1363,6 +1380,13 @@ namespace MamieCuisine.Editor
                 spriteConfigProp.objectReferenceValue = spriteConfigAsset;
             var kitchenModeProp = gridSO.FindProperty("_isKitchenMode");
             if (kitchenModeProp != null) kitchenModeProp.boolValue = true;
+
+            // Wire background sprite (mamie uses kitchen background)
+            var mamieBgSprite = AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/_Project/Sprites/Tiles/Backgrounds/Background_Cuisine.png");
+            var bgSpriteProp = gridSO.FindProperty("_backgroundSprite");
+            if (bgSpriteProp != null && mamieBgSprite != null)
+                bgSpriteProp.objectReferenceValue = mamieBgSprite;
 
             gridSO.ApplyModifiedPropertiesWithoutUndo();
 
@@ -1823,6 +1847,42 @@ namespace MamieCuisine.Editor
         // =============================================
         // Wire LevelFlowManager
         // =============================================
+
+        private static void WireBackgroundSprites(GameObject marketSection, GameObject kitchenSection, GameObject mamieSection)
+        {
+            var marketBg = AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/_Project/Sprites/Tiles/Backgrounds/Background_Marche.png");
+            var kitchenBg = AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/_Project/Sprites/Tiles/Backgrounds/Background_Cuisine.png");
+
+            void WireGrid(GameObject section, string gridName, Sprite bgSprite)
+            {
+                if (section == null || bgSprite == null) return;
+                var gridObj = section.transform.Find(gridName);
+                if (gridObj == null) return;
+                var gc = gridObj.GetComponent<GridController>();
+                if (gc == null) return;
+                var so = new SerializedObject(gc);
+
+                // Background sprite
+                var prop = so.FindProperty("_backgroundSprite");
+                if (prop != null)
+                    prop.objectReferenceValue = bgSprite;
+
+                // Sync cell size with GameConstants
+                var cellSizeProp = so.FindProperty("_cellSize");
+                if (cellSizeProp != null)
+                    cellSizeProp.floatValue = MamieCuisine.Utils.GameConstants.GRID_CELL_SIZE;
+
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(gc);
+                Debug.Log($"[LevelPlay] Wired background + cellSize on {gridName}");
+            }
+
+            WireGrid(marketSection, "MarketGrid", marketBg);
+            WireGrid(kitchenSection, "KitchenGrid", kitchenBg);
+            WireGrid(mamieSection, "MamieGrid", kitchenBg);
+        }
 
         private static void WireLevelFlowManager(
             GameObject levelFlowManager,

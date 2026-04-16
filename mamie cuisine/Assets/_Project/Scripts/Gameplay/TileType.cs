@@ -376,15 +376,14 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Returns the sprite key for a given TileType, depending on game phase.
-        /// Market phase uses Raw sprites, Kitchen phase uses Cooked sprites.
-        /// Fillers and Specials use the same key in both phases.
-        /// Returns null for types without sprites (Obstacle, Adjovan, None).
+        /// Returns the sprite key for a given TileType.
+        /// All ingredients, fillers, and specials use the display name as key.
+        /// Returns null for types without sprites (Obstacle, None).
         /// </summary>
         public static string GetSpriteKey(TileType type, bool isKitchen)
         {
-            if (IsIngredient(type))
-                return isKitchen ? $"{ToDisplayName(type)}_Cooked" : $"{ToDisplayName(type)}_Raw";
+            if (IsIngredient(type) || IsLegendary(type))
+                return ToDisplayName(type);
             if (IsFiller(type))
                 return ToDisplayName(type);
             if (IsSpecial(type))
@@ -393,13 +392,13 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Returns the raw sprite key for a given TileType.
-        /// Used to look up sprites in SO_TileSpriteConfig for the Market phase.
+        /// Returns the sprite key for a given TileType.
+        /// Used to look up sprites in SO_TileSpriteConfig.
         /// </summary>
         public static string GetRawSpriteKey(TileType type)
         {
-            if (IsIngredient(type))
-                return $"{ToDisplayName(type)}_Raw";
+            if (IsIngredient(type) || IsLegendary(type))
+                return ToDisplayName(type);
             return null;
         }
     }

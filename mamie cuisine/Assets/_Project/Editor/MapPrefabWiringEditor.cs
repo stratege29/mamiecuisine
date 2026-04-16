@@ -536,15 +536,27 @@ namespace MamieCuisine.Editor
             var cityNameGO = MakeTMPText(cityBgGO.transform, "CityName",
                 "Divo", 22, COL_DARK_BROWN);
 
+            // ── Dish image (below city) ──
+            var dishImgGO = new GameObject("DishImage");
+            dishImgGO.transform.SetParent(popupGO.transform, false);
+            var dishImgRect = dishImgGO.AddComponent<RectTransform>();
+            dishImgRect.anchorMin = new Vector2(0.20f, 0.55f);
+            dishImgRect.anchorMax = new Vector2(0.80f, 0.82f);
+            dishImgRect.offsetMin = Vector2.zero;
+            dishImgRect.offsetMax = Vector2.zero;
+            var dishImg = dishImgGO.AddComponent<Image>();
+            dishImg.color = new Color(0.9f, 0.8f, 0.6f, 1f); // placeholder
+            dishImg.preserveAspect = true;
+
             // ── "INGREDIENTS PRINCIPAUX" label ──
             var ingredLabelGO = MakeTMPText(popupGO.transform, "IngredientsLabel",
                 "INGREDIENTS PRINCIPAUX", 18, COL_DARK_BROWN,
-                new Vector2(0.05f, 0.78f), new Vector2(0.95f, 0.85f));
+                new Vector2(0.05f, 0.38f), new Vector2(0.95f, 0.44f));
 
             // ── 3 Ingredient slots (icon + label each) ──
             var ingredContainerGO = MakePanel(popupGO.transform, "IngredientsContainer",
                 new Color(0.92f, 0.90f, 0.85f, 0.8f),
-                new Vector2(0.10f, 0.64f), new Vector2(0.90f, 0.79f),
+                new Vector2(0.05f, 0.22f), new Vector2(0.95f, 0.38f),
                 Vector2.zero, Vector2.zero);
             SetAnchorsStretched(ingredContainerGO);
 
@@ -565,6 +577,7 @@ namespace MamieCuisine.Editor
                 iconRect.offsetMax = Vector2.zero;
                 ingredIcons[i] = iconGO.AddComponent<Image>();
                 ingredIcons[i].color = new Color(0.85f, 0.75f, 0.60f, 1f); // placeholder tan
+                ingredIcons[i].preserveAspect = true;
 
                 // Ingredient label
                 ingredLabelGOs[i] = MakeTMPText(ingredContainerGO.transform, $"IngredientLabel{i}",
@@ -572,70 +585,24 @@ namespace MamieCuisine.Editor
                     new Vector2(xStart, 0.0f), new Vector2(xEnd, 0.30f));
             }
 
-            // ── Dish image (center) ──
-            var dishImgGO = new GameObject("DishImage");
-            dishImgGO.transform.SetParent(popupGO.transform, false);
-            var dishImgRect = dishImgGO.AddComponent<RectTransform>();
-            dishImgRect.anchorMin = new Vector2(0.25f, 0.38f);
-            dishImgRect.anchorMax = new Vector2(0.75f, 0.64f);
-            dishImgRect.offsetMin = Vector2.zero;
-            dishImgRect.offsetMax = Vector2.zero;
-            var dishImg = dishImgGO.AddComponent<Image>();
-            dishImg.color = new Color(0.9f, 0.8f, 0.6f, 1f); // placeholder
-
-            // ── Mamie portrait + speech (bottom-left) ──
-            var mamieContainerGO = new GameObject("MamieContainer");
-            mamieContainerGO.transform.SetParent(popupGO.transform, false);
-            var mamieContRect = mamieContainerGO.AddComponent<RectTransform>();
-            mamieContRect.anchorMin = new Vector2(0.03f, 0.22f);
-            mamieContRect.anchorMax = new Vector2(0.50f, 0.40f);
-            mamieContRect.offsetMin = Vector2.zero;
-            mamieContRect.offsetMax = Vector2.zero;
-
-            // Portrait
-            var portraitGO = new GameObject("MamiePortrait");
-            portraitGO.transform.SetParent(mamieContainerGO.transform, false);
-            var portraitRect = portraitGO.AddComponent<RectTransform>();
-            portraitRect.anchorMin = new Vector2(0f, 0f);
-            portraitRect.anchorMax = new Vector2(0.30f, 1f);
-            portraitRect.offsetMin = Vector2.zero;
-            portraitRect.offsetMax = Vector2.zero;
-            var portraitImg = portraitGO.AddComponent<Image>();
-            portraitImg.color = new Color(0.8f, 0.7f, 0.5f, 1f); // placeholder
-
-            // Speech text
-            var speechGO = MakeTMPText(mamieContainerGO.transform, "MamieSpeech",
-                "Mamie Cuisine:\n\"Collecte tout pour\nle chef-d'oeuvre!\"", 13, COL_DARK_BROWN,
-                new Vector2(0.32f, 0f), new Vector2(1f, 1f));
-
-            // ── Budget marche (bottom-right) ──
-            var budgetContGO = MakePanel(popupGO.transform, "BudgetContainer",
-                new Color(1f, 0.92f, 0.65f, 1f),
-                new Vector2(0.55f, 0.25f), new Vector2(0.95f, 0.38f),
-                Vector2.zero, Vector2.zero);
-            SetAnchorsStretched(budgetContGO);
-
-            var budgetLabelGO = MakeTMPText(budgetContGO.transform, "BudgetLabel",
-                "BUDGET MARCHE", 14, COL_DARK_BROWN,
-                new Vector2(0.05f, 0.50f), new Vector2(0.95f, 0.95f));
-
-            var budgetValueGO = MakeTMPText(budgetContGO.transform, "BudgetValue",
-                "500 Cauris", 18, COL_DARK_BROWN,
-                new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.55f));
-
-            // ── Stars (3, centered) ──
+            // ── Stars (3, between ingredients and play button) ──
             Image[] popupStars = new Image[3];
+            var starSprite = AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/_Project/Art/UI/GameplayOverlay/star_placeholder.png");
             for (int i = 0; i < 3; i++)
             {
                 var starGO = new GameObject($"Star{i}");
                 starGO.transform.SetParent(popupGO.transform, false);
                 var starRect = starGO.AddComponent<RectTransform>();
-                starRect.anchorMin = new Vector2(0.28f + i * 0.14f, 0.13f);
-                starRect.anchorMax = new Vector2(0.40f + i * 0.14f, 0.24f);
+                starRect.anchorMin = new Vector2(0.28f + i * 0.16f, 0.13f);
+                starRect.anchorMax = new Vector2(0.40f + i * 0.16f, 0.21f);
                 starRect.offsetMin = Vector2.zero;
                 starRect.offsetMax = Vector2.zero;
                 popupStars[i] = starGO.AddComponent<Image>();
                 popupStars[i].color = COL_STAR;
+                popupStars[i].preserveAspect = true;
+                if (starSprite != null)
+                    popupStars[i].sprite = starSprite;
             }
 
             // ── "Commencer" button (bottom) ──
@@ -672,12 +639,9 @@ namespace MamieCuisine.Editor
                 // TMP texts
                 WireTMPField(so, "_dishNameText", dishNameGO);
                 WireTMPField(so, "_cityNameText", cityNameGO);
-                WireTMPField(so, "_budgetText", budgetValueGO);
-                WireTMPField(so, "_mamieSpeechText", speechGO);
 
                 // Images
                 WireField(so, "_dishImage", dishImg);
-                WireField(so, "_mamiePortrait", portraitImg);
 
                 // Buttons
                 WireField(so, "_playButton", playBtn);

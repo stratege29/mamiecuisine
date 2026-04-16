@@ -16,8 +16,10 @@ namespace MamieCuisine.Gameplay
     public class TileView : MonoBehaviour
     {
         private SpriteRenderer _spriteRenderer;
+        private SpriteRenderer _backgroundRenderer;
         private Tile _tileData;
         private static Sprite _defaultSprite;
+        private static Sprite _tileBgSprite;
         private Vector3 _baseScale = Vector3.one;
 
         // Separate tween handles to avoid cross-killing position vs scale.
@@ -51,6 +53,20 @@ namespace MamieCuisine.Gameplay
         {
             _spriteRenderer = GetComponent<SpriteRenderer>();
             _mpb = new MaterialPropertyBlock();
+            EnsureBackground();
+        }
+
+        private void EnsureBackground()
+        {
+            if (_backgroundRenderer != null) return;
+
+            var bgObj = new GameObject("TileBG");
+            bgObj.transform.SetParent(transform, false);
+            bgObj.transform.localPosition = new Vector3(0f, 0f, 0.01f); // slightly behind
+            _backgroundRenderer = bgObj.AddComponent<SpriteRenderer>();
+            _backgroundRenderer.sprite = GetTileBgSprite();
+            _backgroundRenderer.color = new Color(1f, 1f, 1f, 0.55f);
+            _backgroundRenderer.sortingOrder = _spriteRenderer.sortingOrder - 1;
         }
 
         /// <summary>
@@ -68,15 +84,23 @@ namespace MamieCuisine.Gameplay
 
             _tileData = tileData;
             EnsureSprite();
+            EnsureBackground();
 
             _spriteRenderer.color = color;
             _spriteRenderer.enabled = true;
 
             // Scale sprite to fit cell (default sprite is 1x1 unit)
             float spriteSize = _spriteRenderer.sprite.bounds.size.x;
-            float scale = (cellSize * 0.85f) / spriteSize;
+            float scale = (cellSize * GameConstants.TILE_SPRITE_FILL_FACTOR) / spriteSize;
             _baseScale = Vector3.one * scale;
             transform.localScale = _baseScale;
+
+            // Show and scale background to cover the full cell
+            if (_backgroundRenderer != null)
+            {
+                _backgroundRenderer.enabled = true;
+                UpdateBackgroundScale(scale);
+            }
         }
 
         /// <summary>Sets the SpriteRenderer color.</summary>
@@ -108,6 +132,23 @@ namespace MamieCuisine.Gameplay
         {
             _baseScale = Vector3.one * scale;
             transform.localScale = _baseScale;
+            UpdateBackgroundScale(scale);
+        }
+
+        /// <summary>
+        /// Recalculates background child scale so it covers the full cell
+        /// regardless of the parent tile scale.
+        /// </summary>
+        private void UpdateBackgroundScale(float parentScale)
+        {
+            if (_backgroundRenderer == null || parentScale < 0.001f) return;
+            float bgSpriteSize = _backgroundRenderer.sprite.bounds.size.x;
+            // We want the bg to be ~cellSize in world units.
+            // World size of bg = parentScale * bgLocalScale * bgSpriteSize
+            // So bgLocalScale = cellSize / (parentScale * bgSpriteSize)
+            float cellSize = GameConstants.GRID_CELL_SIZE;
+            float bgScale = cellSize / (parentScale * bgSpriteSize);
+            _backgroundRenderer.transform.localScale = Vector3.one * bgScale;
         }
 
         // -----------------------------------------------------------------------
@@ -284,6 +325,8 @@ namespace MamieCuisine.Gameplay
             DOTween.Kill(transform, false);
             _tileData = null;
             transform.localScale = Vector3.zero; // hidden until re-initialized
+            if (_backgroundRenderer != null)
+                _backgroundRenderer.enabled = false;
             if (_spriteRenderer != null)
             {
                 _spriteRenderer.color = Color.white;
@@ -470,6 +513,49 @@ namespace MamieCuisine.Gameplay
             _defaultSprite = Sprite.Create(tex, new Rect(0, 0, 32, 32), Vector2.one * 0.5f, 32f);
             _defaultSprite.name = "DefaultTileSprite";
             return _defaultSprite;
+        }
+
+        /// <summary>
+        /// Creates a rounded square sprite for tile backgrounds.
+        /// Cached statically so it's only created once.
+        /// </summary>
+        private static Sprite GetTileBgSprite()
+        {
+            if (_tileBgSprite != null) return _tileBgSprite;
+
+            const int size = 64;
+            const int radius = 10;
+            var tex = new Texture2D(size, size);
+            var pixels = new Color[size * size];
+
+            for (int x = 0; x < size; x++)
+            {
+                for (int y = 0; y < size; y++)
+                {
+                    // Check if pixel is inside rounded rectangle
+                    bool inside = true;
+
+                    // Check corners
+                    if (x < radius && y < radius)
+                        inside = (x - radius) * (x - radius) + (y - radius) * (y - radius) <= radius * radius;
+                    else if (x >= size - radius && y < radius)
+                        inside = (x - (size - 1 - radius)) * (x - (size - 1 - radius)) + (y - radius) * (y - radius) <= radius * radius;
+                    else if (x < radius && y >= size - radius)
+                        inside = (x - radius) * (x - radius) + (y - (size - 1 - radius)) * (y - (size - 1 - radius)) <= radius * radius;
+                    else if (x >= size - radius && y >= size - radius)
+                        inside = (x - (size - 1 - radius)) * (x - (size - 1 - radius)) + (y - (size - 1 - radius)) * (y - (size - 1 - radius)) <= radius * radius;
+
+                    pixels[y * size + x] = inside ? Color.white : Color.clear;
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.filterMode = FilterMode.Bilinear;
+            tex.Apply();
+
+            _tileBgSprite = Sprite.Create(tex, new Rect(0, 0, size, size), Vector2.one * 0.5f, size);
+            _tileBgSprite.name = "TileBgRoundedSquare";
+            return _tileBgSprite;
         }
     }
 }

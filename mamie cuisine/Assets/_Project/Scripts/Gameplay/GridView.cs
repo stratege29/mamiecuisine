@@ -186,7 +186,7 @@ namespace MamieCuisine.Gameplay
                 view.SetSprite(GetCaisseSprite());
                 view.SetColor(Color.white);
                 float caisseSize = GetCaisseSprite().bounds.size.x;
-                float caisseScale = (_cellSize * 0.85f) / caisseSize;
+                float caisseScale = (_cellSize * GameConstants.TILE_SPRITE_FILL_FACTOR) / caisseSize;
                 view.SetScale(caisseScale);
                 return;
             }
@@ -206,7 +206,7 @@ namespace MamieCuisine.Gameplay
                 // SetScale() updates TileView._baseScale so all juice methods
                 // reference the correct scale for this sprite.
                 float spriteSize = Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y);
-                float scale = (_cellSize * 0.85f) / spriteSize;
+                float scale = (_cellSize * GameConstants.TILE_SPRITE_FILL_FACTOR) / spriteSize;
                 view.SetScale(scale);
             }
             else
@@ -217,7 +217,7 @@ namespace MamieCuisine.Gameplay
                 // sees Tomate but the data says Aubergine.
                 view.SetSprite(null);
                 view.SetColor(TileTypeHelper.GetColorForType(type));
-                view.SetScale((_cellSize * 0.85f) / 1f);
+                view.SetScale((_cellSize * GameConstants.TILE_SPRITE_FILL_FACTOR) / 1f);
             }
         }
 

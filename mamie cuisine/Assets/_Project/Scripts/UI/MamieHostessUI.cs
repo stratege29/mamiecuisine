@@ -183,39 +183,8 @@ namespace MamieCuisine.UI
                 _mamieNameText.alignment = TextAlignmentOptions.Center;
             }
 
-            // --- Dialogue text: force into bubble at runtime ---
-            if (_dialogueText != null && _dialogueBubbleImage != null)
-            {
-                var bubbleT = _dialogueBubbleImage.transform;
-                if (_dialogueText.transform.parent != bubbleT)
-                {
-                    Debug.Log($"[MamieHostessUI] Reparenting _dialogueText from '{_dialogueText.transform.parent?.name}' into DialogueBubble");
-                    _dialogueText.transform.SetParent(bubbleT, false);
-                }
-                _dialogueText.transform.SetAsLastSibling();
-            }
-
-            if (_dialogueText != null)
-            {
-                var rt = _dialogueText.rectTransform;
-                rt.anchorMin = Vector2.zero;
-                rt.anchorMax = Vector2.one;
-                rt.pivot     = new Vector2(0.5f, 0.5f);
-                rt.offsetMin = new Vector2(28f, 48f);
-                rt.offsetMax = new Vector2(-28f, -12f);
-
-                _dialogueText.enableAutoSizing = true;
-                _dialogueText.fontSizeMin      = 24f;
-                _dialogueText.fontSizeMax       = 38f;
-                _dialogueText.fontStyle        = FontStyles.Bold;
-                _dialogueText.alignment        = TextAlignmentOptions.TopLeft;
-                _dialogueText.color            = DialogueTextColor;
-                _dialogueText.alpha            = 1f;
-                _dialogueText.textWrappingMode = TextWrappingModes.Normal;
-                _dialogueText.overflowMode     = TextOverflowModes.Truncate;
-                _dialogueText.raycastTarget    = false;
-                TrySetOutline(_dialogueText, 0f);
-            }
+            // Dialogue text positioning is now handled by ForceDialogueTextIntoBubble()
+            // which runs at the start of every ShowScreen() call.
 
             // --- TapToContinue: force into bubble at runtime ---
             if (_tapToContinueIndicator != null && _dialogueBubbleImage != null)
@@ -242,6 +211,127 @@ namespace MamieCuisine.UI
                 _mamieContainerDefaultPos = _mamieContainer.anchoredPosition;
                 _mamieContainerPosCapured = true;
             }
+        }
+
+        /// <summary>
+        /// Nuclear fix: finds or creates the dialogue TMP directly inside the
+        /// DialogueBubble, bypassing any stale serialized references.
+        /// Also fixes the bubble's own anchors to match the intended layout.
+        /// Called every ShowScreen to guarantee correct positioning.
+        /// </summary>
+        private void ForceDialogueTextIntoBubble()
+        {
+            // --- Step 1: find the bubble transform ---
+            Transform bubbleT = null;
+            if (_dialogueBubbleImage != null)
+            {
+                bubbleT = _dialogueBubbleImage.transform;
+            }
+            else
+            {
+                var root = _hostessPanel != null ? _hostessPanel.transform : transform;
+                var found = root.Find("DialogueBubble");
+                if (found != null)
+                {
+                    _dialogueBubbleImage = found.GetComponent<Image>();
+                    bubbleT = found;
+                }
+            }
+            if (bubbleT == null) return;
+
+            // --- Step 2: find or create DialogueText TMP inside bubble ---
+            TextMeshProUGUI dialogueTMP = null;
+            for (int i = 0; i < bubbleT.childCount; i++)
+            {
+                var child = bubbleT.GetChild(i);
+                var tmp = child.GetComponent<TextMeshProUGUI>();
+                if (tmp != null && child.name.Contains("Dialogue"))
+                {
+                    dialogueTMP = tmp;
+                    break;
+                }
+            }
+            if (dialogueTMP == null)
+            {
+                var go = new GameObject("DialogueText_Runtime");
+                go.transform.SetParent(bubbleT, false);
+                go.layer = 5;
+                dialogueTMP = go.AddComponent<TextMeshProUGUI>();
+            }
+            _dialogueText = dialogueTMP;
+
+            if (_dialogueText.transform.parent != bubbleT)
+                _dialogueText.transform.SetParent(bubbleT, false);
+            _dialogueText.transform.SetAsLastSibling();
+
+            // --- Step 3: text styling ---
+            _dialogueText.enableAutoSizing  = true;
+            _dialogueText.fontSizeMin       = 22f;
+            _dialogueText.fontSizeMax       = 36f;
+            _dialogueText.fontStyle         = FontStyles.Bold;
+            _dialogueText.alignment         = TextAlignmentOptions.TopLeft;
+            _dialogueText.color             = DialogueTextColor;
+            _dialogueText.alpha             = 1f;
+            _dialogueText.textWrappingMode  = TextWrappingModes.Normal;
+            _dialogueText.overflowMode      = TextOverflowModes.Truncate;
+            _dialogueText.raycastTarget     = false;
+
+            // --- Step 4: measure text height and size bubble to fit ---
+            var bubbleRT = bubbleT.GetComponent<RectTransform>();
+            var parentRT = _hostessPanel != null
+                ? _hostessPanel.GetComponent<RectTransform>()
+                : bubbleRT.parent as RectTransform;
+            float parentHeight = parentRT != null ? parentRT.rect.height : 1920f;
+            float parentWidth  = parentRT != null ? parentRT.rect.width  : 1080f;
+
+            float hPad = 32f;   // horizontal padding inside bubble
+            float vPad = 24f;   // vertical padding inside bubble
+            float tapH = 48f;   // space for "Touche pour continuer"
+            float sideMargin = 40f; // left+right margin from screen edges
+            float availWidth = parentWidth - sideMargin * 2 - hPad * 2;
+
+            // Temporarily set full text to measure (use max font size for measurement)
+            _dialogueText.enableAutoSizing = false;
+            _dialogueText.fontSize = 36f;
+            _dialogueText.text = _fullText ?? "";
+            var preferred = _dialogueText.GetPreferredValues(_dialogueText.text, availWidth, 0f);
+            float neededTextH = preferred.y;
+            float bubbleH = neededTextH + vPad * 2 + tapH;
+
+            // Re-enable auto-sizing after measurement
+            _dialogueText.enableAutoSizing = true;
+            _dialogueText.fontSizeMin = 22f;
+            _dialogueText.fontSizeMax = 36f;
+
+            // Clamp bubble height — generous max to fit longer dialogues
+            float minH = 200f;
+            float maxH = parentHeight * 0.30f;
+            bubbleH = Mathf.Clamp(bubbleH, minH, maxH);
+
+            // Position bubble: anchored at bottom with comfortable margin
+            float bottomMargin = 40f;
+            float anchorBot = bottomMargin / parentHeight;
+            float anchorTop = (bottomMargin + bubbleH) / parentHeight;
+
+            bubbleRT.anchorMin = new Vector2(0f, anchorBot);
+            bubbleRT.anchorMax = new Vector2(1f, anchorTop);
+            bubbleRT.offsetMin = new Vector2(sideMargin, 0f);
+            bubbleRT.offsetMax = new Vector2(-sideMargin, 0f);
+
+            // --- Step 5: position text inside bubble (fill bubble with padding) ---
+            var rt = _dialogueText.rectTransform;
+            rt.localRotation = Quaternion.identity;
+            rt.localScale    = Vector3.one;
+            rt.anchorMin     = Vector2.zero;
+            rt.anchorMax     = Vector2.one;
+            rt.pivot         = new Vector2(0.5f, 0.5f);
+            rt.offsetMin     = new Vector2(hPad, tapH);      // left, bottom (above tap indicator)
+            rt.offsetMax     = new Vector2(-hPad, -vPad);    // right, top
+
+            // Clear text (TypeText will fill it character by character)
+            _dialogueText.text = "";
+
+            Canvas.ForceUpdateCanvases();
         }
 
         private static void TrySetOutline(TMP_Text tmp, float width)
@@ -280,12 +370,14 @@ namespace MamieCuisine.UI
                 tmp.raycastTarget   = false;
 
                 // Re-wire by GameObject name (matches the names used in the scene prefab).
+                // Only overwrite if the field is currently null to avoid
+                // replacing a valid serialized TMP reference with a legacy upgrade.
                 var lower = goName.ToLowerInvariant();
-                if (lower.Contains("dialogue") || lower.Contains("message"))
+                if (_dialogueText == null && (lower.Contains("dialogue") || lower.Contains("message")))
                     _dialogueText = tmp;
-                else if (lower.Contains("name"))
+                else if (_mamieNameText == null && lower.Contains("name"))
                     _mamieNameText = tmp;
-                else if (lower.Contains("context") || lower.Contains("dish"))
+                else if (_contextText == null && (lower.Contains("context") || lower.Contains("dish")))
                     _contextText = tmp;
             }
         }
@@ -566,51 +658,22 @@ namespace MamieCuisine.UI
                 return;
             }
 
-            // SAFETY NET: if _dialogueText is still null, find it NOW
-            if (_dialogueText == null)
-            {
-                Debug.LogWarning("[MamieHostessUI] _dialogueText null at ShowScreen! Force-finding...");
-                var root = _hostessPanel != null ? _hostessPanel.transform : transform;
-                var allTMP = root.GetComponentsInChildren<TextMeshProUGUI>(true);
-                foreach (var tmp in allTMP)
-                {
-                    var n = tmp.gameObject.name.ToLowerInvariant();
-                    if (n.Contains("dialogue") || n.Contains("message"))
-                    {
-                        _dialogueText = tmp;
-                        Debug.Log($"[MamieHostessUI] Found _dialogueText: '{tmp.gameObject.name}' (parent: '{tmp.transform.parent?.name}')");
-                        // Force into bubble
-                        if (_dialogueBubbleImage != null && tmp.transform.parent != _dialogueBubbleImage.transform)
-                        {
-                            tmp.transform.SetParent(_dialogueBubbleImage.transform, false);
-                            tmp.transform.SetAsLastSibling();
-                            var rt = tmp.rectTransform;
-                            rt.anchorMin = Vector2.zero;
-                            rt.anchorMax = Vector2.one;
-                            rt.offsetMin = new Vector2(28f, 48f);
-                            rt.offsetMax = new Vector2(-28f, -12f);
-                        }
-                        // Apply style
-                        tmp.enableAutoSizing = true;
-                        tmp.fontSizeMin = 24f;
-                        tmp.fontSizeMax = 38f;
-                        tmp.fontStyle = FontStyles.Bold;
-                        tmp.color = DialogueTextColor;
-                        tmp.alpha = 1f;
-                        tmp.alignment = TextAlignmentOptions.TopLeft;
-                        tmp.overflowMode = TextOverflowModes.Truncate;
-                        break;
-                    }
-                }
-                if (_dialogueText == null)
-                    Debug.LogError("[MamieHostessUI] STILL no _dialogueText found! Dialogue will not display.");
-            }
-
             _onComplete = onComplete;
             _fullText = dialogue;
 
             // Kill any lingering DOTween animations from previous screen
             KillAllTweens();
+
+            // Activate panel + canvas BEFORE measuring text (rect sizes need active hierarchy)
+            var parentCanvas = GetComponent<Canvas>();
+            if (parentCanvas != null)
+                parentCanvas.enabled = true;
+            if (_hostessPanel != null)
+                _hostessPanel.SetActive(true);
+            Canvas.ForceUpdateCanvases();
+
+            // Now measure text and size bubble to fit
+            ForceDialogueTextIntoBubble();
 
             // Priority: Live2D > Face Controller > Static Portrait
             if (_live2DRenderSetup != null)
@@ -685,22 +748,12 @@ namespace MamieCuisine.UI
                 _tapToContinueIndicator.SetActive(false);
             }
 
-            // Ensure the parent Canvas component is enabled
-            var parentCanvas = GetComponent<Canvas>();
-            if (parentCanvas != null)
-                parentCanvas.enabled = true;
-
+            // Panel and canvas already activated before ForceDialogueTextIntoBubble
             var rootCG = GetComponent<CanvasGroup>();
             if (rootCG != null)
             {
                 rootCG.alpha = 1f;
                 rootCG.blocksRaycasts = true;
-            }
-
-            // Show panel
-            if (_hostessPanel != null)
-            {
-                _hostessPanel.SetActive(true);
             }
 
             if (_canvasGroup != null)
@@ -727,19 +780,6 @@ namespace MamieCuisine.UI
             _typingCoroutine = StartCoroutine(TypeText(dialogue));
             _autoSkipCoroutine = StartCoroutine(AutoSkipAfterDelay(dialogue.Length));
 
-            // Publish subtitle
-            float autoSkipDuration = CalculateAutoSkipDuration(dialogue.Length);
-            GameEvents.Publish(new GameEvents.SubtitleEvent
-            {
-                Show = true,
-                Text = dialogue,
-                Duration = autoSkipDuration
-            });
-
-            if (_enableDebugLogs)
-            {
-                Debug.Log($"[MamieHostessUI] Showing screen for {mamie.mamieName}: \"{dialogue}\"");
-            }
         }
 
         /// <summary>

@@ -12,7 +12,7 @@ namespace MamieCuisine.Data
     [CreateAssetMenu(fileName = "TileSpriteConfig", menuName = "Mamie Cuisine/Data/Tile Sprite Config")]
     public class SO_TileSpriteConfig : ScriptableObject
     {
-        [Header("Raw Ingredients (Marché)")]
+        [Header("Ingredients - Original 7")]
         [SerializeField] private TileSpriteData tomateRaw;
         [SerializeField] private TileSpriteData oignonRaw;
         [SerializeField] private TileSpriteData ailRaw;
@@ -21,20 +21,36 @@ namespace MamieCuisine.Data
         [SerializeField] private TileSpriteData bananePlantainRaw;
         [SerializeField] private TileSpriteData attiekeRaw;
 
-        [Header("Cooked Ingredients (Cuisine)")]
-        [SerializeField] private TileSpriteData tomateCooked;
-        [SerializeField] private TileSpriteData oignonCooked;
-        [SerializeField] private TileSpriteData ailCooked;
-        [SerializeField] private TileSpriteData poissonCooked;
-        [SerializeField] private TileSpriteData viandeCooked;
-        [SerializeField] private TileSpriteData bananePlantainCooked;
+        [Header("Ingredients - Sprint 13 batch 1")]
+        [SerializeField] private TileSpriteData pouletRaw;
+        [SerializeField] private TileSpriteData aubergineRaw;
 
         [Header("Piment (promoted from filler to ingredient)")]
         [FormerlySerializedAs("piment")]
         [SerializeField] private TileSpriteData pimentRaw;
-        [SerializeField] private TileSpriteData pimentCooked;
 
-        [Header("New Ingredients - Raw")]
+        [Header("Ingredients - Sprint 13 batch 2")]
+        [SerializeField] private TileSpriteData ignameRaw;
+        [SerializeField] private TileSpriteData rizRaw;
+        [SerializeField] private TileSpriteData grainePalmeRaw;
+        [SerializeField] private TileSpriteData gomboRaw;
+        [SerializeField] private TileSpriteData epicesRaw;
+
+        [Header("Ingredients - Sprint 13 batch 3")]
+        [SerializeField] private TileSpriteData huileRaw;
+        [SerializeField] private TileSpriteData thonRaw;
+        [SerializeField] private TileSpriteData placaliRaw;
+        [SerializeField] private TileSpriteData farineMaisRaw;
+        [SerializeField] private TileSpriteData sucreRaw;
+        [SerializeField] private TileSpriteData farineMilRaw;
+        [SerializeField] private TileSpriteData poissonFumeRaw;
+
+        [Header("Ingredients - Sprint 13 batch 4")]
+        [SerializeField] private TileSpriteData crabeRaw;
+        [SerializeField] private TileSpriteData arachideRaw;
+        [SerializeField] private TileSpriteData sauceRaw;
+
+        [Header("Ingredients - New batch")]
         [SerializeField] private TileSpriteData maniocRaw;
         [SerializeField] private TileSpriteData feuilleDahRaw;
         [SerializeField] private TileSpriteData djoumbleRaw;
@@ -47,18 +63,8 @@ namespace MamieCuisine.Data
         [SerializeField] private TileSpriteData chouRaw;
         [SerializeField] private TileSpriteData carotteRaw;
 
-        [Header("New Ingredients - Cooked")]
-        [SerializeField] private TileSpriteData maniocCooked;
-        [SerializeField] private TileSpriteData feuilleDahCooked;
-        [SerializeField] private TileSpriteData djoumbleCooked;
-        [SerializeField] private TileSpriteData akpiCooked;
-        [SerializeField] private TileSpriteData escargotsCooked;
-        [SerializeField] private TileSpriteData laitCooked;
-        [SerializeField] private TileSpriteData feuillePatateCooked;
-        [SerializeField] private TileSpriteData pommeDeTermeCooked;
-        [SerializeField] private TileSpriteData feuilleKplalaCooked;
-        [SerializeField] private TileSpriteData chouCooked;
-        [SerializeField] private TileSpriteData carotteCooked;
+        [Header("Legendary")]
+        [SerializeField] private TileSpriteData adjovanRaw;
 
         [Header("Fillers (Cuisine Only)")]
         [SerializeField] private TileSpriteData charbon;
@@ -83,46 +89,50 @@ namespace MamieCuisine.Data
         {
             _spriteLookup = new Dictionary<string, TileSpriteData>
             {
-                // Raw ingredients
-                { "Tomate_Raw", tomateRaw },
-                { "Oignon_Raw", oignonRaw },
-                { "Ail_Raw", ailRaw },
-                { "Poisson_Raw", poissonRaw },
-                { "Viande_Raw", viandeRaw },
-                { "BananePlantain_Raw", bananePlantainRaw },
-                { "Attieke_Raw", attiekeRaw },
-                { "Piment_Raw", pimentRaw },
-                { "Manioc_Raw", maniocRaw },
-                { "FeuilleDah_Raw", feuilleDahRaw },
-                { "Djoumble_Raw", djoumbleRaw },
-                { "Akpi_Raw", akpiRaw },
-                { "Escargots_Raw", escargotsRaw },
-                { "Lait_Raw", laitRaw },
-                { "FeuillePatate_Raw", feuillePatateRaw },
-                { "PommeDeTerre_Raw", pommeDeTermeRaw },
-                { "FeuilleKplala_Raw", feuilleKplalaRaw },
-                { "Chou_Raw", chouRaw },
-                { "Carotte_Raw", carotteRaw },
-
-                // Cooked ingredients
-                { "Tomate_Cooked", tomateCooked },
-                { "Oignon_Cooked", oignonCooked },
-                { "Ail_Cooked", ailCooked },
-                { "Poisson_Cooked", poissonCooked },
-                { "Viande_Cooked", viandeCooked },
-                { "BananePlantain_Cooked", bananePlantainCooked },
-                { "Piment_Cooked", pimentCooked },
-                { "Manioc_Cooked", maniocCooked },
-                { "FeuilleDah_Cooked", feuilleDahCooked },
-                { "Djoumble_Cooked", djoumbleCooked },
-                { "Akpi_Cooked", akpiCooked },
-                { "Escargots_Cooked", escargotsCooked },
-                { "Lait_Cooked", laitCooked },
-                { "FeuillePatate_Cooked", feuillePatateCooked },
-                { "PommeDeTerre_Cooked", pommeDeTermeCooked },
-                { "FeuilleKplala_Cooked", feuilleKplalaCooked },
-                { "Chou_Cooked", chouCooked },
-                { "Carotte_Cooked", carotteCooked },
+                // Ingredients - Original 7
+                { "Tomate", tomateRaw },
+                { "Oignon", oignonRaw },
+                { "Ail", ailRaw },
+                { "Poisson", poissonRaw },
+                { "Viande", viandeRaw },
+                { "BananePlantain", bananePlantainRaw },
+                { "Attieke", attiekeRaw },
+                // Sprint 13 batch 1
+                { "Poulet", pouletRaw },
+                { "Aubergine", aubergineRaw },
+                { "Piment", pimentRaw },
+                // Sprint 13 batch 2
+                { "Igname", ignameRaw },
+                { "Riz", rizRaw },
+                { "GrainePalme", grainePalmeRaw },
+                { "Gombo", gomboRaw },
+                { "Epices", epicesRaw },
+                // Sprint 13 batch 3
+                { "Huile", huileRaw },
+                { "Thon", thonRaw },
+                { "Placali", placaliRaw },
+                { "FarineMais", farineMaisRaw },
+                { "Sucre", sucreRaw },
+                { "FarineMil", farineMilRaw },
+                { "PoissonFume", poissonFumeRaw },
+                // Sprint 13 batch 4
+                { "Crabe", crabeRaw },
+                { "Arachide", arachideRaw },
+                { "Sauce", sauceRaw },
+                // New batch
+                { "Manioc", maniocRaw },
+                { "FeuilleDah", feuilleDahRaw },
+                { "Djoumble", djoumbleRaw },
+                { "Akpi", akpiRaw },
+                { "Escargots", escargotsRaw },
+                { "Lait", laitRaw },
+                { "FeuillePatate", feuillePatateRaw },
+                { "PommeDeTerre", pommeDeTermeRaw },
+                { "FeuilleKplala", feuilleKplalaRaw },
+                { "Chou", chouRaw },
+                { "Carotte", carotteRaw },
+                // Legendary
+                { "Adjovan", adjovanRaw },
 
                 // Fillers
                 { "Charbon", charbon },

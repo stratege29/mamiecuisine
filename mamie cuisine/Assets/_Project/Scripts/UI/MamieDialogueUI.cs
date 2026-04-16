@@ -134,11 +134,13 @@ namespace MamieCuisine.UI
                 rt.offsetMax = new Vector2(-24f, -64f); // leave room for name
                 rt.anchoredPosition = rt.anchoredPosition; // force layout refresh
 
-                _dialogueText.fontSize         = 40f;
+                _dialogueText.enableAutoSizing = true;
+                _dialogueText.fontSizeMin      = 24f;
+                _dialogueText.fontSizeMax       = 40f;
                 _dialogueText.alignment        = TextAlignmentOptions.TopLeft;
                 _dialogueText.color            = Color.white;
                 _dialogueText.textWrappingMode = TextWrappingModes.Normal;
-                _dialogueText.overflowMode     = TextOverflowModes.Overflow;
+                _dialogueText.overflowMode     = TextOverflowModes.Truncate;
                 _dialogueText.raycastTarget    = false;
                 TrySetOutline(_dialogueText, 0.22f);
             }

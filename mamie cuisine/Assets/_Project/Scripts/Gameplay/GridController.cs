@@ -28,6 +28,9 @@ namespace MamieCuisine.Gameplay
         [SerializeField] private SO_TileSpriteConfig _tileSpriteConfig;
         [SerializeField] private bool _isKitchenMode;
 
+        [Header("Background")]
+        [SerializeField] private Sprite _backgroundSprite;
+
         [Header("References (optional, auto-created if null)")]
         [SerializeField] private TileView _tilePrefab;
 
@@ -41,6 +44,8 @@ namespace MamieCuisine.Gameplay
         private SwipeInputManager _inputManager;
         private GravitySystem _gravitySystem;
         private bool _isAnimating;
+        private GameObject _backgroundObj;
+        private GameObject _gridOverlayObj;
 
         // Input queue for concurrent matching
         private Queue<(Vector2Int from, Vector2Int to)> _swipeQueue = new Queue<(Vector2Int, Vector2Int)>();
@@ -212,8 +217,84 @@ namespace MamieCuisine.Gameplay
             _gravitySystem = new GravitySystem(_gridData, _gridView, _poolManager);
             _gravitySystem.NumTileTypes = _numTileTypes;
 
+            // Background behind grid
+            CreateBackground();
+            CreateGridOverlay();
+
             // Adjust camera to fit grid
             AdjustCamera();
+        }
+
+        private void CreateBackground()
+        {
+            if (_backgroundSprite == null)
+            {
+                Debug.LogWarning($"[GridController] _backgroundSprite is null on '{gameObject.name}'. Assign it in the Inspector or re-run Setup LevelPlay Scene (Fresh).");
+                return;
+            }
+
+            if (_backgroundObj != null)
+                Destroy(_backgroundObj);
+
+            _backgroundObj = new GameObject("GridBackground");
+            _backgroundObj.transform.SetParent(transform, false);
+            _backgroundObj.transform.localPosition = new Vector3(0f, 0f, 1f);
+
+            var sr = _backgroundObj.AddComponent<SpriteRenderer>();
+            sr.sprite = _backgroundSprite;
+            sr.sortingOrder = -10;
+
+            // Cover the full camera viewport while preserving sprite aspect ratio.
+            // Min = fit entire image (may show camera bgcolor on sides).
+            // Max = fill screen (crops the image). Min is better for landscape-on-portrait.
+            var cam = Camera.main;
+            float camH = cam != null ? cam.orthographicSize * 2f : 12f;
+            float camW = cam != null ? camH * cam.aspect : 7f;
+            float spriteW = _backgroundSprite.bounds.size.x;
+            float spriteH = _backgroundSprite.bounds.size.y;
+            float scaleW = camW / spriteW;
+            float scaleH = camH / spriteH;
+            float scale = Mathf.Max(scaleW, scaleH);
+            _backgroundObj.transform.localScale = new Vector3(scale, scale, 1f);
+
+            // Center on camera, not on grid
+            if (cam != null)
+                _backgroundObj.transform.position = new Vector3(cam.transform.position.x, cam.transform.position.y, 1f);
+        }
+
+        /// <summary>
+        /// Creates a dark semi-transparent overlay behind the grid tiles
+        /// to improve ingredient visibility against the busy market background.
+        /// </summary>
+        private void CreateGridOverlay()
+        {
+            if (_gridOverlayObj != null)
+                Destroy(_gridOverlayObj);
+
+            _gridOverlayObj = new GameObject("GridOverlay");
+            _gridOverlayObj.transform.SetParent(transform, false);
+            _gridOverlayObj.transform.localPosition = new Vector3(0f, 0f, 0.5f); // between bg (z=1) and tiles (z=0)
+
+            var sr = _gridOverlayObj.AddComponent<SpriteRenderer>();
+
+            // Create a simple white square sprite, tinted dark
+            var tex = new Texture2D(4, 4);
+            var pixels = new Color[16];
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = Color.white;
+            tex.SetPixels(pixels);
+            tex.Apply();
+            var sprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), Vector2.one * 0.5f, 4f);
+
+            sr.sprite = sprite;
+            sr.color = new Color(0f, 0f, 0f, 0.45f); // dark semi-transparent
+            sr.sortingOrder = -5; // between background (-10) and tiles (0)
+
+            // Size to cover the grid area with padding
+            float padding = _cellSize * 0.6f;
+            float gridW = _gridView.TotalWidth + padding * 2f;
+            float gridH = _gridView.TotalHeight + padding * 2f;
+            _gridOverlayObj.transform.localScale = new Vector3(gridW, gridH, 1f);
         }
 
         /// <summary>

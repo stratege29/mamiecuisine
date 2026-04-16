@@ -148,9 +148,9 @@ namespace MamieCuisine.Editor
             // 5. Dialogue Bubble (lower 35% of screen, with margins)
             // ============================================================
             var bubbleImage = EnsureChild<Image>(hostessPanel, "DialogueBubble", -1,
-                AnchorPreset(new Vector2(0f, 0.02f), new Vector2(1f, 0.38f)),
-                new Vector2(28f, 20f),   // offsetMin (left, bottom margin)
-                new Vector2(-28f, 0f),   // offsetMax (right, top margin)
+                AnchorPreset(new Vector2(0f, 0.02f), new Vector2(1f, 0.35f)),
+                new Vector2(40f, 40f),   // offsetMin (left, bottom margin)
+                new Vector2(-40f, 0f),   // offsetMax (right, top margin)
                 ref createdCount);
             bubbleImage.color = BubbleColor;
             bubbleImage.raycastTarget = false;
@@ -260,12 +260,14 @@ namespace MamieCuisine.Editor
 
                 var dtTMP = dtGO.AddComponent<TextMeshProUGUI>();
                 dtTMP.text = "";
-                dtTMP.fontSize = 40f;
                 dtTMP.fontStyle = FontStyles.Bold;
                 dtTMP.color = new Color(0.08f, 0.05f, 0.02f, 1f);
                 dtTMP.alignment = TextAlignmentOptions.TopLeft;
                 dtTMP.textWrappingMode = TextWrappingModes.Normal;
-                dtTMP.overflowMode = TextOverflowModes.Overflow;
+                dtTMP.overflowMode = TextOverflowModes.Truncate;
+                dtTMP.enableAutoSizing = true;
+                dtTMP.fontSizeMin = 22f;
+                dtTMP.fontSizeMax = 36f;
                 dtTMP.raycastTarget = false;
 
                 dialogueTextT = dtGO.transform;
@@ -288,15 +290,14 @@ namespace MamieCuisine.Editor
 
                 dtTMPComp = dtGO.AddComponent<TextMeshProUGUI>();
                 dtTMPComp.text = "";
-                dtTMPComp.fontSize = 38f;
                 dtTMPComp.fontStyle = FontStyles.Bold;
                 dtTMPComp.color = new Color(0.08f, 0.05f, 0.02f, 1f);
                 dtTMPComp.alignment = TextAlignmentOptions.TopLeft;
                 dtTMPComp.textWrappingMode = TextWrappingModes.Normal;
                 dtTMPComp.overflowMode = TextOverflowModes.Truncate;
                 dtTMPComp.enableAutoSizing = true;
-                dtTMPComp.fontSizeMin = 24f;
-                dtTMPComp.fontSizeMax = 38f;
+                dtTMPComp.fontSizeMin = 22f;
+                dtTMPComp.fontSizeMax = 36f;
                 dtTMPComp.raycastTarget = false;
 
                 dialogueTextT = dtGO.transform;
@@ -309,8 +310,8 @@ namespace MamieCuisine.Editor
             dtRT.anchorMin = Vector2.zero;
             dtRT.anchorMax = Vector2.one;
             dtRT.pivot = new Vector2(0.5f, 0.5f);
-            dtRT.offsetMin = new Vector2(28f, 48f);
-            dtRT.offsetMax = new Vector2(-28f, -16f);
+            dtRT.offsetMin = new Vector2(32f, 48f);   // left, bottom (above tap indicator)
+            dtRT.offsetMax = new Vector2(-32f, -24f);  // right, top padding
 
             dialogueTextT.SetAsLastSibling();
 

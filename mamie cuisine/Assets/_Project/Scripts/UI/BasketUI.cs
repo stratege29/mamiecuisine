@@ -233,16 +233,15 @@ namespace MamieCuisine.UI
 
         /// <summary>
         /// Instantiates the BasketIngredientRow prefab and wires references by
-        /// child name. The prefab owns all TMP/Image components fully configured
-        /// in the editor — no runtime AddComponent, which avoids the TMP
-        /// outlineWidth NRE (material instance not ready on fresh AddComponent).
+        /// child name. The Count TMP is reparented into the IconContainer as a
+        /// bottom-center overlay badge so it always stays visible on top of the icon.
         /// Expected prefab structure:
         ///   BasketIngredientRow
         ///     IconContainer          (Image = background tint)
         ///       Icon                 (Image = ingredient sprite)
         ///       CappedBadge          (Image, initially inactive)
         ///         BadgeLabel         (TMP "✓")
-        ///     Count                  (TMP count)
+        ///     Count                  (TMP count — reparented to overlay)
         /// </summary>
         private void CreateIngredientRow(string ingredientName)
         {
@@ -268,6 +267,31 @@ namespace MamieCuisine.UI
             row.IconImage = iconTr        != null ? iconTr.GetComponent<Image>()        : null;
             row.CappedBadge = cappedTr    != null ? cappedTr.GetComponent<Image>()      : null;
             row.CountText = countTr       != null ? countTr.GetComponent<TextMeshProUGUI>() : null;
+
+            // Fix Count text: keep it as sibling of IconContainer but ensure
+            // it renders properly with correct size and overflow
+            if (row.CountText != null)
+            {
+                var countRect = row.CountText.GetComponent<RectTransform>();
+
+                // Give it a fixed preferred width so the HorizontalLayoutGroup allocates space
+                var countLE = row.CountText.GetComponent<LayoutElement>();
+                if (countLE != null)
+                {
+                    countLE.preferredWidth  = 36f;
+                    countLE.preferredHeight = 64f;
+                    countLE.flexibleWidth   = 0f;
+                }
+
+                // Style: "x4" format, left-aligned next to the icon, bold with outline
+                row.CountText.fontSize          = 28f;
+                row.CountText.fontStyle         = FontStyles.Bold;
+                row.CountText.alignment         = TextAlignmentOptions.MidlineLeft;
+                row.CountText.overflowMode      = TextOverflowModes.Overflow;
+                row.CountText.enableWordWrapping = false;
+                row.CountText.outlineWidth      = 0.2f;
+                row.CountText.outlineColor      = new Color32(0, 0, 0, 180);
+            }
 
             // Assign the ingredient sprite / fallback color.
             TileType tileType = TileTypeHelper.FromName(ingredientName);
@@ -295,7 +319,7 @@ namespace MamieCuisine.UI
 
             if (row.CountText != null)
             {
-                row.CountText.text  = "0";
+                row.CountText.text  = "x0";
                 row.CountText.color = _normalCountColor;
             }
 
@@ -316,7 +340,7 @@ namespace MamieCuisine.UI
 
             if (row.CountText != null)
             {
-                row.CountText.text  = count.ToString();
+                row.CountText.text  = $"x{count}";
                 row.CountText.color = isCapped ? _cappedCountColor : _normalCountColor;
             }
 
