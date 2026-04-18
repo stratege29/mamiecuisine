@@ -139,8 +139,19 @@ namespace MamieCuisine.Network
             // Handle response
             if (request.result == UnityWebRequest.Result.Success)
             {
-                Debug.Log($"[NetworkManager] {method} {endpoint} Success: {request.responseCode}");
-                callback?.Invoke(true, request.downloadHandler.text);
+                // Guard: reject non-JSON responses (e.g. HTML from a frontend or 404 page)
+                string contentType = request.GetResponseHeader("Content-Type") ?? "";
+                string body = request.downloadHandler.text;
+                if (!contentType.Contains("application/json") && body.TrimStart().StartsWith("<"))
+                {
+                    Debug.LogWarning($"[NetworkManager] {method} {endpoint} returned HTML instead of JSON (Content-Type: {contentType}). Backend may be unreachable.");
+                    callback?.Invoke(false, "Server returned HTML, not JSON. Is the backend running?");
+                }
+                else
+                {
+                    Debug.Log($"[NetworkManager] {method} {endpoint} Success: {request.responseCode}");
+                    callback?.Invoke(true, body);
+                }
             }
             else
             {

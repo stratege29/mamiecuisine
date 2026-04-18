@@ -31,6 +31,15 @@ namespace MamieCuisine.Gameplay
         [Header("Background")]
         [SerializeField] private Sprite _backgroundSprite;
 
+        [Header("Grid Frame (Market Theme)")]
+        [Tooltip("Optional: sprite for the grid board background (e.g. cream fill). Replaces the dark overlay.")]
+        [SerializeField] private Sprite _gridBoardSprite;
+        [Tooltip("Optional: sprite for the grid frame border (e.g. wood frame). Drawn behind the board.")]
+        [SerializeField] private Sprite _gridFrameSprite;
+        [SerializeField] private Color _gridBoardColor = new Color(0.95f, 0.90f, 0.82f, 1f);
+        [SerializeField] private Color _gridFrameColor = Color.white;
+        [SerializeField] private float _gridFramePadding = 0.4f;
+
         [Header("References (optional, auto-created if null)")]
         [SerializeField] private TileView _tilePrefab;
 
@@ -46,6 +55,7 @@ namespace MamieCuisine.Gameplay
         private bool _isAnimating;
         private GameObject _backgroundObj;
         private GameObject _gridOverlayObj;
+        private GameObject _gridFrameObj;
 
         // Input queue for concurrent matching
         private Queue<(Vector2Int from, Vector2Int to)> _swipeQueue = new Queue<(Vector2Int, Vector2Int)>();
@@ -263,38 +273,93 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Creates a dark semi-transparent overlay behind the grid tiles
-        /// to improve ingredient visibility against the busy market background.
+        /// Creates visual layers behind the grid tiles:
+        /// 1. Grid frame (wood border) at z=0.6 — if _gridFrameSprite assigned
+        /// 2. Grid board (cream fill or dark overlay) at z=0.5
+        /// Both are world-space SpriteRenderers, perfectly aligned with the grid.
         /// </summary>
         private void CreateGridOverlay()
         {
             if (_gridOverlayObj != null)
                 Destroy(_gridOverlayObj);
+            if (_gridFrameObj != null)
+                Destroy(_gridFrameObj);
 
-            _gridOverlayObj = new GameObject("GridOverlay");
-            _gridOverlayObj.transform.SetParent(transform, false);
-            _gridOverlayObj.transform.localPosition = new Vector3(0f, 0f, 0.5f); // between bg (z=1) and tiles (z=0)
-
-            var sr = _gridOverlayObj.AddComponent<SpriteRenderer>();
-
-            // Create a simple white square sprite, tinted dark
-            var tex = new Texture2D(4, 4);
-            var pixels = new Color[16];
-            for (int i = 0; i < pixels.Length; i++)
-                pixels[i] = Color.white;
-            tex.SetPixels(pixels);
-            tex.Apply();
-            var sprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), Vector2.one * 0.5f, 4f);
-
-            sr.sprite = sprite;
-            sr.color = new Color(0f, 0f, 0f, 0.45f); // dark semi-transparent
-            sr.sortingOrder = -5; // between background (-10) and tiles (0)
-
-            // Size to cover the grid area with padding
             float padding = _cellSize * 0.6f;
             float gridW = _gridView.TotalWidth + padding * 2f;
             float gridH = _gridView.TotalHeight + padding * 2f;
-            _gridOverlayObj.transform.localScale = new Vector3(gridW, gridH, 1f);
+
+            // --- Grid Frame (outer border, e.g. wood) ---
+            if (_gridFrameSprite != null)
+            {
+                _gridFrameObj = new GameObject("GridFrame");
+                _gridFrameObj.transform.SetParent(transform, false);
+                _gridFrameObj.transform.localPosition = new Vector3(0f, 0f, 0.6f);
+
+                var frameSR = _gridFrameObj.AddComponent<SpriteRenderer>();
+                frameSR.sprite = _gridFrameSprite;
+                frameSR.color = _gridFrameColor;
+                frameSR.sortingOrder = -6;
+
+                float frameW = gridW + _gridFramePadding * 2f;
+                float frameH = gridH + _gridFramePadding * 2f;
+
+                // Use Sliced draw mode if sprite has 9-slice borders, otherwise scale
+                if (_gridFrameSprite.border != Vector4.zero)
+                {
+                    frameSR.drawMode = SpriteDrawMode.Sliced;
+                    frameSR.size = new Vector2(frameW, frameH);
+                }
+                else
+                {
+                    float sprW = _gridFrameSprite.bounds.size.x;
+                    float sprH = _gridFrameSprite.bounds.size.y;
+                    _gridFrameObj.transform.localScale = new Vector3(frameW / sprW, frameH / sprH, 1f);
+                }
+            }
+
+            // --- Grid Board (inner fill) ---
+            _gridOverlayObj = new GameObject("GridOverlay");
+            _gridOverlayObj.transform.SetParent(transform, false);
+            _gridOverlayObj.transform.localPosition = new Vector3(0f, 0f, 0.5f);
+
+            var sr = _gridOverlayObj.AddComponent<SpriteRenderer>();
+
+            if (_gridBoardSprite != null)
+            {
+                // Use themed board sprite (cream/wood fill)
+                sr.sprite = _gridBoardSprite;
+                sr.color = _gridBoardColor;
+                sr.sortingOrder = -5;
+
+                if (_gridBoardSprite.border != Vector4.zero)
+                {
+                    sr.drawMode = SpriteDrawMode.Sliced;
+                    sr.size = new Vector2(gridW, gridH);
+                }
+                else
+                {
+                    float sprW = _gridBoardSprite.bounds.size.x;
+                    float sprH = _gridBoardSprite.bounds.size.y;
+                    _gridOverlayObj.transform.localScale = new Vector3(gridW / sprW, gridH / sprH, 1f);
+                }
+            }
+            else
+            {
+                // Fallback: dark semi-transparent overlay for tile visibility
+                var tex = new Texture2D(4, 4);
+                var pixels = new Color[16];
+                for (int i = 0; i < pixels.Length; i++)
+                    pixels[i] = Color.white;
+                tex.SetPixels(pixels);
+                tex.Apply();
+                var sprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), Vector2.one * 0.5f, 4f);
+
+                sr.sprite = sprite;
+                sr.color = new Color(0f, 0f, 0f, 0.45f);
+                sr.sortingOrder = -5;
+                _gridOverlayObj.transform.localScale = new Vector3(gridW, gridH, 1f);
+            }
         }
 
         /// <summary>
@@ -432,11 +497,14 @@ namespace MamieCuisine.Gameplay
             if (_gridData.GetCell(from).IsEmpty || _gridData.GetCell(to).IsEmpty) return;
             if (!GridData.AreAdjacent(from, to)) return;
 
-            // Prevent swapping blockers (caisses)
+            // Prevent swapping blockers (caisses) — play reject feedback
             var tileFrom = _gridData.GetTile(from.x, from.y) as Tile;
             var tileTo = _gridData.GetTile(to.x, to.y) as Tile;
-            if (tileFrom != null && tileFrom.IsBlocker) return;
-            if (tileTo != null && tileTo.IsBlocker) return;
+            if ((tileFrom != null && tileFrom.IsBlocker) || (tileTo != null && tileTo.IsBlocker))
+            {
+                PlayBlockerRejectFeedback(from, tileFrom, to, tileTo);
+                return;
+            }
 
             StartCoroutine(PerformSwap(from, to));
         }
@@ -459,11 +527,12 @@ namespace MamieCuisine.Gameplay
                 !_gridData.GetCell(from).IsEmpty && !_gridData.GetCell(to).IsEmpty &&
                 GridData.AreAdjacent(from, to))
             {
-                // Prevent swapping blockers (caisses)
+                // Prevent swapping blockers (caisses) — play reject feedback
                 var qFrom = _gridData.GetTile(from.x, from.y) as Tile;
                 var qTo = _gridData.GetTile(to.x, to.y) as Tile;
                 if ((qFrom != null && qFrom.IsBlocker) || (qTo != null && qTo.IsBlocker))
                 {
+                    PlayBlockerRejectFeedback(from, qFrom, to, qTo);
                     _isProcessingQueue = false;
                     return;
                 }
@@ -471,6 +540,23 @@ namespace MamieCuisine.Gameplay
             }
 
             _isProcessingQueue = false;
+        }
+
+        /// <summary>
+        /// Plays reject feedback on blocker tiles involved in a failed swap attempt.
+        /// </summary>
+        private void PlayBlockerRejectFeedback(Vector2Int from, Tile tileFrom, Vector2Int to, Tile tileTo)
+        {
+            if (tileFrom != null && tileFrom.IsBlocker)
+            {
+                var view = _gridView.GetTileViewAt(from);
+                view?.PlayBlockerReject();
+            }
+            if (tileTo != null && tileTo.IsBlocker)
+            {
+                var view = _gridView.GetTileViewAt(to);
+                view?.PlayBlockerReject();
+            }
         }
 
         private IEnumerator PerformSwap(Vector2Int from, Vector2Int to)

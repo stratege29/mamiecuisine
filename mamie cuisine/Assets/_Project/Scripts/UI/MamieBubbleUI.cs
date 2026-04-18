@@ -41,6 +41,10 @@ namespace MamieCuisine.UI
         [Header("Mamie Name")]
         [SerializeField] private TextMeshProUGUI _mamieNameText;
 
+        [Header("Interaction")]
+        [SerializeField] [Tooltip("Button on the bubble background for tap-to-dismiss")]
+        private Button _dismissButton;
+
         private Coroutine _activeRoutine;
         private bool _isBuilt;
         private Canvas _parentCanvas;
@@ -51,6 +55,9 @@ namespace MamieCuisine.UI
             // Cache root canvas and its CanvasGroup
             _parentCanvas = GetComponent<Canvas>();
             _rootCanvasGroup = GetComponent<CanvasGroup>();
+
+            if (_dismissButton != null)
+                _dismissButton.onClick.AddListener(DismissBubble);
 
             EnsureBubbleBuilt();
             ApplyColors();
@@ -65,6 +72,25 @@ namespace MamieCuisine.UI
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.VoiceCommentEvent>(OnVoiceComment);
+        }
+
+        private void OnDestroy()
+        {
+            if (_dismissButton != null)
+                _dismissButton.onClick.RemoveListener(DismissBubble);
+        }
+
+        /// <summary>
+        /// Tap-to-dismiss: immediately hides the speech bubble.
+        /// </summary>
+        private void DismissBubble()
+        {
+            if (_activeRoutine != null)
+            {
+                StopCoroutine(_activeRoutine);
+                _activeRoutine = null;
+            }
+            HideBubble();
         }
 
         private void OnVoiceComment(GameEvents.VoiceCommentEvent evt)
@@ -150,9 +176,14 @@ namespace MamieCuisine.UI
             _bubbleGroup.alpha = 1f;
             _bubbleGroup.transform.localScale = Vector3.one;
 
-            Debug.Log($"[MamieBubbleUI] Bubble visible! alpha={_bubbleGroup.alpha}, rootAlpha={(_rootCanvasGroup != null ? _rootCanvasGroup.alpha : -1f)}, canvasEnabled={(_parentCanvas != null ? _parentCanvas.enabled : false)}, phrase='{phrase}'");
+            // Set full text and use maxVisibleCharacters to avoid reflow
+            if (_bubbleText != null)
+            {
+                _bubbleText.text = phrase;
+                _bubbleText.maxVisibleCharacters = 0;
+            }
 
-            // Type text letter-by-letter
+            // Type text letter-by-letter via maxVisibleCharacters
             int visibleCount = 0;
             float charAccumulator = 0f;
             int totalChars = phrase.Length;
@@ -165,14 +196,14 @@ namespace MamieCuisine.UI
                 {
                     visibleCount = newCount;
                     if (_bubbleText != null)
-                        _bubbleText.text = phrase.Substring(0, visibleCount);
+                        _bubbleText.maxVisibleCharacters = visibleCount;
                 }
                 yield return null;
             }
 
-            // Ensure full phrase displayed
+            // Reveal all characters
             if (_bubbleText != null)
-                _bubbleText.text = phrase;
+                _bubbleText.maxVisibleCharacters = totalChars;
 
             // Dynamic hold: longer phrases get more reading time
             float holdTime = _displayDuration + Mathf.Max(0f, (totalChars - 30) * 0.04f);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using DG.Tweening;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
 using MamieCuisine.Utils;
@@ -45,9 +46,24 @@ namespace MamieCuisine.UI
         [SerializeField] [Tooltip("Text hint shown on continue button (e.g. 'Tap to continue')")]
         private TextMeshProUGUI _continueHintText;
 
-        [Header("Animation")]
+        [Header("Animation & Polish")]
         [SerializeField] [Tooltip("Enable skip to full text on tap during typing")]
         private bool _allowSkipTyping = true;
+
+        [SerializeField] [Tooltip("CanvasGroup on the dialogue panel for fade in/out")]
+        private CanvasGroup _panelCanvasGroup;
+
+        [SerializeField] [Tooltip("Full-screen invisible button for tap-anywhere-to-advance")]
+        private Button _fullScreenTapButton;
+
+        [SerializeField] [Tooltip("Animated continue indicator (chevron arrow or text)")]
+        private GameObject _continueIndicator;
+
+        [SerializeField] [Tooltip("Portrait container RectTransform for slide-in animation")]
+        private RectTransform _portraitContainer;
+
+        [SerializeField] [Tooltip("Dialogue line counter text (e.g. '1/3')")]
+        private TextMeshProUGUI _lineCounterText;
 
         [Header("Debug")]
         [SerializeField] [Tooltip("Enable debug logging")]
@@ -60,8 +76,18 @@ namespace MamieCuisine.UI
         private List<string> _dialogueQueue;
         private int _currentDialogueIndex;
         private bool _isTyping;
+        private bool _isFadingOut;
         private Coroutine _typingCoroutine;
         private System.Action _onDialogueComplete;
+        private Tweener _continuePulseTween;
+        private Vector2 _portraitDefaultPos;
+        private bool _portraitPosCaptured;
+
+        // Animation constants
+        private const float FADE_IN_DURATION = 0.3f;
+        private const float FADE_OUT_DURATION = 0.25f;
+        private const float PORTRAIT_SLIDE_DURATION = 0.4f;
+        private const float PORTRAIT_SLIDE_OFFSET = 300f;
 
         #endregion
 
@@ -75,7 +101,24 @@ namespace MamieCuisine.UI
                 _continueButton.onClick.AddListener(OnContinueClicked);
             }
 
+            // Wire up full-screen tap button (tap anywhere to advance)
+            if (_fullScreenTapButton != null)
+            {
+                _fullScreenTapButton.onClick.AddListener(OnContinueClicked);
+            }
+
+            // Capture portrait default position for slide-in
+            if (_portraitContainer != null && !_portraitPosCaptured)
+            {
+                _portraitDefaultPos = _portraitContainer.anchoredPosition;
+                _portraitPosCaptured = true;
+            }
+
             EnsureReadableStyle();
+
+            // Hide continue indicator by default
+            if (_continueIndicator != null)
+                _continueIndicator.SetActive(false);
 
             // Hide panel by default
             if (_dialoguePanel != null)
@@ -85,62 +128,27 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Hardens the dialogue panel at runtime so Mamie's lines are always
-        /// readable regardless of the scene prefab state:
-        ///  - Adds a dark semi-opaque background if the panel has no Image.
-        ///  - Positions the name at the top of the panel and the dialogue
-        ///    below it so the two TMPs never overlap.
-        ///  - Forces white text + outline + word-wrap + comfortable font size.
+        /// Applies text styling only — layout/anchors are defined in the scene prefab
+        /// and are NOT overridden at runtime.
         /// </summary>
         private void EnsureReadableStyle()
         {
-            // 1. Panel background.
-            if (_dialoguePanel != null)
-            {
-                var bg = _dialoguePanel.GetComponent<Image>();
-                if (bg == null) bg = _dialoguePanel.AddComponent<Image>();
-                if (bg.color.a < 0.35f)
-                    bg.color = new Color(0.08f, 0.05f, 0.03f, 0.82f);
-                bg.raycastTarget = true;
-            }
-
-            // 2. Name: small, top of panel, left aligned.
             if (_mamieNameText != null)
             {
-                var rt = _mamieNameText.rectTransform;
-                rt.anchorMin = new Vector2(0f, 1f);
-                rt.anchorMax = new Vector2(1f, 1f);
-                rt.pivot     = new Vector2(0.5f, 1f);
-                rt.offsetMin = new Vector2(24f, -56f);
-                rt.offsetMax = new Vector2(-24f, -8f);
-
-                _mamieNameText.fontSize        = 32f;
-                _mamieNameText.alignment       = TextAlignmentOptions.Left;
-                _mamieNameText.color           = new Color(1f, 0.85f, 0.35f, 1f);
                 _mamieNameText.fontStyle       = FontStyles.Bold;
                 _mamieNameText.textWrappingMode = TextWrappingModes.NoWrap;
                 _mamieNameText.raycastTarget   = false;
                 TrySetOutline(_mamieNameText, 0.2f);
             }
 
-            // 3. Dialogue: large, below the name, wrapped.
             if (_dialogueText != null)
             {
-                var rt = _dialogueText.rectTransform;
-                rt.anchorMin = new Vector2(0f, 0f);
-                rt.anchorMax = new Vector2(1f, 1f);
-                rt.pivot     = new Vector2(0.5f, 0.5f);
-                rt.offsetMin = new Vector2(24f, 56f);  // leave room for continue button
-                rt.offsetMax = new Vector2(-24f, -64f); // leave room for name
-                rt.anchoredPosition = rt.anchoredPosition; // force layout refresh
-
                 _dialogueText.enableAutoSizing = true;
-                _dialogueText.fontSizeMin      = 24f;
-                _dialogueText.fontSizeMax       = 40f;
+                _dialogueText.fontSizeMin      = 18f;
+                _dialogueText.fontSizeMax       = 36f;
                 _dialogueText.alignment        = TextAlignmentOptions.TopLeft;
-                _dialogueText.color            = Color.white;
                 _dialogueText.textWrappingMode = TextWrappingModes.Normal;
-                _dialogueText.overflowMode     = TextOverflowModes.Truncate;
+                _dialogueText.overflowMode     = TextOverflowModes.Ellipsis;
                 _dialogueText.raycastTarget    = false;
                 TrySetOutline(_dialogueText, 0.22f);
             }
@@ -160,11 +168,11 @@ namespace MamieCuisine.UI
 
         private void OnDestroy()
         {
-            // Cleanup button listener
+            KillAllTweens();
             if (_continueButton != null)
-            {
                 _continueButton.onClick.RemoveListener(OnContinueClicked);
-            }
+            if (_fullScreenTapButton != null)
+                _fullScreenTapButton.onClick.RemoveListener(OnContinueClicked);
         }
 
         #endregion
@@ -234,11 +242,29 @@ namespace MamieCuisine.UI
                 _mamieNameText.text = mamie.mamieName;
             }
 
-            // Show panel
+            _isFadingOut = false;
+
+            // Show panel with fade-in
             if (_dialoguePanel != null)
             {
                 _dialoguePanel.SetActive(true);
             }
+
+            // Fade in via CanvasGroup
+            if (_panelCanvasGroup != null)
+            {
+                _panelCanvasGroup.alpha = 0f;
+                _panelCanvasGroup.DOFade(1f, FADE_IN_DURATION)
+                    .SetEase(Ease.OutQuad)
+                    .SetUpdate(true);
+            }
+
+            // Portrait slide-in from left with bounce
+            AnimatePortraitEntrance();
+
+            // Hide continue indicator at start
+            if (_continueIndicator != null)
+                _continueIndicator.SetActive(false);
 
             // Show first line
             ShowNextLine();
@@ -342,6 +368,8 @@ namespace MamieCuisine.UI
         /// </summary>
         public void OnContinueClicked()
         {
+            if (_isFadingOut) return;
+
             if (_isTyping && _allowSkipTyping)
             {
                 // Skip typing animation - show full text immediately
@@ -380,11 +408,17 @@ namespace MamieCuisine.UI
 
             string line = _dialogueQueue[_currentDialogueIndex];
 
-            // Clear text and start typing
-            if (_dialogueText != null)
+            // Update line counter (e.g. "1/3")
+            if (_lineCounterText != null && _dialogueQueue.Count > 1)
             {
-                _dialogueText.text = "";
+                _lineCounterText.text = $"{_currentDialogueIndex + 1}/{_dialogueQueue.Count}";
+                _lineCounterText.gameObject.SetActive(true);
             }
+
+            // Hide continue indicator while typing
+            if (_continueIndicator != null)
+                _continueIndicator.SetActive(false);
+            KillContinuePulseTween();
 
             // Stop previous typing coroutine if any
             if (_typingCoroutine != null)
@@ -397,29 +431,47 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Character-by-character typing effect coroutine.
+        /// Character-by-character typing effect using TMP maxVisibleCharacters
+        /// to avoid text reflow/layout jumps.
         /// </summary>
         private IEnumerator TypeText(string text)
         {
             _isTyping = true;
             _faceController?.SetTalking(true);
 
-            float charsPerSecond = GameConstants.MAMIE_DIALOGUE_CHARS_PER_SECOND;
-            float delay = 1f / charsPerSecond;
-
-            for (int i = 0; i <= text.Length; i++)
+            if (_dialogueText != null)
             {
-                if (_dialogueText != null)
-                {
-                    _dialogueText.text = text.Substring(0, i);
-                }
-
-                yield return new WaitForSeconds(delay);
+                _dialogueText.text = text;
+                _dialogueText.maxVisibleCharacters = 0;
             }
+
+            float charsPerSecond = GameConstants.MAMIE_DIALOGUE_CHARS_PER_SECOND;
+            float charAccumulator = 0f;
+            int totalChars = text.Length;
+            int visibleCount = 0;
+
+            while (visibleCount < totalChars)
+            {
+                charAccumulator += charsPerSecond * Time.unscaledDeltaTime;
+                int newCount = Mathf.Min(Mathf.FloorToInt(charAccumulator), totalChars);
+                if (newCount > visibleCount)
+                {
+                    visibleCount = newCount;
+                    if (_dialogueText != null)
+                        _dialogueText.maxVisibleCharacters = visibleCount;
+                }
+                yield return null;
+            }
+
+            if (_dialogueText != null)
+                _dialogueText.maxVisibleCharacters = totalChars;
 
             _isTyping = false;
             _faceController?.SetTalking(false);
             _typingCoroutine = null;
+
+            // Show animated continue indicator
+            ShowContinueIndicator();
         }
 
         /// <summary>
@@ -436,18 +488,22 @@ namespace MamieCuisine.UI
             _isTyping = false;
             _faceController?.SetTalking(false);
 
-            // Show full text
+            // Reveal all characters instantly
             if (_currentDialogueIndex < _dialogueQueue.Count && _dialogueText != null)
             {
                 _dialogueText.text = _dialogueQueue[_currentDialogueIndex];
+                _dialogueText.maxVisibleCharacters = _dialogueText.text.Length;
             }
         }
 
         /// <summary>
-        /// Finish the entire dialogue sequence and invoke callback.
+        /// Finish the entire dialogue sequence with fade-out and invoke callback.
         /// </summary>
         private void FinishDialogue()
         {
+            if (_isFadingOut) return;
+            _isFadingOut = true;
+
             // Stop typing if still active
             if (_typingCoroutine != null)
             {
@@ -457,33 +513,114 @@ namespace MamieCuisine.UI
 
             _isTyping = false;
             _faceController?.SetTalking(false);
+            KillContinuePulseTween();
 
-            // Hide face controller before hiding panel
+            StartCoroutine(FadeOutAndComplete());
+        }
+
+        private IEnumerator FadeOutAndComplete()
+        {
+            KillAllTweens();
+
+            // Portrait slides out
+            if (_portraitContainer != null && _portraitPosCaptured)
+            {
+                _portraitContainer.DOAnchorPosX(
+                    _portraitDefaultPos.x - PORTRAIT_SLIDE_OFFSET, FADE_OUT_DURATION)
+                    .SetEase(Ease.InBack)
+                    .SetUpdate(true);
+            }
+
+            // Fade out via CanvasGroup
+            if (_panelCanvasGroup != null)
+            {
+                _panelCanvasGroup.DOFade(0f, FADE_OUT_DURATION)
+                    .SetEase(Ease.InQuad)
+                    .SetUpdate(true);
+            }
+
+            yield return new WaitForSecondsRealtime(FADE_OUT_DURATION + 0.05f);
+
+            // Reset portrait position
+            if (_portraitContainer != null && _portraitPosCaptured)
+                _portraitContainer.anchoredPosition = _portraitDefaultPos;
+
             _faceController?.Hide();
 
-            // Hide panel
-            Hide();
+            if (_dialoguePanel != null)
+                _dialoguePanel.SetActive(false);
 
-            // Invoke callback
             System.Action callback = _onDialogueComplete;
             _onDialogueComplete = null;
             callback?.Invoke();
 
             if (_enableDebugLogs)
-            {
                 Debug.Log("[MamieDialogueUI] Dialogue sequence complete.");
-            }
         }
 
         /// <summary>
-        /// Hide the dialogue panel.
+        /// Slide portrait in from the left with OutBack ease.
         /// </summary>
-        private void Hide()
+        private void AnimatePortraitEntrance()
         {
-            if (_dialoguePanel != null)
+            if (_portraitContainer == null || !_portraitPosCaptured) return;
+
+            _portraitContainer.anchoredPosition = new Vector2(
+                _portraitDefaultPos.x - PORTRAIT_SLIDE_OFFSET,
+                _portraitDefaultPos.y);
+
+            _portraitContainer.DOAnchorPos(_portraitDefaultPos, PORTRAIT_SLIDE_DURATION)
+                .SetEase(Ease.OutBack)
+                .SetUpdate(true);
+        }
+
+        /// <summary>
+        /// Show and animate the "tap to continue" indicator with a pulse.
+        /// </summary>
+        private void ShowContinueIndicator()
+        {
+            if (_continueIndicator == null) return;
+
+            _continueIndicator.SetActive(true);
+
+            var rt = _continueIndicator.GetComponent<RectTransform>();
+            if (rt != null)
             {
-                _dialoguePanel.SetActive(false);
+                rt.localScale = Vector3.one;
+                _continuePulseTween = rt.DOScale(Vector3.one * 1.1f, 0.5f)
+                    .SetEase(Ease.InOutSine)
+                    .SetLoops(-1, LoopType.Yoyo)
+                    .SetUpdate(true);
             }
+
+            // Also pulse alpha on TMP if present
+            var tmp = _continueIndicator.GetComponent<TMP_Text>();
+            if (tmp != null)
+            {
+                tmp.alpha = 1f;
+                DOTween.To(() => tmp.alpha, x => tmp.alpha = x, 0.4f, 0.5f)
+                    .SetEase(Ease.InOutSine)
+                    .SetLoops(-1, LoopType.Yoyo)
+                    .SetUpdate(true)
+                    .SetTarget(_continueIndicator);
+            }
+        }
+
+        private void KillContinuePulseTween()
+        {
+            _continuePulseTween?.Kill();
+            _continuePulseTween = null;
+            if (_continueIndicator != null)
+                DOTween.Kill(_continueIndicator);
+        }
+
+        private void KillAllTweens()
+        {
+            KillContinuePulseTween();
+            if (_panelCanvasGroup != null)
+                DOTween.Kill(_panelCanvasGroup);
+            if (_portraitContainer != null)
+                DOTween.Kill(_portraitContainer);
         }
 
         #endregion

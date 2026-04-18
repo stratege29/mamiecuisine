@@ -254,6 +254,29 @@ namespace MamieCuisine.Editor
             logoImage.raycastTarget = false;
             logoImage.preserveAspect = true;
 
+            // Auto-assign StudioLogo sprite — force Sprite import if needed
+            const string logoPath = "Assets/_Project/Sprites/UI/StudioLogo.png";
+            var logoImporter = AssetImporter.GetAtPath(logoPath) as TextureImporter;
+            if (logoImporter != null && logoImporter.textureType != TextureImporterType.Sprite)
+            {
+                logoImporter.textureType = TextureImporterType.Sprite;
+                logoImporter.spriteImportMode = SpriteImportMode.Single;
+                logoImporter.alphaIsTransparency = true;
+                logoImporter.SaveAndReimport();
+            }
+
+            var logoSprite = AssetDatabase.LoadAssetAtPath<Sprite>(logoPath);
+            if (logoSprite != null)
+            {
+                logoImage.sprite = logoSprite;
+                Debug.Log("[SplashScreenSetup] StudioLogo sprite assigned automatically.");
+            }
+            else
+            {
+                Debug.LogWarning("[SplashScreenSetup] StudioLogo.png not found at " +
+                    logoPath + " — assign manually.");
+            }
+
             logoCG = logoGO.AddComponent<CanvasGroup>();
             logoCG.alpha = 0f;
             logoCG.blocksRaycasts = false;

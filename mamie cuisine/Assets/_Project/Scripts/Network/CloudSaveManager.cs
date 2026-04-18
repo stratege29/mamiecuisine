@@ -398,6 +398,15 @@ namespace MamieCuisine.Network
                 try
                 {
                     var playerData = JsonUtility.FromJson<PlayerData>(responseBody);
+
+                    if (string.IsNullOrEmpty(playerData?.id))
+                    {
+                        // Try as LoginResponse envelope ({"player": {...}})
+                        var envelope = JsonUtility.FromJson<LoginResponse>(responseBody);
+                        if (envelope?.player != null && !string.IsNullOrEmpty(envelope.player.id))
+                            playerData = envelope.player;
+                    }
+
                     ReconcileWithServerState(playerData);
                 }
                 catch (Exception e)

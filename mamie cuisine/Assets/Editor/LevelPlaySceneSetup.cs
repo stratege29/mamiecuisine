@@ -362,6 +362,23 @@ namespace MamieCuisine.Editor
             if (bgSpriteProp != null && marketBgSprite != null)
                 bgSpriteProp.objectReferenceValue = marketBgSprite;
 
+            // Wire grid frame sprite (market theme)
+            var gridFrameSprite = AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/_Project/Art/UI/MarketTheme/GridFrame_Wood.png");
+            var gridFrameProp = gridSO.FindProperty("_gridFrameSprite");
+            if (gridFrameProp != null && gridFrameSprite != null)
+                gridFrameProp.objectReferenceValue = gridFrameSprite;
+
+            // Grid frame color = white (show wood texture naturally)
+            var gridFrameColorProp = gridSO.FindProperty("_gridFrameColor");
+            if (gridFrameColorProp != null)
+                gridFrameColorProp.colorValue = Color.white;
+
+            // Grid board color — transparent (tiles have their own rounded backgrounds)
+            var gridBoardColorProp = gridSO.FindProperty("_gridBoardColor");
+            if (gridBoardColorProp != null)
+                gridBoardColorProp.colorValue = new Color(0.95f, 0.90f, 0.82f, 0f);
+
             gridSO.ApplyModifiedPropertiesWithoutUndo();
 
             // Wire GridController to MarketGameManager
@@ -544,6 +561,14 @@ namespace MamieCuisine.Editor
             if (containerProp != null) containerProp.objectReferenceValue = containerObj.transform;
             var prefabProp = so.FindProperty("_ingredientRowPrefab");
             if (prefabProp != null) prefabProp.objectReferenceValue = rowTemplate;
+
+            // Wire basket background sprite (wood panel with rope)
+            var basketBgSprite = AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/_Project/Art/UI/MarketTheme/BasketPanel_Wood.png");
+            var bgSpriteProp = so.FindProperty("_panelBgSprite");
+            if (bgSpriteProp != null && basketBgSprite != null)
+                bgSpriteProp.objectReferenceValue = basketBgSprite;
+
             so.ApplyModifiedPropertiesWithoutUndo();
 
             // Wire to MarketGameManager

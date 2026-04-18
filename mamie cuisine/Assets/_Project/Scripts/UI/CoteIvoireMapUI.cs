@@ -37,6 +37,7 @@ namespace MamieCuisine.UI
 
         [Header("Navigation")]
         [SerializeField] private Button _backButton;
+        [SerializeField] private Button _goToCurrentButton;
 
         [Header("Hub Navigation - Top Bar")]
         [SerializeField] private GameObject _topBar;
@@ -93,6 +94,11 @@ namespace MamieCuisine.UI
         private float _previousPinchDistance = 0f;
         private bool _isPinching = false;
 
+        // "Go to current level" button state
+        private CanvasGroup _goToCurrentCG;
+        private bool _goToCurrentVisible = false;
+        private float _currentLevelNormalizedPos = -1f;
+
         // First level index for each zone (0-based zone index).
         // Zone 1 starts at level 1, Zone 2 at 11, Zone 3 at 16, Zone 4 at 26, Zone 5 at 36.
         private static readonly int[] s_zoneFirstLevels = { 1, 11, 16, 26, 36 };
@@ -130,6 +136,12 @@ namespace MamieCuisine.UI
                 _eventsButton.onClick.AddListener(OnEventsClicked);
             else
                 Debug.LogWarning("[CoteIvoireMapUI] _eventsButton is NULL — not wired");
+
+            if (_goToCurrentButton != null)
+            {
+                _goToCurrentButton.onClick.AddListener(OnGoToCurrentClicked);
+                _goToCurrentCG = _goToCurrentButton.GetComponent<CanvasGroup>();
+            }
         }
 
         private void OnEnable()
@@ -168,12 +180,16 @@ namespace MamieCuisine.UI
             if (_eventsButton != null)
                 _eventsButton.onClick.RemoveListener(OnEventsClicked);
 
+            if (_goToCurrentButton != null)
+                _goToCurrentButton.onClick.RemoveListener(OnGoToCurrentClicked);
+
             KillAllTweens();
         }
 
         private void Update()
         {
             HandleZoom();
+            UpdateGoToCurrentButton();
         }
 
         #endregion
@@ -206,28 +222,6 @@ namespace MamieCuisine.UI
             // Hide back button when operating as the main hub screen.
             if (_backButton != null)
                 _backButton.gameObject.SetActive(!_isMainHub);
-
-            // Hide the old Header bar (from MapPrefabWiringEditor) when TopBar exists,
-            // to avoid two bars stacking at the top.
-            if (_topBar != null)
-            {
-                var oldHeader = _mapPanel != null
-                    ? _mapPanel.transform.Find("Header")
-                    : transform.Find("Header");
-                if (oldHeader == null)
-                {
-                    // Try in SafeArea > MapPanel > Header
-                    var safeArea = transform.Find("SafeArea");
-                    if (safeArea != null)
-                    {
-                        var mapPanel = safeArea.Find("MapPanel");
-                        if (mapPanel != null)
-                            oldHeader = mapPanel.Find("Header");
-                    }
-                }
-                if (oldHeader != null)
-                    oldHeader.gameObject.SetActive(false);
-            }
 
             RefreshNodes();
 
@@ -345,6 +339,9 @@ namespace MamieCuisine.UI
             UpdateZoneDisplay(highestUnlocked);
             UpdateZoneLocks();
 
+            // Recalculate cached position for GoToCurrentLevel button
+            _currentLevelNormalizedPos = ComputeNormalizedScrollPosition(highestUnlocked);
+
             if (_enableDebugLogs)
                 Debug.Log($"[CoteIvoireMapUI] Refreshed {_levelNodes.Length} nodes. Highest unlocked: {highestUnlocked}");
         }
@@ -399,8 +396,40 @@ namespace MamieCuisine.UI
             DOTween.Kill("map_hide");
             DOTween.Kill("map_scroll");
             DOTween.Kill("map_zone_name");
+            DOTween.Kill("map_goto_fade");
             _scrollTween?.Kill();
             _scrollTween = null;
+        }
+
+        /// <summary>
+        /// Shows/hides the "Go to current level" button based on scroll distance
+        /// from the current level node.
+        /// </summary>
+        private void UpdateGoToCurrentButton()
+        {
+            if (_goToCurrentCG == null || _scrollRect == null) return;
+
+            // Cache current level position on first call
+            if (_currentLevelNormalizedPos < 0f && LevelManager.HasInstance)
+                _currentLevelNormalizedPos = ComputeNormalizedScrollPosition(
+                    LevelManager.Instance.HighestUnlockedLevel);
+
+            if (_currentLevelNormalizedPos < 0f) return;
+
+            float distance = Mathf.Abs(_scrollRect.verticalNormalizedPosition - _currentLevelNormalizedPos);
+            bool shouldShow = distance > 0.08f;
+
+            if (shouldShow != _goToCurrentVisible)
+            {
+                _goToCurrentVisible = shouldShow;
+                DOTween.Kill("map_goto_fade");
+                _goToCurrentCG
+                    .DOFade(shouldShow ? 1f : 0f, 0.25f)
+                    .SetEase(Ease.OutCubic)
+                    .SetId("map_goto_fade")
+                    .SetUpdate(true);
+                _goToCurrentCG.blocksRaycasts = shouldShow;
+            }
         }
 
         /// <summary>
@@ -704,6 +733,13 @@ namespace MamieCuisine.UI
                 int newCurrentLevel = LevelManager.Instance.HighestUnlockedLevel;
                 ScrollToLevel(newCurrentLevel);
             }
+        }
+
+        private void OnGoToCurrentClicked()
+        {
+            if (!LevelManager.HasInstance) return;
+            int currentLevel = LevelManager.Instance.HighestUnlockedLevel;
+            ScrollToLevel(currentLevel);
         }
 
         private void OnBackButtonClicked()

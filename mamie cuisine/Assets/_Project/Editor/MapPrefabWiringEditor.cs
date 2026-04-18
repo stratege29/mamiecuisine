@@ -9,9 +9,13 @@ using UnityEngine.UI;
 namespace MamieCuisine.Editor
 {
     /// <summary>
-    /// Editor tool that builds the Cote d'Ivoire map UI hierarchy in the scene
-    /// and wires all SerializeField references on CoteIvoireMapUI, MapNodeUI,
-    /// and LevelInfoPopupUI.
+    /// Editor tool that builds the "Cahier de Mamie" (cookbook-style) map UI hierarchy
+    /// in the scene and wires all SerializeField references on CoteIvoireMapUI,
+    /// MapNodeUI, and LevelInfoPopupUI.
+    ///
+    /// The map is styled as a grandmother's recipe notebook — level nodes are recipe
+    /// cards pinned with tape, arranged in a 2-column grid on ruled paper, with
+    /// chapter dividers between zones. Each card has a slight organic rotation.
     ///
     /// Menu: Mamie Cuisine / Map / ...
     /// </summary>
@@ -28,26 +32,50 @@ namespace MamieCuisine.Editor
         private const int ZONE_3_END = 25;
         private const int ZONE_4_END = 35;
 
-        // ── Palette ─────────────────────────────────────────────────────
-        private static readonly Color COL_MAP_BG       = new(0.85f, 0.78f, 0.65f, 1f);
-        private static readonly Color COL_HEADER_BG    = new(0.75f, 0.60f, 0.40f, 0.9f);
-        private static readonly Color COL_WHITE        = Color.white;
-        private static readonly Color COL_DARK_BROWN   = new(0.3f, 0.2f, 0.1f);
-        private static readonly Color COL_LIGHT_BROWN  = new(0.4f, 0.25f, 0.1f);
-        private static readonly Color COL_LOCK         = new(0.3f, 0.3f, 0.3f, 0.7f);
-        private static readonly Color COL_GLOW         = new(1f, 0.9f, 0.3f, 0.4f);
-        private static readonly Color COL_STAR         = new(1f, 0.84f, 0f);
-        private static readonly Color COL_POPUP_BG     = new(1f, 0.97f, 0.90f, 0.98f);
-        private static readonly Color COL_PLAY_BTN     = new(0.2f, 0.75f, 0.3f);
-        private static readonly Color COL_CLOSE_BTN    = new(0.8f, 0.3f, 0.2f);
-        private static readonly Color COL_VIEWPORT_MASK = new(0f, 0f, 0f, 0.01f);
+        // ── Cahier de Mamie Palette ────────────────────────────────────
+        private static readonly Color COL_PAGE_BG       = new(0.96f, 0.93f, 0.87f, 1f); // Old paper
+        private static readonly Color COL_HEADER_BG     = new(0.55f, 0.35f, 0.18f, 0.95f); // Leather brown
+        private static readonly Color COL_WHITE          = Color.white;
+        private static readonly Color COL_INK            = new(0.25f, 0.15f, 0.08f); // Dark ink
+        private static readonly Color COL_INK_LIGHT      = new(0.45f, 0.32f, 0.18f); // Faded ink
+        private static readonly Color COL_DARK_BROWN     = new(0.3f, 0.2f, 0.1f); // Legacy popup text
+        private static readonly Color COL_CARD_BG        = new(1f, 0.98f, 0.94f, 1f); // Recipe card paper
+        private static readonly Color COL_CARD_SHADOW    = new(0.35f, 0.25f, 0.15f, 0.15f); // Soft drop shadow
+        private static readonly Color COL_LOCK           = new(0.75f, 0.70f, 0.62f, 0.85f); // Parchment lock
+        private static readonly Color COL_GLOW           = new(0.95f, 0.75f, 0.15f, 0.45f); // Golden glow
+        private static readonly Color COL_STAR           = new(0.95f, 0.75f, 0.15f); // Gold star
+        private static readonly Color COL_TAPE           = new(0.85f, 0.78f, 0.55f, 0.7f); // Scotch tape
+        private static readonly Color COL_RULED_LINE     = new(0.75f, 0.82f, 0.90f, 0.25f); // Faint blue lines
+        private static readonly Color COL_DIVIDER_BG     = new(0.55f, 0.35f, 0.18f, 0.9f); // Chapter divider
+        private static readonly Color COL_DIVIDER_LINE   = new(0.8f, 0.55f, 0.25f, 0.6f); // Divider accent
+        private static readonly Color COL_RIBBON         = new(0.8f, 0.25f, 0.15f, 0.9f); // Red ribbon marker
+        private static readonly Color COL_POPUP_BG       = new(1f, 0.97f, 0.90f, 0.98f);
+        private static readonly Color COL_PLAY_BTN       = new(0.2f, 0.75f, 0.3f);
+        private static readonly Color COL_CLOSE_BTN      = new(0.8f, 0.3f, 0.2f);
+        private static readonly Color COL_VIEWPORT_MASK  = new(0f, 0f, 0f, 0.01f);
+        private static readonly Color COL_GO_BTN         = new(0.55f, 0.35f, 0.18f, 0.92f); // GoTo button
 
-        // Zone node colors
-        private static readonly Color COL_ZONE_1 = new(0.95f, 0.85f, 0.55f); // Gold
-        private static readonly Color COL_ZONE_2 = new(0.55f, 0.85f, 0.65f); // Green
-        private static readonly Color COL_ZONE_3 = new(0.65f, 0.75f, 0.95f); // Blue
-        private static readonly Color COL_ZONE_4 = new(0.95f, 0.70f, 0.55f); // Orange
-        private static readonly Color COL_ZONE_5 = new(0.85f, 0.60f, 0.95f); // Purple
+        // Zone accent colors (tint on cards per chapter)
+        private static readonly Color COL_ZONE_1 = new(0.95f, 0.85f, 0.55f); // Gold/Abidjan
+        private static readonly Color COL_ZONE_2 = new(0.65f, 0.82f, 0.55f); // Green/Intérieur
+        private static readonly Color COL_ZONE_3 = new(0.55f, 0.72f, 0.88f); // Blue/Centre-Ouest
+        private static readonly Color COL_ZONE_4 = new(0.92f, 0.65f, 0.45f); // Orange/Nord-Est
+        private static readonly Color COL_ZONE_5 = new(0.82f, 0.55f, 0.78f); // Purple/Avancé
+
+        // Card dimensions
+        private const float CARD_W = 210f;
+        private const float CARD_H = 260f;
+        private const float ROW_SPACING = 290f;
+        private const float COL_OFFSET = 140f;
+        private const float CHAPTER_H = 100f;
+
+        // Deterministic rotations per card (seeded from level number for consistency)
+        private static float CardRotation(int levelNum)
+        {
+            // Simple deterministic pseudo-random from level number
+            float t = Mathf.Sin(levelNum * 127.1f + 311.7f);
+            return t * 3.5f; // -3.5° to +3.5°
+        }
 
         // ── TMP type (reflection to avoid assembly dep) ─────────────────
         private static Type _tmpType;
@@ -101,16 +129,17 @@ namespace MamieCuisine.Editor
             var canvas = CreateMapCanvas();
             var safeArea = BuildSafeArea(canvas.transform);
 
-            // Map panel (root container)
-            var mapPanel = MakePanel(safeArea.transform, "MapPanel", COL_MAP_BG,
+            // Map panel (root container — old paper background)
+            var mapPanel = MakePanel(safeArea.transform, "MapPanel", COL_PAGE_BG,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
             // Add CanvasGroup for DOTween fade animations
             if (mapPanel.GetComponent<CanvasGroup>() == null)
                 mapPanel.AddComponent<CanvasGroup>();
 
-            // Header bar
-            var header = BuildHeader(mapPanel.transform);
+            // Top bar (avatar, cauris, lives, settings)
+            var (topBar, caurisDisplay, livesDisplay, settingsBtn, profileAvatar)
+                = BuildTopBar(mapPanel.transform);
 
             // Back button
             var backButton = BuildBackButton(mapPanel.transform);
@@ -120,6 +149,13 @@ namespace MamieCuisine.Editor
 
             // Level info popup
             var popup = BuildLevelInfoPopup(mapPanel.transform);
+
+            // "Go to current level" floating button (bottom-right)
+            var goToBtn = BuildGoToCurrentButton(mapPanel.transform);
+
+            // Bottom bar (recettes, boutique, bonus, events)
+            var (bottomBar, recipeBtn, shopBtn, dailyBtn, eventsBtn)
+                = BuildBottomBar(mapPanel.transform);
 
             // Add CoteIvoireMapUI component and wire
             var mapUIType = FindType("CoteIvoireMapUI");
@@ -137,14 +173,28 @@ namespace MamieCuisine.Editor
                 WireField(so, "_mapContent", mapContent);
                 WireField(so, "_scrollRect", scrollRect);
                 WireField(so, "_mapCanvasGroup", mapPanel.GetComponent<CanvasGroup>());
-                // Zone name is now TMPro (for DOTween animations)
-                var zoneNameTMP = header.transform.Find("ZoneName");
-                if (zoneNameTMP != null && TmpType != null)
-                    WireField(so, "_zoneNameText", zoneNameTMP.GetComponent(TmpType));
-                else
-                    WireField(so, "_zoneNameText", zoneNameTMP?.GetComponent<Text>());
                 WireField(so, "_backButton", backButton.GetComponent<Button>());
                 WireField(so, "_levelInfoPopup", popup.GetComponent(FindType("LevelInfoPopupUI")));
+                WireField(so, "_goToCurrentButton", goToBtn.GetComponent<Button>());
+
+                // Top bar
+                WireField(so, "_topBar", topBar);
+                WireField(so, "_caurisDisplay", caurisDisplay);
+                WireField(so, "_livesDisplay", livesDisplay);
+                WireField(so, "_settingsButton", settingsBtn.GetComponent<Button>());
+                WireField(so, "_profileAvatar", profileAvatar.GetComponent<Image>());
+
+                // Bottom bar
+                WireField(so, "_bottomBar", bottomBar);
+                WireField(so, "_recipeBookButton", recipeBtn.GetComponent<Button>());
+                WireField(so, "_shopButton", shopBtn.GetComponent<Button>());
+                WireField(so, "_dailyRewardButton", dailyBtn.GetComponent<Button>());
+                WireField(so, "_eventsButton", eventsBtn.GetComponent<Button>());
+
+                // Zone name — find in TopBar now (moved from old Header)
+                var zoneNameTF = topBar.transform.Find("ZoneName");
+                if (zoneNameTF != null && TmpType != null)
+                    WireField(so, "_zoneNameText", zoneNameTF.GetComponent(TmpType));
 
                 // Wire _levelNodes array
                 var nodesProp = so.FindProperty("_levelNodes");
@@ -173,12 +223,15 @@ namespace MamieCuisine.Editor
             EditorSceneManager.MarkSceneDirty(
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene());
 
-            EditorUtility.DisplayDialog("Map Build Complete",
-                $"CoteIvoireMap_Canvas construit et wire:\n\n" +
-                $"- {TOTAL_LEVELS} nodes de niveau\n" +
+            EditorUtility.DisplayDialog("Cahier de Mamie - Build Complete",
+                $"Le Cahier de Mamie construit et wire:\n\n" +
+                $"- {TOTAL_LEVELS} fiches recettes (recipe cards)\n" +
+                $"- 5 separateurs de chapitre\n" +
+                $"- Lignes de cahier (notebook ruled lines)\n" +
+                $"- TopBar (avatar, cauris, vies, reglages)\n" +
+                $"- BottomBar (recettes, boutique, bonus, events)\n" +
                 $"- LevelInfoPopup\n" +
-                $"- Header avec nom de zone\n" +
-                $"- Bouton retour\n" +
+                $"- Bouton 'Ma recette' (go to current)\n" +
                 $"- {raycastsDisabled} RaycastTargets desactives (perf)\n\n" +
                 "Sauvegardez la scene (Ctrl+S) puis testez en Play Mode.",
                 "OK");
@@ -260,29 +313,165 @@ namespace MamieCuisine.Editor
             return safeArea;
         }
 
-        private static GameObject BuildHeader(Transform parent)
+        /// <summary>
+        /// Builds the top bar — leather-brown strip styled as the notebook cover edge.
+        ///
+        /// Layout (left to right):
+        ///   [Avatar]  [Zone name / Cahier title]  [Cauris] [Lives] [Settings]
+        /// </summary>
+        private static (GameObject topBar, GameObject caurisDisplay, GameObject livesDisplay,
+                         GameObject settingsBtn, GameObject profileAvatar)
+            BuildTopBar(Transform parent)
         {
-            var header = MakePanel(parent, "Header", COL_HEADER_BG,
+            // ── Container ──
+            var topBar = MakePanel(parent, "TopBar", COL_HEADER_BG,
                 new Vector2(0f, 1f), new Vector2(1f, 1f),
-                Vector2.zero, new Vector2(0f, 90f));
-            var headerRect = header.GetComponent<RectTransform>();
-            headerRect.pivot = new Vector2(0.5f, 1f);
-            headerRect.anchoredPosition = Vector2.zero;
-            headerRect.offsetMin = new Vector2(0f, headerRect.offsetMin.y);
-            headerRect.offsetMax = new Vector2(0f, 0f);
+                Vector2.zero, new Vector2(0f, 110f));
+            var topBarRect = topBar.GetComponent<RectTransform>();
+            topBarRect.pivot = new Vector2(0.5f, 1f);
+            topBarRect.anchoredPosition = Vector2.zero;
+            topBarRect.offsetMin = new Vector2(0f, topBarRect.offsetMin.y);
+            topBarRect.offsetMax = new Vector2(0f, 0f);
 
-            // Zone name text (TMPro for DOTween color/alpha animations)
-            var zoneGO = MakeTMPText(header.transform, "ZoneName",
-                "Abidjan", 36, COL_WHITE,
-                Vector2.zero, Vector2.one);
-            // Stretch fill
+            // ── Profile avatar (left) ──
+            var avatarGO = new GameObject("ProfileAvatar");
+            avatarGO.transform.SetParent(topBar.transform, false);
+            var avatarRect = avatarGO.AddComponent<RectTransform>();
+            avatarRect.anchorMin = new Vector2(0f, 0f);
+            avatarRect.anchorMax = new Vector2(0f, 1f);
+            avatarRect.pivot = new Vector2(0f, 0.5f);
+            avatarRect.anchoredPosition = new Vector2(12f, 0f);
+            avatarRect.sizeDelta = new Vector2(70f, 70f);
+            var avatarImg = avatarGO.AddComponent<Image>();
+            avatarImg.color = new Color(0.85f, 0.70f, 0.50f, 1f); // Placeholder tan circle
+            // Avatar border ring
+            var avatarBorderGO = new GameObject("AvatarBorder");
+            avatarBorderGO.transform.SetParent(avatarGO.transform, false);
+            var borderRect = avatarBorderGO.AddComponent<RectTransform>();
+            borderRect.anchorMin = new Vector2(-0.06f, -0.06f);
+            borderRect.anchorMax = new Vector2(1.06f, 1.06f);
+            borderRect.offsetMin = Vector2.zero;
+            borderRect.offsetMax = Vector2.zero;
+            var borderImg = avatarBorderGO.AddComponent<Image>();
+            borderImg.color = new Color(1f, 0.9f, 0.7f, 0.6f);
+            borderImg.raycastTarget = false;
+            avatarBorderGO.transform.SetAsFirstSibling();
+
+            // ── Title / Zone name (center-left) ──
+            var titleGO = MakeTMPText(topBar.transform, "CahierTitle",
+                "Le Cahier de Mamie", 22, COL_WHITE,
+                new Vector2(0f, 0.50f), new Vector2(1f, 0.95f));
+            var titleTMP = titleGO.GetComponent<TextMeshProUGUI>();
+            titleTMP.fontStyle = FontStyles.Italic;
+            var titleRect = titleGO.GetComponent<RectTransform>();
+            titleRect.offsetMin = new Vector2(90f, 0f);
+            titleRect.offsetMax = new Vector2(-200f, 0f);
+            titleTMP.alignment = TextAlignmentOptions.Left;
+
+            var zoneGO = MakeTMPText(topBar.transform, "ZoneName",
+                "Abidjan", 16, new Color(1f, 0.9f, 0.7f, 0.8f),
+                new Vector2(0f, 0.10f), new Vector2(1f, 0.50f));
             var zoneRect = zoneGO.GetComponent<RectTransform>();
-            zoneRect.anchorMin = Vector2.zero;
-            zoneRect.anchorMax = Vector2.one;
-            zoneRect.offsetMin = Vector2.zero;
-            zoneRect.offsetMax = Vector2.zero;
+            zoneRect.offsetMin = new Vector2(90f, 0f);
+            zoneRect.offsetMax = new Vector2(-200f, 0f);
+            var zoneTMP = zoneGO.GetComponent<TextMeshProUGUI>();
+            zoneTMP.fontStyle = FontStyles.Italic;
+            zoneTMP.alignment = TextAlignmentOptions.Left;
 
-            return header;
+            // ── Settings button (far right) ──
+            var settingsBtnGO = MakePanel(topBar.transform, "SettingsBtn",
+                new Color(0.45f, 0.28f, 0.12f, 0.85f),
+                new Vector2(1f, 0f), new Vector2(1f, 1f),
+                Vector2.zero, new Vector2(55f, 0f));
+            var settingsRect = settingsBtnGO.GetComponent<RectTransform>();
+            settingsRect.pivot = new Vector2(1f, 0.5f);
+            settingsRect.anchoredPosition = new Vector2(-10f, 0f);
+            settingsRect.sizeDelta = new Vector2(55f, 55f);
+            settingsBtnGO.AddComponent<Button>().targetGraphic = settingsBtnGO.GetComponent<Image>();
+            var settingsIconGO = MakeTMPText(settingsBtnGO.transform, "Icon",
+                "\u2699", 30, COL_WHITE);
+
+            // ── Lives display (right side, before settings) ──
+            var livesGO = new GameObject("LivesDisplay");
+            livesGO.transform.SetParent(topBar.transform, false);
+            var livesRect = livesGO.AddComponent<RectTransform>();
+            livesRect.anchorMin = new Vector2(1f, 0.15f);
+            livesRect.anchorMax = new Vector2(1f, 0.85f);
+            livesRect.pivot = new Vector2(1f, 0.5f);
+            livesRect.anchoredPosition = new Vector2(-75f, 0f);
+            livesRect.sizeDelta = new Vector2(130f, 0f);
+
+            // Lives container bg
+            var livesBgGO = MakePanel(livesGO.transform, "Bg",
+                new Color(0.40f, 0.22f, 0.10f, 0.7f),
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            SetAnchorsStretched(livesBgGO);
+
+            // Heart icon
+            var heartGO = MakeTMPText(livesGO.transform, "HeartIcon",
+                "\u2764", 20, new Color(0.95f, 0.30f, 0.25f),
+                new Vector2(0.02f, 0f), new Vector2(0.30f, 1f));
+
+            // Lives count text
+            var livesTextGO = MakeTMPText(livesGO.transform, "Count",
+                "5/5", 18, COL_WHITE,
+                new Vector2(0.30f, 0.15f), new Vector2(0.98f, 0.85f));
+            var livesTMP = livesTextGO.GetComponent<TextMeshProUGUI>();
+            livesTMP.alignment = TextAlignmentOptions.Left;
+
+            // Wire LivesDisplayUI component
+            var livesUIType = FindType("LivesDisplayUI");
+            if (livesUIType != null)
+            {
+                var livesUI = livesGO.AddComponent(livesUIType);
+                var lso = new SerializedObject(livesUI);
+                // Timer text — reuse the count text for now
+                WireTMPField(lso, "_timerText", livesTextGO);
+                lso.ApplyModifiedProperties();
+                EditorUtility.SetDirty(livesUI);
+            }
+
+            // ── Cauris display (right side, before lives) ──
+            var caurisGO = new GameObject("CaurisDisplay");
+            caurisGO.transform.SetParent(topBar.transform, false);
+            var caurisRect = caurisGO.AddComponent<RectTransform>();
+            caurisRect.anchorMin = new Vector2(1f, 0.15f);
+            caurisRect.anchorMax = new Vector2(1f, 0.85f);
+            caurisRect.pivot = new Vector2(1f, 0.5f);
+            caurisRect.anchoredPosition = new Vector2(-210f, 0f);
+            caurisRect.sizeDelta = new Vector2(130f, 0f);
+
+            // Cauris container bg
+            var caurisBgGO = MakePanel(caurisGO.transform, "Bg",
+                new Color(0.40f, 0.22f, 0.10f, 0.7f),
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            SetAnchorsStretched(caurisBgGO);
+
+            // Cauris icon (shell symbol)
+            var caurisIconGO = MakeTMPText(caurisGO.transform, "Icon",
+                "\uD83D\uDC1A", 18, new Color(0.95f, 0.80f, 0.30f),
+                new Vector2(0.02f, 0f), new Vector2(0.25f, 1f));
+
+            // Cauris amount text
+            var caurisTextGO = MakeTMPText(caurisGO.transform, "Amount",
+                "500", 20, COL_WHITE,
+                new Vector2(0.25f, 0.15f), new Vector2(0.98f, 0.85f));
+            var caurisTMP = caurisTextGO.GetComponent<TextMeshProUGUI>();
+            caurisTMP.alignment = TextAlignmentOptions.Left;
+            caurisTMP.fontStyle = FontStyles.Bold;
+
+            // Wire CaurisDisplayUI component
+            var caurisUIType = FindType("CaurisDisplayUI");
+            if (caurisUIType != null)
+            {
+                var caurisUI = caurisGO.AddComponent(caurisUIType);
+                var cso = new SerializedObject(caurisUI);
+                WireTMPField(cso, "_balanceText", caurisTextGO);
+                cso.ApplyModifiedProperties();
+                EditorUtility.SetDirty(caurisUI);
+            }
+
+            return (topBar, caurisGO, livesGO, settingsBtnGO, avatarGO);
         }
 
         private static GameObject BuildBackButton(Transform parent)
@@ -300,6 +489,115 @@ namespace MamieCuisine.Editor
             return btnGO;
         }
 
+        /// <summary>
+        /// Floating "Go to current level" button — appears at bottom-right when
+        /// the player scrolls away from their current level.
+        /// </summary>
+        private static GameObject BuildGoToCurrentButton(Transform parent)
+        {
+            var btnGO = MakePanel(parent, "GoToCurrentBtn", COL_GO_BTN,
+                new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-15f, 95f), new Vector2(140f, 44f));
+            var btnRect = btnGO.GetComponent<RectTransform>();
+            btnRect.pivot = new Vector2(1f, 0f);
+
+            btnGO.AddComponent<Button>();
+
+            // Add rounded-ish CanvasGroup for fade
+            var cg = btnGO.AddComponent<CanvasGroup>();
+            cg.alpha = 0f; // Hidden by default — shown via script
+
+            // Arrow + text
+            var textGO = MakeTMPText(btnGO.transform, "Text",
+                "\u25BC Ma recette", 14, COL_WHITE,
+                Vector2.zero, Vector2.one);
+
+            return btnGO;
+        }
+
+        /// <summary>
+        /// Builds the bottom navigation bar — 4 tabs styled as notebook page tabs.
+        ///
+        /// Layout (left to right):
+        ///   [Recettes]  [Boutique]  [Bonus]  [Events]
+        /// </summary>
+        private static (GameObject bottomBar, GameObject recipeBtn, GameObject shopBtn,
+                         GameObject dailyBtn, GameObject eventsBtn)
+            BuildBottomBar(Transform parent)
+        {
+            // ── Container ──
+            var bottomBar = MakePanel(parent, "BottomBar",
+                new Color(0.55f, 0.35f, 0.18f, 0.95f),
+                new Vector2(0f, 0f), new Vector2(1f, 0f),
+                Vector2.zero, new Vector2(0f, 80f));
+            var barRect = bottomBar.GetComponent<RectTransform>();
+            barRect.pivot = new Vector2(0.5f, 0f);
+            barRect.anchoredPosition = Vector2.zero;
+            barRect.offsetMin = new Vector2(0f, 0f);
+            barRect.offsetMax = new Vector2(0f, 80f);
+
+            // Accent line on top of the bar
+            var topAccent = new GameObject("TopAccent");
+            topAccent.transform.SetParent(bottomBar.transform, false);
+            var accentRect = topAccent.AddComponent<RectTransform>();
+            accentRect.anchorMin = new Vector2(0f, 1f);
+            accentRect.anchorMax = new Vector2(1f, 1f);
+            accentRect.pivot = new Vector2(0.5f, 1f);
+            accentRect.anchoredPosition = Vector2.zero;
+            accentRect.sizeDelta = new Vector2(0f, 3f);
+            var accentImg = topAccent.AddComponent<Image>();
+            accentImg.color = new Color(0.8f, 0.55f, 0.25f, 0.7f);
+            accentImg.raycastTarget = false;
+
+            // Tab data: name, icon, label
+            var tabs = new[]
+            {
+                (name: "RecipesBtn",  icon: "\uD83D\uDCD6", label: "Recettes"),
+                (name: "ShopBtn",     icon: "\uD83D\uDED2", label: "Boutique"),
+                (name: "DailyBtn",    icon: "\uD83C\uDF81", label: "Bonus"),
+                (name: "EventsBtn",   icon: "\uD83C\uDFC6", label: "Events"),
+            };
+
+            var tabButtons = new GameObject[4];
+
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                float xMin = i * 0.25f;
+                float xMax = (i + 1) * 0.25f;
+
+                // Tab button container
+                var tabGO = MakePanel(bottomBar.transform, tabs[i].name,
+                    new Color(0.50f, 0.30f, 0.14f, 0.5f),
+                    new Vector2(xMin + 0.005f, 0.08f),
+                    new Vector2(xMax - 0.005f, 0.92f),
+                    Vector2.zero, Vector2.zero);
+                SetAnchorsStretched(tabGO);
+
+                var tabBtn = tabGO.AddComponent<Button>();
+                tabBtn.targetGraphic = tabGO.GetComponent<Image>();
+                var btnColors = tabBtn.colors;
+                btnColors.highlightedColor = new Color(0.60f, 0.40f, 0.20f, 0.8f);
+                btnColors.pressedColor = new Color(0.70f, 0.50f, 0.25f, 0.9f);
+                tabBtn.colors = btnColors;
+
+                // Icon (emoji/symbol)
+                var iconGO = MakeTMPText(tabGO.transform, "Icon",
+                    tabs[i].icon, 24, COL_WHITE,
+                    new Vector2(0f, 0.35f), new Vector2(1f, 0.95f));
+
+                // Label
+                var labelGO = MakeTMPText(tabGO.transform, "Label",
+                    tabs[i].label, 12, new Color(1f, 0.9f, 0.75f, 0.9f),
+                    new Vector2(0f, 0.0f), new Vector2(1f, 0.38f));
+                var labelTMP = labelGO.GetComponent<TextMeshProUGUI>();
+                labelTMP.fontStyle = FontStyles.Bold;
+
+                tabButtons[i] = tabGO;
+            }
+
+            return (bottomBar, tabButtons[0], tabButtons[1], tabButtons[2], tabButtons[3]);
+        }
+
         private static (ScrollRect scrollRect, RectTransform mapContent, GameObject[] nodes)
             BuildScrollArea(Transform parent)
         {
@@ -307,10 +605,11 @@ namespace MamieCuisine.Editor
             var scrollGO = new GameObject("ScrollView");
             scrollGO.transform.SetParent(parent, false);
             var scrollRectComp = scrollGO.AddComponent<RectTransform>();
-            scrollRectComp.anchorMin = new Vector2(0, 0);
-            scrollRectComp.anchorMax = new Vector2(1, 0.92f);
-            scrollRectComp.offsetMin = Vector2.zero;
-            scrollRectComp.offsetMax = Vector2.zero;
+            // Stretch between bottom bar (80px) and top bar (110px)
+            scrollRectComp.anchorMin = Vector2.zero;
+            scrollRectComp.anchorMax = Vector2.one;
+            scrollRectComp.offsetMin = new Vector2(0f, 80f);   // above bottom bar
+            scrollRectComp.offsetMax = new Vector2(0f, -110f); // below top bar
 
             var scrollRect = scrollGO.AddComponent<ScrollRect>();
             scrollRect.horizontal = false;
@@ -338,21 +637,193 @@ namespace MamieCuisine.Editor
             mapContent.anchorMax = new Vector2(1, 1);
             mapContent.pivot = new Vector2(0.5f, 1);
 
-            float contentHeight = 150f + TOTAL_LEVELS * 140f;
+            // Calculate content height: rows of 2 cards + chapter dividers between zones
+            int totalRows = Mathf.CeilToInt(TOTAL_LEVELS / 2f);
+            int numDividers = 4; // between 5 zones
+            float contentHeight = 180f + (totalRows * ROW_SPACING) + (numDividers * CHAPTER_H);
             mapContent.sizeDelta = new Vector2(0, contentHeight);
             scrollRect.content = mapContent;
 
-            // Create level nodes
+            // ── Notebook ruled lines (background decoration) ──
+            BuildNotebookLines(mapContent, contentHeight);
+
+            // ── Create level nodes with chapter dividers ──
             var nodes = new GameObject[TOTAL_LEVELS];
+            int[] zoneEnds = { ZONE_1_END, ZONE_2_END, ZONE_3_END, ZONE_4_END, TOTAL_LEVELS };
+            string[] chapterNames = {
+                "Chapitre 1 \u2014 Abidjan",
+                "Chapitre 2 \u2014 L'Interieur",
+                "Chapitre 3 \u2014 Centre-Ouest",
+                "Chapitre 4 \u2014 Nord-Est",
+                "Chapitre 5 \u2014 Recettes Avancees"
+            };
+
+            float currentY = -120f; // Starting Y offset from top
+            int currentZone = 0;
+            int levelInZone = 0;
+
+            // First chapter divider
+            BuildChapterDivider(mapContent, chapterNames[0], currentY);
+            currentY -= CHAPTER_H;
+
             for (int i = 0; i < TOTAL_LEVELS; i++)
             {
-                nodes[i] = BuildLevelNode(mapContent, i);
+                int levelNum = i + 1;
+
+                // Check if we crossed into a new zone — insert chapter divider
+                if (currentZone < zoneEnds.Length - 1 && levelNum > zoneEnds[currentZone])
+                {
+                    currentZone++;
+                    levelInZone = 0;
+                    currentY -= 30f; // Extra gap before divider
+                    BuildChapterDivider(mapContent, chapterNames[currentZone], currentY);
+                    currentY -= CHAPTER_H;
+                }
+
+                // Two-column grid: even index = left, odd = right
+                bool isLeftColumn = (levelInZone % 2 == 0);
+                if (isLeftColumn)
+                {
+                    // New row
+                    currentY -= ROW_SPACING * 0.5f;
+                }
+
+                float xPos = isLeftColumn ? -COL_OFFSET : COL_OFFSET;
+                // Add slight organic offset
+                float xJitter = Mathf.Sin(levelNum * 73.7f) * 12f;
+                xPos += xJitter;
+
+                nodes[i] = BuildRecipeCard(mapContent, i, new Vector2(xPos, currentY));
+                levelInZone++;
+
+                if (!isLeftColumn)
+                {
+                    currentY -= ROW_SPACING * 0.5f;
+                }
             }
+
+            // Handle odd last level (give it extra space)
+            if (TOTAL_LEVELS % 2 != 0)
+                currentY -= ROW_SPACING * 0.5f;
+
+            // Adjust content height to actual used space
+            mapContent.sizeDelta = new Vector2(0, Mathf.Abs(currentY) + 200f);
 
             return (scrollRect, mapContent, nodes);
         }
 
-        private static GameObject BuildLevelNode(RectTransform parent, int index)
+        /// <summary>
+        /// Draws faint ruled lines across the notebook page for texture.
+        /// </summary>
+        private static void BuildNotebookLines(RectTransform parent, float contentHeight)
+        {
+            float lineSpacing = 45f;
+            int lineCount = Mathf.CeilToInt(contentHeight / lineSpacing);
+
+            // Limit lines to avoid editor overhead
+            lineCount = Mathf.Min(lineCount, 200);
+
+            for (int i = 0; i < lineCount; i++)
+            {
+                var lineGO = new GameObject($"RuledLine_{i}");
+                lineGO.transform.SetParent(parent, false);
+                var lineRect = lineGO.AddComponent<RectTransform>();
+                lineRect.anchorMin = new Vector2(0.05f, 1f);
+                lineRect.anchorMax = new Vector2(0.95f, 1f);
+                lineRect.pivot = new Vector2(0.5f, 0.5f);
+                lineRect.anchoredPosition = new Vector2(0f, -(i * lineSpacing) - 60f);
+                lineRect.sizeDelta = new Vector2(0f, 1f);
+
+                var lineImg = lineGO.AddComponent<Image>();
+                lineImg.color = COL_RULED_LINE;
+                lineImg.raycastTarget = false;
+
+                // Send behind everything
+                lineGO.transform.SetAsFirstSibling();
+            }
+
+            // Red margin line (left side, like a real notebook)
+            var marginGO = new GameObject("MarginLine");
+            marginGO.transform.SetParent(parent, false);
+            var marginRect = marginGO.AddComponent<RectTransform>();
+            marginRect.anchorMin = new Vector2(0f, 0f);
+            marginRect.anchorMax = new Vector2(0f, 1f);
+            marginRect.pivot = new Vector2(0f, 0.5f);
+            marginRect.anchoredPosition = new Vector2(55f, 0f);
+            marginRect.sizeDelta = new Vector2(2f, 0f);
+            var marginImg = marginGO.AddComponent<Image>();
+            marginImg.color = new Color(0.85f, 0.35f, 0.30f, 0.20f); // Faint red margin
+            marginImg.raycastTarget = false;
+            marginGO.transform.SetAsFirstSibling();
+        }
+
+        /// <summary>
+        /// Builds a chapter divider — a horizontal bar with the chapter name,
+        /// styled like a notebook tab/separator.
+        /// </summary>
+        private static void BuildChapterDivider(RectTransform parent, string chapterName, float yPos)
+        {
+            var dividerGO = new GameObject($"Chapter_{chapterName.Replace(" ", "_")}");
+            dividerGO.transform.SetParent(parent, false);
+            var dividerRect = dividerGO.AddComponent<RectTransform>();
+            dividerRect.anchorMin = new Vector2(0.5f, 1f);
+            dividerRect.anchorMax = new Vector2(0.5f, 1f);
+            dividerRect.pivot = new Vector2(0.5f, 0.5f);
+            dividerRect.anchoredPosition = new Vector2(0f, yPos - CHAPTER_H * 0.5f);
+            dividerRect.sizeDelta = new Vector2(900f, CHAPTER_H);
+
+            // Background bar
+            var bgImg = dividerGO.AddComponent<Image>();
+            bgImg.color = COL_DIVIDER_BG;
+            bgImg.raycastTarget = false;
+
+            // Top accent line
+            var topLineGO = new GameObject("TopLine");
+            topLineGO.transform.SetParent(dividerGO.transform, false);
+            var topLineRect = topLineGO.AddComponent<RectTransform>();
+            topLineRect.anchorMin = new Vector2(0.05f, 0.88f);
+            topLineRect.anchorMax = new Vector2(0.95f, 0.92f);
+            topLineRect.offsetMin = Vector2.zero;
+            topLineRect.offsetMax = Vector2.zero;
+            var topLineImg = topLineGO.AddComponent<Image>();
+            topLineImg.color = COL_DIVIDER_LINE;
+            topLineImg.raycastTarget = false;
+
+            // Bottom accent line
+            var botLineGO = new GameObject("BotLine");
+            botLineGO.transform.SetParent(dividerGO.transform, false);
+            var botLineRect = botLineGO.AddComponent<RectTransform>();
+            botLineRect.anchorMin = new Vector2(0.05f, 0.08f);
+            botLineRect.anchorMax = new Vector2(0.95f, 0.12f);
+            botLineRect.offsetMin = Vector2.zero;
+            botLineRect.offsetMax = Vector2.zero;
+            var botLineImg = botLineGO.AddComponent<Image>();
+            botLineImg.color = COL_DIVIDER_LINE;
+            botLineImg.raycastTarget = false;
+
+            // Chapter name text
+            var textGO = MakeTMPText(dividerGO.transform, "ChapterName",
+                chapterName, 28, COL_WHITE,
+                new Vector2(0.05f, 0.15f), new Vector2(0.95f, 0.85f));
+            var tmpComp = textGO.GetComponent<TextMeshProUGUI>();
+            tmpComp.fontStyle = FontStyles.Italic | FontStyles.Bold;
+        }
+
+        /// <summary>
+        /// Builds a single recipe card node — the Cahier de Mamie style level node.
+        ///
+        /// Layout:
+        ///   ┌─────────────────────┐
+        ///   │   [tape decoration]  │
+        ///   │ ┌─────────────────┐ │
+        ///   │ │  Dish Image     │ │
+        ///   │ │  (placeholder)  │ │
+        ///   │ └─────────────────┘ │
+        ///   │  #5   Sauce Graine  │
+        ///   │  ★ ★ ☆   Cocody     │
+        ///   └─────────────────────┘
+        /// </summary>
+        private static GameObject BuildRecipeCard(RectTransform parent, int index, Vector2 position)
         {
             int levelNum = index + 1;
             var nodeGO = new GameObject($"Node_{levelNum:D2}");
@@ -361,110 +832,173 @@ namespace MamieCuisine.Editor
             nodeRect.anchorMin = new Vector2(0.5f, 1f);
             nodeRect.anchorMax = new Vector2(0.5f, 1f);
             nodeRect.pivot = new Vector2(0.5f, 0.5f);
+            nodeRect.anchoredPosition = position;
+            nodeRect.sizeDelta = new Vector2(CARD_W, CARD_H);
 
-            float xPos = (index % 2 == 0) ? -120f : 120f;
-            float yPos = -100f - (index * 140f);
-            nodeRect.anchoredPosition = new Vector2(xPos, yPos);
-            nodeRect.sizeDelta = new Vector2(140, 140);
+            // Apply slight rotation for organic notebook feel
+            float rotation = CardRotation(levelNum);
+            nodeRect.localEulerAngles = new Vector3(0f, 0f, rotation);
 
-            // Node background - color per zone
-            Color nodeColor = levelNum <= ZONE_1_END ? COL_ZONE_1
+            // Zone accent color (subtle tint on card edge)
+            Color zoneColor = levelNum <= ZONE_1_END ? COL_ZONE_1
                 : levelNum <= ZONE_2_END ? COL_ZONE_2
                 : levelNum <= ZONE_3_END ? COL_ZONE_3
                 : levelNum <= ZONE_4_END ? COL_ZONE_4
                 : COL_ZONE_5;
 
+            // ── Drop shadow (behind card) ──
+            var shadowGO = new GameObject("Shadow");
+            shadowGO.transform.SetParent(nodeGO.transform, false);
+            var shadowRect = shadowGO.AddComponent<RectTransform>();
+            shadowRect.anchorMin = new Vector2(-0.02f, -0.02f);
+            shadowRect.anchorMax = new Vector2(1.03f, 1.01f);
+            shadowRect.offsetMin = Vector2.zero;
+            shadowRect.offsetMax = Vector2.zero;
+            var shadowImg = shadowGO.AddComponent<Image>();
+            shadowImg.color = COL_CARD_SHADOW;
+            shadowImg.raycastTarget = false;
+            shadowGO.transform.SetAsFirstSibling();
+
+            // ── Card background ──
             var nodeImg = nodeGO.AddComponent<Image>();
-            nodeImg.color = nodeColor;
+            nodeImg.color = COL_CARD_BG;
 
             var btn = nodeGO.AddComponent<Button>();
             btn.targetGraphic = nodeImg;
             var colors = btn.colors;
-            colors.highlightedColor = new Color(1f, 0.95f, 0.7f);
-            colors.pressedColor = new Color(0.9f, 0.75f, 0.4f);
+            colors.highlightedColor = new Color(1f, 0.97f, 0.90f);
+            colors.pressedColor = new Color(0.95f, 0.90f, 0.80f);
             btn.colors = colors;
 
-            // Level number text (TMPro for DOTween compatibility)
+            // ── Zone accent strip (left edge of card) ──
+            var accentGO = new GameObject("ZoneAccent");
+            accentGO.transform.SetParent(nodeGO.transform, false);
+            var accentRect = accentGO.AddComponent<RectTransform>();
+            accentRect.anchorMin = new Vector2(0f, 0f);
+            accentRect.anchorMax = new Vector2(0.035f, 1f);
+            accentRect.offsetMin = Vector2.zero;
+            accentRect.offsetMax = Vector2.zero;
+            var accentImg = accentGO.AddComponent<Image>();
+            accentImg.color = zoneColor;
+            accentImg.raycastTarget = false;
+
+            // ── Tape decoration (top center, like scotch tape pinning the card) ──
+            var tapeGO = new GameObject("Tape");
+            tapeGO.transform.SetParent(nodeGO.transform, false);
+            var tapeRect = tapeGO.AddComponent<RectTransform>();
+            tapeRect.anchorMin = new Vector2(0.25f, 0.92f);
+            tapeRect.anchorMax = new Vector2(0.75f, 1.06f);
+            tapeRect.offsetMin = Vector2.zero;
+            tapeRect.offsetMax = Vector2.zero;
+            var tapeImg = tapeGO.AddComponent<Image>();
+            tapeImg.color = COL_TAPE;
+            tapeImg.raycastTarget = false;
+            // Slight tape rotation for realism
+            tapeRect.localEulerAngles = new Vector3(0f, 0f, Mathf.Sin(levelNum * 41.3f) * 5f);
+
+            // ── Dish image placeholder (top portion of card) ──
+            var dishAreaGO = new GameObject("DishArea");
+            dishAreaGO.transform.SetParent(nodeGO.transform, false);
+            var dishAreaRect = dishAreaGO.AddComponent<RectTransform>();
+            dishAreaRect.anchorMin = new Vector2(0.08f, 0.38f);
+            dishAreaRect.anchorMax = new Vector2(0.92f, 0.88f);
+            dishAreaRect.offsetMin = Vector2.zero;
+            dishAreaRect.offsetMax = Vector2.zero;
+            var dishAreaImg = dishAreaGO.AddComponent<Image>();
+            dishAreaImg.color = new Color(0.92f, 0.87f, 0.78f, 1f); // Warm placeholder
+            dishAreaImg.raycastTarget = false;
+
+            // ── Level number (top-left corner, small, like a page number) ──
             var numGO = MakeTMPText(nodeGO.transform, "Num",
-                levelNum.ToString(), 36, COL_DARK_BROWN,
-                Vector2.zero, Vector2.one);
-            var numRect = numGO.GetComponent<RectTransform>();
-            numRect.anchorMin = Vector2.zero;
-            numRect.anchorMax = Vector2.one;
-            numRect.offsetMin = new Vector2(0, 20);
-            numRect.offsetMax = Vector2.zero;
+                $"#{levelNum}", 18, COL_INK_LIGHT,
+                new Vector2(0.06f, 0.88f), new Vector2(0.35f, 0.98f));
+            var numTMP = numGO.GetComponent<TextMeshProUGUI>();
+            numTMP.alignment = TextAlignmentOptions.TopLeft;
+            numTMP.fontStyle = FontStyles.Italic;
 
-            // Attention arrow (bouncing indicator above current level node)
-            var arrowGO = new GameObject("AttentionArrow");
-            arrowGO.transform.SetParent(nodeGO.transform, false);
-            var arrowRect = arrowGO.AddComponent<RectTransform>();
-            arrowRect.anchorMin = new Vector2(0.35f, 1.05f);
-            arrowRect.anchorMax = new Vector2(0.65f, 1.30f);
-            arrowRect.offsetMin = Vector2.zero;
-            arrowRect.offsetMax = Vector2.zero;
-            var arrowImg = arrowGO.AddComponent<Image>();
-            arrowImg.color = new Color(1f, 0.9f, 0.3f, 0.9f);
-            arrowGO.SetActive(false);
+            // ── Dish name (below image, main text) ──
+            string dishName = (index < CityNames.Length) ? CityNames[index] : $"Plat {levelNum}";
+            var dishNameGO = MakeTMPText(nodeGO.transform, "DishName",
+                dishName, 16, COL_INK,
+                new Vector2(0.06f, 0.18f), new Vector2(0.94f, 0.38f));
+            var dishNameTMP = dishNameGO.GetComponent<TextMeshProUGUI>();
+            dishNameTMP.alignment = TextAlignmentOptions.Left;
+            dishNameTMP.fontStyle = FontStyles.Bold;
 
-            // Lock icon
-            var lockGO = MakePanel(nodeGO.transform, "Lock", COL_LOCK,
-                Vector2.zero, Vector2.one,
-                Vector2.zero, Vector2.zero);
-
-            // Glow effect
+            // ── Glow effect (behind card, for current level) ──
             var glowGO = new GameObject("Glow");
             glowGO.transform.SetParent(nodeGO.transform, false);
             var glowRect = glowGO.AddComponent<RectTransform>();
-            glowRect.anchorMin = new Vector2(-0.1f, -0.1f);
-            glowRect.anchorMax = new Vector2(1.1f, 1.1f);
+            glowRect.anchorMin = new Vector2(-0.08f, -0.06f);
+            glowRect.anchorMax = new Vector2(1.08f, 1.06f);
             glowRect.offsetMin = Vector2.zero;
             glowRect.offsetMax = Vector2.zero;
             var glowImg = glowGO.AddComponent<Image>();
             glowImg.color = COL_GLOW;
-            glowGO.transform.SetAsFirstSibling();
+            glowGO.transform.SetAsFirstSibling(); // Behind shadow
             glowGO.SetActive(false);
 
-            // Stars row (3 stars)
+            // ── Ribbon bookmark (for current level, right side) ──
+            var ribbonGO = new GameObject("AttentionArrow"); // Keep name for MapNodeUI wiring
+            ribbonGO.transform.SetParent(nodeGO.transform, false);
+            var ribbonRect = ribbonGO.AddComponent<RectTransform>();
+            ribbonRect.anchorMin = new Vector2(0.85f, 0.75f);
+            ribbonRect.anchorMax = new Vector2(1.05f, 1.15f);
+            ribbonRect.offsetMin = Vector2.zero;
+            ribbonRect.offsetMax = Vector2.zero;
+            var ribbonImg = ribbonGO.AddComponent<Image>();
+            ribbonImg.color = COL_RIBBON;
+            ribbonImg.raycastTarget = false;
+            ribbonGO.SetActive(false);
+
+            // ── Lock overlay (faded parchment cover) ──
+            var lockGO = MakePanel(nodeGO.transform, "Lock", COL_LOCK,
+                Vector2.zero, Vector2.one,
+                Vector2.zero, Vector2.zero);
+
+            // Lock "?" text
+            var lockTextGO = MakeTMPText(lockGO.transform, "LockText",
+                "?", 48, new Color(0.55f, 0.48f, 0.38f, 0.7f),
+                Vector2.zero, Vector2.one);
+            var lockTextTMP = lockTextGO.GetComponent<TextMeshProUGUI>();
+            lockTextTMP.fontStyle = FontStyles.Bold;
+
+            // ── Stars row (3 stars, bottom-left area) ──
             Image[] stars = new Image[3];
             for (int s = 0; s < 3; s++)
             {
                 var starGO = new GameObject($"Star{s}");
                 starGO.transform.SetParent(nodeGO.transform, false);
                 var starRect = starGO.AddComponent<RectTransform>();
-                starRect.anchorMin = new Vector2(0.15f + s * 0.25f, 0);
-                starRect.anchorMax = new Vector2(0.35f + s * 0.25f, 0.22f);
+                starRect.anchorMin = new Vector2(0.06f + s * 0.12f, 0.03f);
+                starRect.anchorMax = new Vector2(0.16f + s * 0.12f, 0.17f);
                 starRect.offsetMin = Vector2.zero;
                 starRect.offsetMax = Vector2.zero;
                 stars[s] = starGO.AddComponent<Image>();
                 stars[s].color = COL_STAR;
             }
 
-            // City label below node
-            var cityGO = MakeLegacyText(nodeGO.transform, "City",
-                (index < CityNames.Length) ? CityNames[index] : "", 18, COL_LIGHT_BROWN,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(280f, 30f));
-            var cityRect = cityGO.GetComponent<RectTransform>();
-            cityRect.anchorMin = new Vector2(-0.5f, -0.05f);
-            cityRect.anchorMax = new Vector2(1.5f, -0.35f);
-            cityRect.pivot = new Vector2(0.5f, 1f);
-            cityRect.offsetMin = Vector2.zero;
-            cityRect.offsetMax = Vector2.zero;
+            // ── City label (bottom-right, small italic) ──
+            var cityGO = MakeTMPText(nodeGO.transform, "City",
+                (index < CityNames.Length) ? CityNames[index] : "", 12, COL_INK_LIGHT,
+                new Vector2(0.45f, 0.03f), new Vector2(0.94f, 0.17f));
+            var cityTMP = cityGO.GetComponent<TextMeshProUGUI>();
+            cityTMP.alignment = TextAlignmentOptions.BottomRight;
+            cityTMP.fontStyle = FontStyles.Italic;
 
-            // Add MapNodeUI component and wire
+            // ── Add MapNodeUI component and wire ──
             var mapNodeType = FindType("MapNodeUI");
             if (mapNodeType != null)
             {
                 var mapNode = nodeGO.AddComponent(mapNodeType);
                 var so = new SerializedObject(mapNode);
                 WireField(so, "_nodeButton", btn);
-                // Level number is now TMPro
                 if (TmpType != null)
                     WireField(so, "_levelNumberText", numGO.GetComponent(TmpType));
                 WireField(so, "_nodeIcon", nodeImg);
                 WireField(so, "_lockIcon", lockGO.GetComponent<Image>());
                 WireField(so, "_glowEffect", glowGO);
-                WireField(so, "_attentionArrow", arrowRect);
+                WireField(so, "_attentionArrow", ribbonRect);
 
                 // Wire star images array
                 var starsProp = so.FindProperty("_starImages");
@@ -853,7 +1387,9 @@ namespace MamieCuisine.Editor
             string[] nonInteractive = {
                 "Background", "Path", "Star", "ZoneName", "GlowEffect",
                 "LockIcon", "LevelNumber", "DishName", "CityName",
-                "Backdrop", "Decoration", "Prop", "Line"
+                "Backdrop", "Decoration", "Prop", "Line",
+                "Shadow", "ZoneAccent", "Tape", "DishArea", "Ribbon",
+                "RuledLine", "MarginLine", "Chapter", "TopLine", "BotLine"
             };
 
             foreach (var img in root.GetComponentsInChildren<Image>(true))

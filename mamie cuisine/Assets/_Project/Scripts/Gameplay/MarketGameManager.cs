@@ -180,6 +180,9 @@ namespace MamieCuisine.Gameplay
                 _gridController.RefreshGrid();
             }
 
+            // Ensure fly animator exists for basket fly-in animation
+            EnsureFlyAnimator();
+
             // Create managers
             _basketManager = new BasketManager();
             _budgetManager = new BudgetManager();
@@ -820,6 +823,49 @@ namespace MamieCuisine.Gameplay
         {
             yield return StartCoroutine(_gridController.SwapTileViews(posA, posB));
             yield return StartCoroutine(ProcessSwapCascades());
+        }
+
+        /// <summary>
+        /// Finds the best IngredientFlyAnimator in the scene.
+        /// Prefers one under the MarketHud canvas with a wired BasketUI.
+        /// </summary>
+        private void EnsureFlyAnimator()
+        {
+            // Search all IngredientFlyAnimator components (including inactive objects)
+            var allGOs = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            MonoBehaviour bestCandidate = null;
+            MonoBehaviour fallback = null;
+
+            foreach (var mb in allGOs)
+            {
+                if (mb.GetType().Name != "IngredientFlyAnimator") continue;
+
+                // Prefer the one under MarketHud canvas (properly wired)
+                Transform parent = mb.transform.parent;
+                while (parent != null)
+                {
+                    if (parent.name.Contains("MarketHud") || parent.name.Contains("Hud"))
+                    {
+                        bestCandidate = mb;
+                        break;
+                    }
+                    parent = parent.parent;
+                }
+
+                if (bestCandidate != null) break;
+                if (fallback == null) fallback = mb;
+            }
+
+            var chosen = bestCandidate ?? fallback;
+            if (chosen != null)
+            {
+                _flyAnimatorObject = chosen.gameObject;
+                Debug.Log($"[MarketGameManager] Using IngredientFlyAnimator on '{chosen.gameObject.name}' (parent: {chosen.transform.parent?.name ?? "root"}).");
+            }
+            else
+            {
+                Debug.LogWarning("[MarketGameManager] IngredientFlyAnimator not found in scene. Fly-in animation disabled.");
+            }
         }
 
         private GameObject FindPowerUpSlotsHUDInParent(string canvasNamePrefix)

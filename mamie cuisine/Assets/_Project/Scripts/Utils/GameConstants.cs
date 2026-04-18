@@ -35,14 +35,14 @@ namespace MamieCuisine.Utils
         /// <summary>Spacing between cells in world units. Lower = more compact grid.</summary>
         public const float GRID_CELL_SPACING = 0.02f;
 
-        /// <summary>Vertical padding above grid for HUD elements (header, recipe panel).</summary>
-        public const float GRID_CAMERA_PADDING_VERTICAL = 1.4f;
+        /// <summary>Vertical padding above grid for HUD elements (header, basket, boosters).</summary>
+        public const float GRID_CAMERA_PADDING_VERTICAL = 2.8f;
 
         /// <summary>Horizontal padding beside the grid.</summary>
-        public const float GRID_CAMERA_PADDING_HORIZONTAL = 0.4f;
+        public const float GRID_CAMERA_PADDING_HORIZONTAL = 0.6f;
 
         /// <summary>Minimum orthographic camera size to prevent excessive zoom on any device.</summary>
-        public const float GRID_CAMERA_MIN_SIZE = 5.4f;
+        public const float GRID_CAMERA_MIN_SIZE = 6.2f;
 
         /// <summary>How much of a cell the ingredient sprite fills (0-1). Higher = bigger sprites.</summary>
         public const float TILE_SPRITE_FILL_FACTOR = 0.92f;
@@ -711,6 +711,36 @@ namespace MamieCuisine.Utils
 
         /// <summary>Duration of recipe book page flip animation (seconds).</summary>
         public const float RECIPE_BOOK_FLIP_DURATION = 0.3f;
+
+        // ── Cahier de Mamie (cookbook map) ──
+
+        /// <summary>Recipe card width on the map.</summary>
+        public const float CAHIER_CARD_WIDTH = 210f;
+
+        /// <summary>Recipe card height on the map.</summary>
+        public const float CAHIER_CARD_HEIGHT = 260f;
+
+        /// <summary>Vertical spacing between card rows.</summary>
+        public const float CAHIER_ROW_SPACING = 290f;
+
+        /// <summary>Horizontal offset between left/right columns.</summary>
+        public const float CAHIER_COLUMN_OFFSET = 140f;
+
+        /// <summary>Max random rotation (degrees) applied to cards for organic feel.</summary>
+        public const float CAHIER_CARD_MAX_ROTATION = 3.5f;
+
+        /// <summary>Height of chapter divider between zones.</summary>
+        public const float CAHIER_CHAPTER_DIVIDER_HEIGHT = 100f;
+
+        /// <summary>Zone chapter names displayed as notebook dividers.</summary>
+        public static readonly string[] CAHIER_CHAPTER_NAMES =
+        {
+            "Chapitre 1 — Abidjan",
+            "Chapitre 2 — L'Interieur",
+            "Chapitre 3 — Centre-Ouest",
+            "Chapitre 4 — Nord-Est",
+            "Chapitre 5 — Recettes Avancees"
+        };
 
         #endregion
 

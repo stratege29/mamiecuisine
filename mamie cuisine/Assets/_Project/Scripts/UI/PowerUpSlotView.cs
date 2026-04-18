@@ -67,10 +67,46 @@ namespace MamieCuisine.UI
             // Cache the background Image (on this same GameObject, used by Button.targetGraphic)
             _bgImage = GetComponent<Image>();
 
+            // Ensure circular shape — generate circle sprite if none assigned
+            if (_bgImage != null && _bgImage.sprite == null)
+                _bgImage.sprite = GenerateCircleSprite();
+
             if (_button != null)
                 _button.onClick.AddListener(OnSlotTapped);
 
             SetEmpty();
+        }
+
+        private static Sprite _circleSprite;
+        private static Sprite GenerateCircleSprite()
+        {
+            if (_circleSprite != null) return _circleSprite;
+            const int size = 128;
+            float center = (size - 1) / 2f;
+            float radius = center;
+            var tex = new Texture2D(size, size);
+            var pixels = new Color[size * size];
+            for (int x = 0; x < size; x++)
+            {
+                for (int y = 0; y < size; y++)
+                {
+                    float dx = x - center;
+                    float dy = y - center;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (dist <= radius - 1f)
+                        pixels[y * size + x] = Color.white;
+                    else if (dist <= radius)
+                        pixels[y * size + x] = new Color(1f, 1f, 1f, radius - dist);
+                    else
+                        pixels[y * size + x] = Color.clear;
+                }
+            }
+            tex.SetPixels(pixels);
+            tex.filterMode = FilterMode.Bilinear;
+            tex.Apply();
+            _circleSprite = Sprite.Create(tex, new Rect(0, 0, size, size), Vector2.one * 0.5f, size);
+            _circleSprite.name = "SlotCircle";
+            return _circleSprite;
         }
 
         private void OnDestroy()

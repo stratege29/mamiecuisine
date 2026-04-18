@@ -13,10 +13,19 @@ namespace MamieCuisine.UI
     public static class PowerUpSlotsHUDFactory
     {
         private const int SlotCount = 4;
-        private const float SlotSize = 108f;
-        private const float Spacing = 12f;
-        private const float BadgeSize = 30f;
-        private const float HudHeight = 130f;
+        private const float SlotSize = 72f;
+        private const float Spacing = 16f;
+        private const float BadgeSize = 26f;
+        private const float HudHeight = 100f;
+
+        /// <summary>Default booster colors matching the reference design.</summary>
+        private static readonly Color[] BoosterColors = new Color[]
+        {
+            new Color(0.2f, 0.8f, 0.75f, 1f),  // Turquoise
+            new Color(0.6f, 0.2f, 0.8f, 1f),   // Purple
+            new Color(0.95f, 0.8f, 0.2f, 1f),   // Gold
+            new Color(0.9f, 0.35f, 0.2f, 1f),   // Orange-Red
+        };
 
         public static PowerUpSlotsHUD Create(Transform parent)
         {
@@ -63,9 +72,13 @@ namespace MamieCuisine.UI
             var slotRT = slotGO.GetComponent<RectTransform>();
             slotRT.sizeDelta = new Vector2(SlotSize, SlotSize);
 
-            // Background
+            // Circular background with booster color
             var bgImage = slotGO.AddComponent<Image>();
-            bgImage.color = new Color(0.2f, 0.15f, 0.1f, 0.7f);
+            bgImage.color = index < BoosterColors.Length ? BoosterColors[index] : BoosterColors[0];
+
+            // Use a procedural circle sprite for round buttons
+            bgImage.sprite = GetCircleSprite();
+            bgImage.type = Image.Type.Simple;
 
             // Button
             var button = slotGO.AddComponent<Button>();
@@ -88,16 +101,17 @@ namespace MamieCuisine.UI
             iconImage.color = Color.white;
             iconImage.raycastTarget = false;
 
-            // Badge root (top-right corner)
+            // Badge root (bottom-right corner — red circle with "+" like reference)
             var badgeGO = CreateUIObject("Badge", slotGO.transform);
             var badgeRT = badgeGO.GetComponent<RectTransform>();
-            badgeRT.anchorMin = new Vector2(1f, 1f);
-            badgeRT.anchorMax = new Vector2(1f, 1f);
-            badgeRT.pivot = new Vector2(1f, 1f);
-            badgeRT.anchoredPosition = new Vector2(4f, 4f);
+            badgeRT.anchorMin = new Vector2(1f, 0f);
+            badgeRT.anchorMax = new Vector2(1f, 0f);
+            badgeRT.pivot = new Vector2(0.5f, 0.5f);
+            badgeRT.anchoredPosition = new Vector2(2f, -2f);
             badgeRT.sizeDelta = new Vector2(BadgeSize, BadgeSize);
             var badgeBg = badgeGO.AddComponent<Image>();
-            badgeBg.color = new Color(0.9f, 0.2f, 0.2f, 1f); // Red circle
+            badgeBg.sprite = GetCircleSprite();
+            badgeBg.color = new Color(0.85f, 0.15f, 0.15f, 1f); // Red circle
 
             // Badge text
             var badgeTextGO = CreateUIObject("BadgeText", badgeGO.transform);
@@ -178,6 +192,60 @@ namespace MamieCuisine.UI
             var go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
             return go;
+        }
+
+        private static Sprite _circleSprite;
+
+        /// <summary>
+        /// Creates a procedural circle sprite for round booster buttons.
+        /// Cached statically.
+        /// </summary>
+        private static Sprite GetCircleSprite()
+        {
+            if (_circleSprite != null) return _circleSprite;
+
+            const int size = 128;
+            float center = (size - 1) / 2f;
+            float radius = center;
+            var tex = new Texture2D(size, size);
+            var pixels = new Color[size * size];
+
+            for (int x = 0; x < size; x++)
+            {
+                for (int y = 0; y < size; y++)
+                {
+                    float dx = x - center;
+                    float dy = y - center;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+
+                    if (dist <= radius - 1f)
+                    {
+                        // Inside — slight radial gradient for glossy look
+                        float t = dist / radius;
+                        float brightness = Mathf.Lerp(1.1f, 0.85f, t * t);
+                        brightness = Mathf.Clamp01(brightness);
+                        pixels[y * size + x] = new Color(brightness, brightness, brightness, 1f);
+                    }
+                    else if (dist <= radius)
+                    {
+                        // Anti-aliased edge
+                        float alpha = radius - dist;
+                        pixels[y * size + x] = new Color(0.85f, 0.85f, 0.85f, alpha);
+                    }
+                    else
+                    {
+                        pixels[y * size + x] = Color.clear;
+                    }
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.filterMode = FilterMode.Bilinear;
+            tex.Apply();
+
+            _circleSprite = Sprite.Create(tex, new Rect(0, 0, size, size), Vector2.one * 0.5f, size);
+            _circleSprite.name = "CircleBoosterSprite";
+            return _circleSprite;
         }
     }
 }

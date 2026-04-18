@@ -32,27 +32,27 @@ namespace MamieCuisine.UI
         [SerializeField] private GameObject _glowEffect;
         [SerializeField] private RectTransform _attentionArrow;
 
-        [Header("Visual Settings")]
-        [SerializeField] private Color _lockedColor = new Color(0.5f, 0.5f, 0.5f, 1f);
-        [SerializeField] private Color _availableColor = Color.white;
-        [SerializeField] private Color _completedColor = new Color(1f, 0.9f, 0.6f, 1f);
-        [SerializeField] private Color _starActiveColor = new Color(1f, 0.84f, 0f, 1f);
-        [SerializeField] private Color _starInactiveColor = new Color(0.3f, 0.3f, 0.3f, 1f);
-        [SerializeField] private Color _tapFlashColor = new Color(1f, 0.55f, 0f, 1f);
+        [Header("Visual Settings — Cahier de Mamie")]
+        [SerializeField] private Color _lockedColor = new Color(0.88f, 0.84f, 0.78f, 1f);
+        [SerializeField] private Color _availableColor = new Color(1f, 0.98f, 0.94f, 1f);
+        [SerializeField] private Color _completedColor = new Color(1f, 0.96f, 0.88f, 1f);
+        [SerializeField] private Color _starActiveColor = new Color(0.95f, 0.75f, 0.15f, 1f);
+        [SerializeField] private Color _starInactiveColor = new Color(0.78f, 0.73f, 0.65f, 1f);
+        [SerializeField] private Color _tapFlashColor = new Color(0.95f, 0.75f, 0.15f, 1f);
 
         [Header("Current Level Scale")]
-        [SerializeField] private float _currentLevelScale = 1.25f;
-        [SerializeField] private float _scaleUpDuration = 0.35f;
+        [SerializeField] private float _currentLevelScale = 1.08f;
+        [SerializeField] private float _scaleUpDuration = 0.4f;
 
-        [Header("Animation Settings")]
-        [SerializeField] private float _bounceDuration = 0.65f;
-        [SerializeField] private float _bounceScale = 1.12f;
-        [SerializeField] private float _glowAlphaMin = 0.2f;
-        [SerializeField] private float _glowAlphaMax = 0.8f;
-        [SerializeField] private float _glowPulseDuration = 0.85f;
-        [SerializeField] private float _arrowBounceDistance = 10f;
-        [SerializeField] private float _arrowBounceDuration = 0.5f;
-        [SerializeField] private float _tapPunchDuration = 0.3f;
+        [Header("Animation Settings — Cahier")]
+        [SerializeField] private float _bounceDuration = 0.9f;
+        [SerializeField] private float _bounceScale = 1.04f;
+        [SerializeField] private float _glowAlphaMin = 0.15f;
+        [SerializeField] private float _glowAlphaMax = 0.55f;
+        [SerializeField] private float _glowPulseDuration = 1.1f;
+        [SerializeField] private float _arrowBounceDistance = 6f;
+        [SerializeField] private float _arrowBounceDuration = 0.7f;
+        [SerializeField] private float _tapPunchDuration = 0.25f;
         [SerializeField] private float _unlockSpinDuration = 0.5f;
         [SerializeField] private float _unlockScaleDuration = 0.35f;
         [SerializeField] private float _starPopStagger = 0.1f;
@@ -117,7 +117,7 @@ namespace MamieCuisine.UI
             _tweenIdArrow  = $"map_node_arrow_{levelNumber}";
 
             if (_levelNumberText != null)
-                _levelNumberText.text = levelNumber.ToString();
+                _levelNumberText.text = $"#{levelNumber}";
 
             if (_enableDebugLogs)
                 Debug.Log($"[MapNodeUI] Configured node {levelNumber}: {dishName} ({cityName})");
@@ -269,6 +269,11 @@ namespace MamieCuisine.UI
             if (_nodeIcon != null)        _nodeIcon.color = _lockedColor;
             if (_nodeButton != null)      _nodeButton.interactable = false;
             if (_glowEffect != null)      _glowEffect.SetActive(false);
+
+            // Slight desaturation via reduced alpha on the card
+            var cg = GetComponent<CanvasGroup>();
+            if (cg == null) cg = gameObject.AddComponent<CanvasGroup>();
+            cg.alpha = 0.65f;
         }
 
         private void SetAvailableVisuals()
@@ -277,6 +282,9 @@ namespace MamieCuisine.UI
             if (_levelNumberText != null) _levelNumberText.gameObject.SetActive(true);
             if (_nodeIcon != null)        _nodeIcon.color = _availableColor;
             if (_nodeButton != null)      _nodeButton.interactable = true;
+
+            var cg = GetComponent<CanvasGroup>();
+            if (cg != null) cg.alpha = 1f;
         }
 
         private void SetCompletedVisuals()
@@ -285,6 +293,9 @@ namespace MamieCuisine.UI
             if (_levelNumberText != null) _levelNumberText.gameObject.SetActive(true);
             if (_nodeIcon != null)        _nodeIcon.color = _completedColor;
             if (_nodeButton != null)      _nodeButton.interactable = true;
+
+            var cg = GetComponent<CanvasGroup>();
+            if (cg != null) cg.alpha = 1f;
         }
 
         private void UpdateStarDisplay()

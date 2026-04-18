@@ -78,11 +78,19 @@
       "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_dw11jcdw11jcdw11-2 Background Removed Medium.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Resources/PowerUpIcons/OeilDeMamie.png')",
       "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_dw11jcdw11jcdw11-3 Background Removed Medium.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Resources/PowerUpIcons/CharbonArdent.png')",
       "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_dw11jcdw11jcdw11-4 Background Removed Medium.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Resources/PowerUpIcons/LoucheDeMamie.png')",
-      "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_dw11jcdw11jcdw11-5 Background Removed Medium.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Resources/PowerUpIcons/PilonDestructeur.png')"
+      "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_dw11jcdw11jcdw11-5 Background Removed Medium.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Resources/PowerUpIcons/PilonDestructeur.png')",
+      "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_eyn44ieyn44ieyn4-2 Background Removed Large.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/MarketTheme/Awning_Pagne.png')",
+      "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_eyn44ieyn44ieyn4-5 Background Removed Large.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/MarketTheme/HeaderPill_Dark.png')",
+      "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_eyn44ieyn44ieyn4-6 Background Removed Large.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/MarketTheme/BasketPanel_Wood.png')",
+      "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_eyn44ieyn44ieyn4-8 Background Removed Large.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/MarketTheme/Icon_Cauris_Gold.png')",
+      "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_hmsit0hmsit0hmsi-2 Background Removed Large.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/MarketTheme/GridFrame_Wood.png')",
+      "Read(//Users/arnaudkossea/development/Mamie cuisine/{for\\(i=1;i<=NF;i++\\){if\\($i~/{/\\)o++;if\\($i~/}/**)"
     ],
     "additionalDirectories": [
       "/private/tmp",
-      "/private/tmp/firebase_unity_sdk"
+      "/private/tmp/firebase_unity_sdk",
+      "/Users/arnaudkossea/development/Temp",
+      "/Users/arnaudkossea/Local Sites/ultimesgriotslocal/app/public/wp-content/themes/madara/images"
     ]
   }
 }

@@ -236,16 +236,16 @@ namespace MamieCuisine.UI
             }
 
             // Full-width bar anchored to top, pushed down below header
-            float topOffset = 94f;
-            float barHeight = 120f;
+            float topOffset = 76f;
+            float barHeight = 150f;
 
             rect.anchorMin        = new Vector2(0f, 1f);
             rect.anchorMax        = new Vector2(1f, 1f);
             rect.pivot            = new Vector2(0.5f, 1f);
             rect.anchoredPosition = new Vector2(0f, -topOffset);
-            rect.sizeDelta        = new Vector2(0f, barHeight);
+            rect.sizeDelta        = new Vector2(-16f, barHeight);
 
-            Debug.Log($"[MarketHudUI] Basket bar positioned: top={_basketTopOffset}px, h={_basketBarHeight}px, rect={rect.rect}");
+            Debug.Log($"[MarketHudUI] Basket bar positioned: top={topOffset}px, h={barHeight}px, rect={rect.rect}");
         }
 
         /// <summary>
@@ -254,7 +254,13 @@ namespace MamieCuisine.UI
         /// </summary>
         private void SetupMovesCounter()
         {
-            if (_movesText != null) return; // already wired
+            // If already wired in Inspector, just update the label text
+            if (_movesText != null)
+            {
+                if (_movesLabel != null)
+                    _movesLabel.text = "MOVES";
+                return;
+            }
 
             var containerGO = new GameObject("MovesCounter");
             containerGO.transform.SetParent(transform, false);
@@ -290,7 +296,7 @@ namespace MamieCuisine.UI
             lblGO.transform.SetParent(containerGO.transform, false);
             lblGO.AddComponent<LayoutElement>().preferredHeight = 20f;
             _movesLabel = lblGO.AddComponent<TextMeshProUGUI>();
-            _movesLabel.text          = "COUPS";
+            _movesLabel.text          = "MOVES";
             _movesLabel.alignment     = TextAlignmentOptions.Center;
             UITypography.ApplyPrimary(_movesLabel, UITypography.Size.CaptionSmall);
             _movesLabel.color         = new Color(1f, 1f, 1f, 0.7f);
@@ -321,6 +327,31 @@ namespace MamieCuisine.UI
             {
                 _caurisText.text = CaurisManager.Balance.ToString();
                 _lastCaurisBalance = CaurisManager.Balance;
+
+                // Apply cauris icon sprite from Resources to the sibling CaurisIcon
+                var caurisSprite = Resources.Load<Sprite>("MarketTheme/Icon_Cauris_Gold");
+                if (caurisSprite != null)
+                {
+                    var iconTransform = _caurisText.transform.parent?.Find("CaurisIcon");
+                    if (iconTransform != null)
+                    {
+                        var iconImg = iconTransform.GetComponent<Image>();
+                        if (iconImg != null)
+                        {
+                            iconImg.sprite = caurisSprite;
+                            iconImg.color = Color.white;
+                            iconImg.preserveAspect = true;
+                        }
+                        // Make icon bigger
+                        var iconRect = iconTransform.GetComponent<RectTransform>();
+                        if (iconRect != null)
+                            iconRect.sizeDelta = new Vector2(48f, 48f);
+                    }
+                    // Make cauris text bigger
+                    _caurisText.fontSize = 36f;
+                    _caurisText.fontStyle = FontStyles.Bold;
+                }
+
                 Debug.Log($"[MarketHudUI] Found CaurisText: {_caurisText.gameObject.name}, init balance={CaurisManager.Balance}");
                 return;
             }
@@ -335,7 +366,25 @@ namespace MamieCuisine.UI
             cRect.anchorMax        = new Vector2(0f, 1f);
             cRect.pivot            = new Vector2(0f, 1f);
             cRect.anchoredPosition = new Vector2(12f, -12f);
-            cRect.sizeDelta        = new Vector2(120f, 56f);
+            cRect.sizeDelta        = new Vector2(140f, 56f);
+
+            // Add cauris icon from Resources
+            var caurisIcon = Resources.Load<Sprite>("MarketTheme/Icon_Cauris_Gold");
+            if (caurisIcon != null)
+            {
+                var iconGO = new GameObject("CaurisIcon");
+                iconGO.transform.SetParent(containerGO.transform, false);
+                var iconRect = iconGO.AddComponent<RectTransform>();
+                iconRect.anchorMin = new Vector2(0f, 0.5f);
+                iconRect.anchorMax = new Vector2(0f, 0.5f);
+                iconRect.pivot = new Vector2(0f, 0.5f);
+                iconRect.anchoredPosition = new Vector2(8f, 0f);
+                iconRect.sizeDelta = new Vector2(48f, 48f);
+                var iconImg = iconGO.AddComponent<Image>();
+                iconImg.sprite = caurisIcon;
+                iconImg.preserveAspect = true;
+                iconImg.raycastTarget = false;
+            }
 
             var bgImage = containerGO.AddComponent<Image>();
             bgImage.color = new Color(0f, 0f, 0f, 0.45f);
@@ -355,8 +404,9 @@ namespace MamieCuisine.UI
             _caurisText = numGO.AddComponent<TextMeshProUGUI>();
             _caurisText.text          = CaurisManager.Balance.ToString();
             _caurisText.alignment     = TextAlignmentOptions.Center;
-            UITypography.ApplyImpact(_caurisText, UITypography.Size.Body);
+            UITypography.ApplyImpact(_caurisText, UITypography.Size.Title);
             _caurisText.fontStyle     = FontStyles.Bold;
+            _caurisText.fontSize      = 36f;
             _caurisText.color         = new Color(1f, 0.85f, 0.3f); // gold
             _caurisText.raycastTarget = false;
 

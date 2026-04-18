@@ -26,6 +26,8 @@ namespace MamieCuisine.UI
         [SerializeField] private Color _normalCountColor = Color.white;
         [SerializeField] private Color _cappedCountColor = new Color(0.4f, 1f, 0.4f);
         [SerializeField] private Color _panelBgColor = new Color(0.2f, 0.13f, 0.07f, 0.85f);
+        [Tooltip("Optional 9-slice background sprite (e.g. wood panel). If set, used instead of solid color.")]
+        [SerializeField] private Sprite _panelBgSprite;
 
         [Header("Sizes")]
         [SerializeField] private float _iconSize = 72f;
@@ -61,7 +63,6 @@ namespace MamieCuisine.UI
 
         private void Awake()
         {
-            // Force values — old serialized values override C# defaults
             _iconSize = 72f;
             _countFontSize = 22f;
 
@@ -129,8 +130,8 @@ namespace MamieCuisine.UI
             var hlg = _ingredientContainer.GetComponent<HorizontalLayoutGroup>();
             if (hlg == null) hlg = _ingredientContainer.gameObject.AddComponent<HorizontalLayoutGroup>();
             hlg.childAlignment         = TextAnchor.MiddleCenter;
-            hlg.spacing                = 8f;
-            hlg.padding                = new RectOffset(8, 8, 4, 4);
+            hlg.spacing                = 4f;
+            hlg.padding                = new RectOffset(4, 4, 2, 2);
             hlg.childControlWidth      = false;
             hlg.childControlHeight     = false;
             hlg.childForceExpandWidth  = true;   // spread evenly across full width
@@ -145,10 +146,25 @@ namespace MamieCuisine.UI
         {
             var img = GetComponent<Image>();
             if (img == null) img = gameObject.AddComponent<Image>();
-            // Force visible warm brown if color is too dark (old serialized black)
-            if (_panelBgColor.a < 0.6f || (_panelBgColor.r + _panelBgColor.g + _panelBgColor.b) < 0.15f)
-                _panelBgColor = new Color(0.2f, 0.13f, 0.07f, 0.85f);
-            img.color = _panelBgColor;
+
+            // Try serialized sprite first, then load from Resources
+            if (_panelBgSprite == null)
+                _panelBgSprite = Resources.Load<Sprite>("MarketTheme/BasketPanel_Wood");
+
+            if (_panelBgSprite != null)
+            {
+                img.sprite = _panelBgSprite;
+                img.type = Image.Type.Sliced;
+                img.color = Color.white;
+                Debug.Log($"[BasketUI] Panel bg sprite applied: {_panelBgSprite.name}, border={_panelBgSprite.border}");
+            }
+            else
+            {
+                Debug.LogWarning("[BasketUI] No panel bg sprite found! Using fallback color.");
+                if (_panelBgColor.a < 0.6f || (_panelBgColor.r + _panelBgColor.g + _panelBgColor.b) < 0.15f)
+                    _panelBgColor = new Color(0.2f, 0.13f, 0.07f, 0.85f);
+                img.color = _panelBgColor;
+            }
             img.raycastTarget = false;
         }
 
@@ -299,10 +315,9 @@ namespace MamieCuisine.UI
             Sprite sprite     = (spriteKey != null && _tileSpriteConfig != null)
                                 ? _tileSpriteConfig.GetSprite(spriteKey) : null;
 
+            // Transparent background — ingredients float on the basket panel
             if (bgImage != null)
-                bgImage.color = sprite != null
-                    ? new Color(1f, 1f, 1f, 0.15f)
-                    : TileTypeHelper.GetColorForType(tileType);
+                bgImage.color = Color.clear;
 
             if (row.IconImage != null)
             {

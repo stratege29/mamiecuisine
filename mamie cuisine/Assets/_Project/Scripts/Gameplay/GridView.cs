@@ -180,21 +180,31 @@ namespace MamieCuisine.Gameplay
 
         public void AssignSprite(TileView view, TileType type)
         {
-            // Caisse placeholder: black square with "C"
+            // Caisse: wooden crate sprite from Resources
             if (TileTypeHelper.IsCaisse(type))
             {
-                view.SetSprite(GetCaisseSprite());
+                var caisseSprite = GetCaisseSprite();
+                view.SetSprite(caisseSprite);
                 view.SetColor(Color.white);
-                float caisseSize = GetCaisseSprite().bounds.size.x;
+                float caisseSize = Mathf.Max(caisseSprite.bounds.size.x, caisseSprite.bounds.size.y);
                 float caisseScale = (_cellSize * GameConstants.TILE_SPRITE_FILL_FACTOR) / caisseSize;
                 view.SetScale(caisseScale);
+                ApplyBackgroundColor(view, type);
                 return;
             }
 
-            if (_spriteConfig == null) return;
+            if (_spriteConfig == null)
+            {
+                ApplyBackgroundColor(view, type);
+                return;
+            }
 
             string key = TileTypeHelper.GetSpriteKey(type, _isKitchenMode);
-            if (key == null) return;
+            if (key == null)
+            {
+                ApplyBackgroundColor(view, type);
+                return;
+            }
 
             Sprite sprite = _spriteConfig.GetSprite(key);
             if (sprite != null)
@@ -219,52 +229,63 @@ namespace MamieCuisine.Gameplay
                 view.SetColor(TileTypeHelper.GetColorForType(type));
                 view.SetScale((_cellSize * GameConstants.TILE_SPRITE_FILL_FACTOR) / 1f);
             }
+
+            ApplyBackgroundColor(view, type);
         }
 
         private static Sprite _caisseSprite;
 
         /// <summary>
-        /// Creates a black square sprite with a white "C" baked in.
-        /// Cached statically so it's only created once.
+        /// Loads the wooden crate sprite from the Sprites folder.
+        /// Falls back to a simple brown square if not found.
         /// </summary>
         private static Sprite GetCaisseSprite()
         {
             if (_caisseSprite != null) return _caisseSprite;
 
+            // Try loading the art asset
+            _caisseSprite = Resources.Load<Sprite>("MarketTheme/Caisse_Wood");
+            if (_caisseSprite != null) return _caisseSprite;
+
+            // Fallback: simple brown square
             const int size = 64;
             var tex = new Texture2D(size, size);
             var pixels = new Color[size * size];
-
-            // Fill black background
+            var brown = new Color(0.45f, 0.30f, 0.15f, 1f);
             for (int i = 0; i < pixels.Length; i++)
-                pixels[i] = Color.black;
-
-            // Draw a simple white "C" character (pixel art style)
-            int left = 16, right = 48, top = 50, bottom = 14;
-            int thickness = 6;
-            for (int x = 0; x < size; x++)
-            {
-                for (int y = 0; y < size; y++)
-                {
-                    bool draw = false;
-                    // Top horizontal bar
-                    if (x >= left && x <= right && y >= top - thickness && y < top) draw = true;
-                    // Bottom horizontal bar
-                    if (x >= left && x <= right && y >= bottom && y < bottom + thickness) draw = true;
-                    // Left vertical bar
-                    if (x >= left && x < left + thickness && y >= bottom && y <= top) draw = true;
-
-                    if (draw) pixels[y * size + x] = Color.white;
-                }
-            }
-
+                pixels[i] = brown;
             tex.SetPixels(pixels);
-            tex.filterMode = FilterMode.Point;
             tex.Apply();
-
             _caisseSprite = Sprite.Create(tex, new Rect(0, 0, size, size), Vector2.one * 0.5f, size);
-            _caisseSprite.name = "CaissePlaceholder";
+            _caisseSprite.name = "CaisseFallback";
             return _caisseSprite;
+        }
+
+        // Background colors per tile category
+        // Ingredients keep the default warm cream from TileView.EnsureBackground()
+        private static readonly Color FillerBgColor = new Color(0.72f, 0.68f, 0.62f, 0.95f);   // Gris sable — contraste net vs blanc ingrédients
+        private static readonly Color CaisseBgColor = new Color(0.50f, 0.35f, 0.18f, 0.90f);   // Bois foncé
+        private static readonly Color SpecialBgColor = new Color(1f, 0.85f, 0.25f, 0.90f);      // Doré lumineux
+        private static readonly Color ObstacleBgColor = new Color(0.35f, 0.35f, 0.35f, 0.85f);  // Gris foncé
+        private static readonly Color LegendaryBgColor = new Color(1f, 0.75f, 0f, 0.95f);       // Or vif
+
+        /// <summary>
+        /// Sets the tile background color based on its category.
+        /// - Kitchen mode: fillers get a distinct brown background
+        /// - Market mode: all ingredients (recipe + parasites) keep cream
+        /// - Caisses, specials, obstacles always get their own color
+        /// </summary>
+        public void ApplyBackgroundColor(TileView view, TileType type)
+        {
+            if (TileTypeHelper.IsCaisse(type))
+                view.SetBackgroundColor(CaisseBgColor);
+            else if (TileTypeHelper.IsSpecial(type))
+                view.SetBackgroundColor(SpecialBgColor);
+            else if (TileTypeHelper.IsObstacle(type))
+                view.SetBackgroundColor(ObstacleBgColor);
+            else if (TileTypeHelper.IsFiller(type))
+                view.SetBackgroundColor(FillerBgColor);
+            // Ingredients (recipe + parasites) and market fillers keep default cream
         }
 
         private static Color GetColorForType(TileType type)

@@ -20,6 +20,8 @@ namespace MamieCuisine.Gameplay
         private Tile _tileData;
         private static Sprite _defaultSprite;
         private static Sprite _tileBgSprite;
+        private static Sprite _customTileBgSprite;
+        private static Color _customTileBgColor = Color.clear;
         private Vector3 _baseScale = Vector3.one;
 
         // Separate tween handles to avoid cross-killing position vs scale.
@@ -56,6 +58,16 @@ namespace MamieCuisine.Gameplay
             EnsureBackground();
         }
 
+        /// <summary>
+        /// Sets a custom sprite and color for all tile backgrounds (called by MarketThemeInstaller).
+        /// Pass null sprite to revert to the procedural rounded square.
+        /// </summary>
+        public static void SetCustomTileBackground(Sprite sprite, Color color)
+        {
+            _customTileBgSprite = sprite;
+            _customTileBgColor = color;
+        }
+
         private void EnsureBackground()
         {
             if (_backgroundRenderer != null) return;
@@ -64,8 +76,10 @@ namespace MamieCuisine.Gameplay
             bgObj.transform.SetParent(transform, false);
             bgObj.transform.localPosition = new Vector3(0f, 0f, 0.01f); // slightly behind
             _backgroundRenderer = bgObj.AddComponent<SpriteRenderer>();
-            _backgroundRenderer.sprite = GetTileBgSprite();
-            _backgroundRenderer.color = new Color(1f, 1f, 1f, 0.55f);
+            _backgroundRenderer.sprite = _customTileBgSprite != null ? _customTileBgSprite : GetTileBgSprite();
+            _backgroundRenderer.color = _customTileBgColor.a > 0.01f
+                ? _customTileBgColor
+                : new Color(1f, 0.98f, 0.93f, 0.9f); // Warm cream default
             _backgroundRenderer.sortingOrder = _spriteRenderer.sortingOrder - 1;
         }
 
@@ -95,10 +109,17 @@ namespace MamieCuisine.Gameplay
             _baseScale = Vector3.one * scale;
             transform.localScale = _baseScale;
 
-            // Show and scale background to cover the full cell
+            // Show and scale background — always reset to default cream first
             if (_backgroundRenderer != null)
             {
                 _backgroundRenderer.enabled = true;
+                if (_customTileBgSprite != null)
+                    _backgroundRenderer.sprite = _customTileBgSprite;
+                // Always reset to default color (cream). ApplyBackgroundColor
+                // will override for specific types (caisse, special, etc.) after.
+                _backgroundRenderer.color = _customTileBgColor.a > 0.01f
+                    ? _customTileBgColor
+                    : new Color(1f, 0.98f, 0.93f, 0.9f);
                 UpdateBackgroundScale(scale);
             }
         }
@@ -108,6 +129,13 @@ namespace MamieCuisine.Gameplay
         {
             if (_spriteRenderer != null)
                 _spriteRenderer.color = color;
+        }
+
+        /// <summary>Sets the background tile color (behind the sprite).</summary>
+        public void SetBackgroundColor(Color color)
+        {
+            if (_backgroundRenderer != null)
+                _backgroundRenderer.color = color;
         }
 
         /// <summary>Sets the SpriteRenderer sprite. Falls back to default if null.</summary>
@@ -326,7 +354,14 @@ namespace MamieCuisine.Gameplay
             _tileData = null;
             transform.localScale = Vector3.zero; // hidden until re-initialized
             if (_backgroundRenderer != null)
+            {
                 _backgroundRenderer.enabled = false;
+                // Reset background color to default cream so recycled tiles
+                // don't keep the previous tile's category color (e.g. caisse brown)
+                _backgroundRenderer.color = _customTileBgColor.a > 0.01f
+                    ? _customTileBgColor
+                    : new Color(1f, 0.98f, 0.93f, 0.9f);
+            }
             if (_spriteRenderer != null)
             {
                 _spriteRenderer.color = Color.white;
@@ -397,6 +432,32 @@ namespace MamieCuisine.Gameplay
             _moveTween?.Kill();
             // Strength 0.08 = ~10% of cell size (0.85) — subtle feedback, won't displace tiles
             _moveTween = transform.DOShakePosition(0.25f, 0.08f, 12, 90f, false, true).SetAutoKill(true);
+        }
+
+        /// <summary>
+        /// Blocker reject feedback: quick shake + red flash to signal the tile cannot be swapped.
+        /// </summary>
+        public void PlayBlockerReject()
+        {
+            _moveTween?.Kill();
+            _scaleTween?.Kill();
+
+            // Shake position
+            _moveTween = transform.DOShakePosition(0.3f, 0.1f, 14, 90f, false, true).SetAutoKill(true);
+
+            // Red flash on sprite
+            if (_spriteRenderer != null)
+            {
+                SpriteRenderer sr = _spriteRenderer;
+                Color original = sr.color;
+                Color reject = new Color(1f, 0.3f, 0.3f, 1f);
+
+                Sequence seq = DOTween.Sequence();
+                seq.Append(DOTween.To(() => sr.color, c => sr.color = c, reject, 0.08f).SetEase(Ease.OutQuad));
+                seq.Append(DOTween.To(() => sr.color, c => sr.color = c, original, 0.22f).SetEase(Ease.InQuad));
+                seq.SetAutoKill(true);
+                _scaleTween = seq;
+            }
         }
 
         /// <summary>
@@ -523,29 +584,36 @@ namespace MamieCuisine.Gameplay
         {
             if (_tileBgSprite != null) return _tileBgSprite;
 
-            const int size = 64;
-            const int radius = 10;
+            const int size = 128;
+            const int radius = 20;
             var tex = new Texture2D(size, size);
             var pixels = new Color[size * size];
 
+            const int borderWidth = 3;
             for (int x = 0; x < size; x++)
             {
                 for (int y = 0; y < size; y++)
                 {
-                    // Check if pixel is inside rounded rectangle
-                    bool inside = true;
-
-                    // Check corners
-                    if (x < radius && y < radius)
-                        inside = (x - radius) * (x - radius) + (y - radius) * (y - radius) <= radius * radius;
-                    else if (x >= size - radius && y < radius)
-                        inside = (x - (size - 1 - radius)) * (x - (size - 1 - radius)) + (y - radius) * (y - radius) <= radius * radius;
-                    else if (x < radius && y >= size - radius)
-                        inside = (x - radius) * (x - radius) + (y - (size - 1 - radius)) * (y - (size - 1 - radius)) <= radius * radius;
-                    else if (x >= size - radius && y >= size - radius)
-                        inside = (x - (size - 1 - radius)) * (x - (size - 1 - radius)) + (y - (size - 1 - radius)) * (y - (size - 1 - radius)) <= radius * radius;
-
-                    pixels[y * size + x] = inside ? Color.white : Color.clear;
+                    float dist = RoundedRectSDF(x, y, size, size, radius);
+                    if (dist > 0f)
+                    {
+                        pixels[y * size + x] = Color.clear;
+                    }
+                    else if (dist > -borderWidth)
+                    {
+                        // Subtle border (slightly darker)
+                        float t = Mathf.InverseLerp(-borderWidth, 0f, dist);
+                        float alpha = 1f - t * 0.5f;
+                        float brightness = 0.85f + t * 0.15f;
+                        pixels[y * size + x] = new Color(brightness, brightness, brightness, alpha);
+                    }
+                    else
+                    {
+                        // Inner fill — slight vertical gradient (brighter at top)
+                        float gradientT = (float)y / size;
+                        float bright = Mathf.Lerp(1f, 0.95f, gradientT);
+                        pixels[y * size + x] = new Color(bright, bright, bright, 1f);
+                    }
                 }
             }
 
@@ -556,6 +624,18 @@ namespace MamieCuisine.Gameplay
             _tileBgSprite = Sprite.Create(tex, new Rect(0, 0, size, size), Vector2.one * 0.5f, size);
             _tileBgSprite.name = "TileBgRoundedSquare";
             return _tileBgSprite;
+        }
+        /// <summary>
+        /// Signed distance field for a rounded rectangle.
+        /// Returns negative inside, zero on the edge, positive outside.
+        /// </summary>
+        private static float RoundedRectSDF(int px, int py, int w, int h, int r)
+        {
+            float cx = Mathf.Clamp(px, r, w - 1 - r);
+            float cy = Mathf.Clamp(py, r, h - 1 - r);
+            float dx = px - cx;
+            float dy = py - cy;
+            return Mathf.Sqrt(dx * dx + dy * dy) - r;
         }
     }
 }

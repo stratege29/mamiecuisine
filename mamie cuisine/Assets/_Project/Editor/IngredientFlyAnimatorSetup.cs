@@ -23,10 +23,11 @@ namespace MamieCuisine.Editor
         public static void SetupFlyAnimator()
         {
             // ── 1. Find MarketGameManager ────────────────────────────────────────
-            var mgr = Object.FindFirstObjectByType<MamieCuisine.Gameplay.MarketGameManager>();
+            // Search including inactive GameObjects (MarketSection may be disabled at edit time)
+            var mgr = Object.FindFirstObjectByType<MamieCuisine.Gameplay.MarketGameManager>(FindObjectsInactive.Include);
             if (mgr == null)
             {
-                Debug.LogError("[IngredientFlyAnimatorSetup] MarketGameManager not found in scene. Open MarketPrototype scene first.");
+                Debug.LogError("[IngredientFlyAnimatorSetup] MarketGameManager not found in scene. Open a scene containing MarketGameManager (e.g. LevelPlay).");
                 return;
             }
 
@@ -95,7 +96,7 @@ namespace MamieCuisine.Editor
             var basketUIProp = so.FindProperty("_basketUI");
             if (basketUIProp != null && basketUIProp.objectReferenceValue == null)
             {
-                var basketUI = Object.FindFirstObjectByType<MamieCuisine.UI.BasketUI>();
+                var basketUI = Object.FindFirstObjectByType<MamieCuisine.UI.BasketUI>(FindObjectsInactive.Include);
                 if (basketUI != null)
                     basketUIProp.objectReferenceValue = basketUI;
                 else
@@ -107,7 +108,7 @@ namespace MamieCuisine.Editor
             if (spriteConfigProp != null && spriteConfigProp.objectReferenceValue == null)
             {
                 // Try to find via MarketGameManager's GridView first
-                var gridView = Object.FindFirstObjectByType<MamieCuisine.Gameplay.GridView>();
+                var gridView = Object.FindFirstObjectByType<MamieCuisine.Gameplay.GridView>(FindObjectsInactive.Include);
                 if (gridView != null)
                 {
                     var gridViewSO = new SerializedObject(gridView);

@@ -44,6 +44,9 @@ namespace MamieCuisine.UI
         [SerializeField] private CanvasGroup _canvasGroup;
         [SerializeField] private Button _screenButton;
 
+        [SerializeField] [Tooltip("Skip button to bypass the entire hostess screen (e.g. 'Passer >>')")]
+        private Button _skipButton;
+
         [Header("Phase 1 - Visual Upgrade")]
         [SerializeField] [Tooltip("Background image for warm gradient/pattern (assign a wax pattern sprite)")]
         private Image _backgroundImage;
@@ -95,12 +98,7 @@ namespace MamieCuisine.UI
         private bool _mamieContainerPosCapured;
         private Tweener _tapPulseTween;
 
-        // Modern fun palette (amber-orange / coral)
-        private static readonly Color BgFallbackColor = new Color(0.96f, 0.65f, 0.14f, 1f);   // amber #F5A623
-        private static readonly Color BubbleColor = new Color(1f, 0.99f, 0.97f, 0.97f);       // warm white #FFFDF8
-        private static readonly Color NameplateColor = new Color(1f, 0.44f, 0.26f, 1f);       // coral #FF7043
-        private static readonly Color NameplateTextColor = Color.white;
-        private static readonly Color DialogueTextColor = new Color(0.08f, 0.05f, 0.02f, 1f); // near-black for max readability
+        private static readonly Color DialogueTextColor = new Color(0.08f, 0.05f, 0.02f, 1f);
 
         #endregion
 
@@ -108,16 +106,6 @@ namespace MamieCuisine.UI
 
         private void Awake()
         {
-            // Self-heal: scene may still wire legacy UnityEngine.UI.Text components
-            // (from before the TMP migration). Convert them to TextMeshProUGUI here so
-            // dialogue/name/context fields are not silently null.
-            UpgradeLegacyTextComponents();
-
-            // Auto-discover TMP fields by GameObject name if not wired
-            AutoDiscoverTMPFields();
-
-            EnsureReadableStyle();
-
             if (_hostessPanel != null)
             {
                 _hostessPanel.SetActive(false);
@@ -127,86 +115,14 @@ namespace MamieCuisine.UI
             {
                 _screenButton.onClick.AddListener(OnScreenTapped);
             }
-        }
 
-        /// <summary>
-        /// Sets up the visual style for the hostess screen: warm background,
-        /// themed dialogue bubble, nameplate, and typography.
-        /// </summary>
-        private void EnsureReadableStyle()
-        {
-            // --- Background: modern gradient (sprite takes priority over fallback color) ---
-            if (_backgroundImage != null)
+            if (_skipButton != null)
             {
-                if (_backgroundImage.sprite == null)
-                    _backgroundImage.color = BgFallbackColor;
-                else
-                    _backgroundImage.color = Color.white; // tint white so sprite shows correctly
-                _backgroundImage.raycastTarget = true;
+                _skipButton.onClick.AddListener(OnSkipButtonPressed);
             }
 
-            // Ensure HostessPanel's own Image (if any) is transparent —
-            // the dedicated HostessBG child handles the background now.
-            if (_hostessPanel != null)
-            {
-                var panelBg = _hostessPanel.GetComponent<Image>();
-                if (panelBg != null)
-                {
-                    panelBg.color = Color.clear;
-                    panelBg.raycastTarget = false;
-                }
-            }
-
-            // --- Dialogue bubble: beige with rounded feel ---
-            if (_dialogueBubbleImage != null)
-            {
-                _dialogueBubbleImage.color = BubbleColor;
-            }
-
-            // --- Bubble tail ---
-            if (_bubbleTail != null)
-            {
-                _bubbleTail.color = BubbleColor;
-            }
-
-            // --- Nameplate: show Mamie name in orange banner ---
-            if (_nameplateBackground != null)
-            {
-                _nameplateBackground.color = NameplateColor;
-            }
-
-            if (_mamieNameText != null)
-            {
-                _mamieNameText.gameObject.SetActive(true);
-                _mamieNameText.color = NameplateTextColor;
-                UITypography.ApplyPrimary(_mamieNameText, UITypography.Size.Title);
-                _mamieNameText.alignment = TextAlignmentOptions.Center;
-            }
-
-            // Dialogue text positioning is now handled by ForceDialogueTextIntoBubble()
-            // which runs at the start of every ShowScreen() call.
-
-            // --- TapToContinue: force into bubble at runtime ---
-            if (_tapToContinueIndicator != null && _dialogueBubbleImage != null)
-            {
-                var bubbleT = _dialogueBubbleImage.transform;
-                if (_tapToContinueIndicator.transform.parent != bubbleT)
-                {
-                    _tapToContinueIndicator.transform.SetParent(bubbleT, false);
-                    var tapRT = _tapToContinueIndicator.GetComponent<RectTransform>();
-                    if (tapRT != null)
-                    {
-                        tapRT.anchorMin = new Vector2(0.1f, 0f);
-                        tapRT.anchorMax = new Vector2(0.9f, 0f);
-                        tapRT.pivot = new Vector2(0.5f, 0f);
-                        tapRT.sizeDelta = new Vector2(0f, 36f);
-                        tapRT.anchoredPosition = new Vector2(0f, 10f);
-                    }
-                }
-            }
-
-            // --- Capture Mamie container default position for slide-in ---
-            if (_mamieContainer != null && !_mamieContainerPosCapured)
+            // Capture Mamie container default position for slide-in
+            if (_mamieContainer != null)
             {
                 _mamieContainerDefaultPos = _mamieContainer.anchoredPosition;
                 _mamieContainerPosCapured = true;
@@ -214,14 +130,14 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Nuclear fix: finds or creates the dialogue TMP directly inside the
-        /// DialogueBubble, bypassing any stale serialized references.
-        /// Also fixes the bubble's own anchors to match the intended layout.
-        /// Called every ShowScreen to guarantee correct positioning.
+        /// Brute-force: finds the bubble Image and forces _dialogueText inside it.
+        /// Searches the ENTIRE hierarchy, logs every step for debugging.
         /// </summary>
-        private void ForceDialogueTextIntoBubble()
+        private void EnsureTextInsideBubble()
         {
-            // --- Step 1: find the bubble transform ---
+            var root = _hostessPanel != null ? _hostessPanel.transform : transform;
+
+            // ── Step 1: find the bubble ──
             Transform bubbleT = null;
             if (_dialogueBubbleImage != null)
             {
@@ -229,239 +145,137 @@ namespace MamieCuisine.UI
             }
             else
             {
-                var root = _hostessPanel != null ? _hostessPanel.transform : transform;
-                var found = root.Find("DialogueBubble");
-                if (found != null)
-                {
-                    _dialogueBubbleImage = found.GetComponent<Image>();
-                    bubbleT = found;
-                }
+                // Recursive search for anything named *Bubble* or *BottomPanel*
+                bubbleT = FindRecursive(root, "DialogueBubble")
+                       ?? FindRecursive(root, "VN_BottomPanel");
+                if (bubbleT != null)
+                    _dialogueBubbleImage = bubbleT.GetComponent<Image>();
             }
-            if (bubbleT == null) return;
 
-            // --- Step 2: find or create DialogueText TMP inside bubble ---
-            TextMeshProUGUI dialogueTMP = null;
-            for (int i = 0; i < bubbleT.childCount; i++)
+            if (bubbleT == null)
             {
-                var child = bubbleT.GetChild(i);
-                var tmp = child.GetComponent<TextMeshProUGUI>();
-                if (tmp != null && child.name.Contains("Dialogue"))
-                {
-                    dialogueTMP = tmp;
-                    break;
-                }
+                Debug.LogError("[MamieHostessUI] NO BUBBLE FOUND in hierarchy! " +
+                    $"Root='{root.name}', childCount={root.childCount}. " +
+                    "Run 'Mamie Cuisine > Rebuild Hostess (VN Style)' or check scene.");
+                // Dump children for debug
+                for (int i = 0; i < root.childCount; i++)
+                    Debug.Log($"  child[{i}] = '{root.GetChild(i).name}'");
+                return;
             }
-            if (dialogueTMP == null)
-            {
-                var go = new GameObject("DialogueText_Runtime");
-                go.transform.SetParent(bubbleT, false);
-                go.layer = 5;
-                dialogueTMP = go.AddComponent<TextMeshProUGUI>();
-            }
-            _dialogueText = dialogueTMP;
 
-            if (_dialogueText.transform.parent != bubbleT)
+            Debug.Log($"[MamieHostessUI] Bubble found: '{bubbleT.name}'");
+
+            // ── Step 2: find dialogue TMP ──
+            // Priority: TMP already inside bubble > serialized _dialogueText > any TMP in hierarchy
+            TextMeshProUGUI bubbleTMP = null;
+
+            // 2a: search inside bubble for any TMP (not just ones named "Dialogue")
+            var allTMPInBubble = bubbleT.GetComponentsInChildren<TextMeshProUGUI>(true);
+            foreach (var tmp in allTMPInBubble)
+            {
+                var n = tmp.gameObject.name.ToLowerInvariant();
+                // Skip tap-to-continue or name text
+                if (n.Contains("tap") || n.Contains("continue") || n.Contains("name") || n.Contains("skip"))
+                    continue;
+                bubbleTMP = tmp;
+                break;
+            }
+
+            if (bubbleTMP != null)
+            {
+                _dialogueText = bubbleTMP;
+                Debug.Log($"[MamieHostessUI] Using TMP inside bubble: '{bubbleTMP.gameObject.name}'");
+            }
+            else if (_dialogueText != null)
+            {
+                // 2b: move the existing _dialogueText into the bubble
+                Debug.Log($"[MamieHostessUI] Moving '{_dialogueText.gameObject.name}' INTO '{bubbleT.name}'");
                 _dialogueText.transform.SetParent(bubbleT, false);
-            _dialogueText.transform.SetAsLastSibling();
+            }
+            else
+            {
+                // 2c: last resort — find ANY dialogue-like TMP anywhere in hierarchy
+                var allTMP = root.GetComponentsInChildren<TextMeshProUGUI>(true);
+                foreach (var tmp in allTMP)
+                {
+                    var n = tmp.gameObject.name.ToLowerInvariant();
+                    if (n.Contains("dialogue") || n.Contains("message"))
+                    {
+                        _dialogueText = tmp;
+                        _dialogueText.transform.SetParent(bubbleT, false);
+                        Debug.Log($"[MamieHostessUI] Found stray TMP '{tmp.gameObject.name}', moved into bubble");
+                        break;
+                    }
+                }
+            }
 
-            // --- Step 3: text styling ---
-            _dialogueText.enableAutoSizing  = true;
-            _dialogueText.fontSizeMin       = 22f;
-            _dialogueText.fontSizeMax       = 36f;
-            _dialogueText.fontStyle         = FontStyles.Bold;
-            _dialogueText.alignment         = TextAlignmentOptions.TopLeft;
-            _dialogueText.color             = DialogueTextColor;
-            _dialogueText.alpha             = 1f;
-            _dialogueText.textWrappingMode  = TextWrappingModes.Normal;
-            _dialogueText.overflowMode      = TextOverflowModes.Truncate;
-            _dialogueText.raycastTarget     = false;
+            if (_dialogueText == null)
+            {
+                Debug.LogError("[MamieHostessUI] NO DIALOGUE TEXT found anywhere!");
+                return;
+            }
 
-            // --- Step 4: measure text height and size bubble to fit ---
-            var bubbleRT = bubbleT.GetComponent<RectTransform>();
-            var parentRT = _hostessPanel != null
-                ? _hostessPanel.GetComponent<RectTransform>()
-                : bubbleRT.parent as RectTransform;
-            float parentHeight = parentRT != null ? parentRT.rect.height : 1920f;
-            float parentWidth  = parentRT != null ? parentRT.rect.width  : 1080f;
-
-            float hPad = 32f;   // horizontal padding inside bubble
-            float vPad = 24f;   // vertical padding inside bubble
-            float tapH = 48f;   // space for "Touche pour continuer"
-            float sideMargin = 40f; // left+right margin from screen edges
-            float availWidth = parentWidth - sideMargin * 2 - hPad * 2;
-
-            // Temporarily set full text to measure (use max font size for measurement)
-            _dialogueText.enableAutoSizing = false;
-            _dialogueText.fontSize = 36f;
-            _dialogueText.text = _fullText ?? "";
-            var preferred = _dialogueText.GetPreferredValues(_dialogueText.text, availWidth, 0f);
-            float neededTextH = preferred.y;
-            float bubbleH = neededTextH + vPad * 2 + tapH;
-
-            // Re-enable auto-sizing after measurement
-            _dialogueText.enableAutoSizing = true;
-            _dialogueText.fontSizeMin = 22f;
-            _dialogueText.fontSizeMax = 36f;
-
-            // Clamp bubble height — generous max to fit longer dialogues
-            float minH = 200f;
-            float maxH = parentHeight * 0.30f;
-            bubbleH = Mathf.Clamp(bubbleH, minH, maxH);
-
-            // Position bubble: anchored at bottom with comfortable margin
-            float bottomMargin = 40f;
-            float anchorBot = bottomMargin / parentHeight;
-            float anchorTop = (bottomMargin + bubbleH) / parentHeight;
-
-            bubbleRT.anchorMin = new Vector2(0f, anchorBot);
-            bubbleRT.anchorMax = new Vector2(1f, anchorTop);
-            bubbleRT.offsetMin = new Vector2(sideMargin, 0f);
-            bubbleRT.offsetMax = new Vector2(-sideMargin, 0f);
-
-            // --- Step 5: position text inside bubble (fill bubble with padding) ---
+            // ── Step 3: force correct rect inside bubble ──
             var rt = _dialogueText.rectTransform;
-            rt.localRotation = Quaternion.identity;
-            rt.localScale    = Vector3.one;
+            if (rt.parent != bubbleT)
+                rt.SetParent(bubbleT, false);
             rt.anchorMin     = Vector2.zero;
             rt.anchorMax     = Vector2.one;
             rt.pivot         = new Vector2(0.5f, 0.5f);
-            rt.offsetMin     = new Vector2(hPad, tapH);      // left, bottom (above tap indicator)
-            rt.offsetMax     = new Vector2(-hPad, -vPad);    // right, top
+            rt.offsetMin     = new Vector2(28f, 12f);
+            rt.offsetMax     = new Vector2(-28f, -12f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.localScale    = Vector3.one;
+            rt.localRotation = Quaternion.identity;
+            rt.SetAsLastSibling();
 
-            // Clear text (TypeText will fill it character by character)
-            _dialogueText.text = "";
+            // ── Step 4: force styling ──
+            _dialogueText.color            = DialogueTextColor;
+            _dialogueText.alpha            = 1f;
+            _dialogueText.enableAutoSizing = true;
+            _dialogueText.fontSizeMin      = 20f;
+            _dialogueText.fontSizeMax      = 32f;
+            _dialogueText.fontStyle        = FontStyles.Bold;
+            _dialogueText.textWrappingMode = TextWrappingModes.Normal;
+            _dialogueText.overflowMode     = TextOverflowModes.Ellipsis;
+            _dialogueText.alignment        = TextAlignmentOptions.Center;
+            _dialogueText.raycastTarget    = false;
 
-            Canvas.ForceUpdateCanvases();
+            // ── Step 5: force bubble to be large enough ──
+            // Override bubble anchors to cover bottom 40% of screen
+            var bubbleRT = bubbleT.GetComponent<RectTransform>();
+            if (bubbleRT != null)
+            {
+                bubbleRT.anchorMin = new Vector2(0f, 0.02f);
+                bubbleRT.anchorMax = new Vector2(1f, 0.42f);
+                bubbleRT.offsetMin = new Vector2(24f, 0f);
+                bubbleRT.offsetMax = new Vector2(-24f, 0f);
+            }
+
+            Debug.Log($"[MamieHostessUI] Text '{_dialogueText.gameObject.name}' " +
+                $"parent='{rt.parent.name}', bubble anchors forced to 2-42%");
         }
 
-        private static void TrySetOutline(TMP_Text tmp, float width)
+        private static Transform FindRecursive(Transform parent, string name)
         {
-            if (tmp == null || tmp.font == null) return;
-            try
+            if (parent.name == name) return parent;
+            var direct = parent.Find(name);
+            if (direct != null) return direct;
+            for (int i = 0; i < parent.childCount; i++)
             {
-                var _ = tmp.fontMaterial;
-                tmp.outlineWidth = width;
-                tmp.outlineColor = new Color(0f, 0f, 0f, 1f);
+                var found = FindRecursive(parent.GetChild(i), name);
+                if (found != null) return found;
             }
-            catch { /* cosmetic */ }
-        }
-
-        private void UpgradeLegacyTextComponents()
-        {
-            var root = _hostessPanel != null ? _hostessPanel.transform : transform;
-            var legacy = root.GetComponentsInChildren<UnityEngine.UI.Text>(true);
-            foreach (var old in legacy)
-            {
-                var go        = old.gameObject;
-                var color     = old.color;
-                var anchor    = old.alignment;
-                var goName    = go.name;
-                var contents  = old.text;
-                DestroyImmediate(old);
-
-                var tmp = go.AddComponent<TextMeshProUGUI>();
-                if (tmp == null) continue;
-                UITypography.ApplyPrimary(tmp, UITypography.Size.Body);
-                tmp.color           = color;
-                tmp.text            = contents;
-                tmp.alignment       = ConvertAnchorToTMP(anchor);
-                tmp.textWrappingMode = TextWrappingModes.Normal;
-                tmp.overflowMode    = TextOverflowModes.Overflow;
-                tmp.raycastTarget   = false;
-
-                // Re-wire by GameObject name (matches the names used in the scene prefab).
-                // Only overwrite if the field is currently null to avoid
-                // replacing a valid serialized TMP reference with a legacy upgrade.
-                var lower = goName.ToLowerInvariant();
-                if (_dialogueText == null && (lower.Contains("dialogue") || lower.Contains("message")))
-                    _dialogueText = tmp;
-                else if (_mamieNameText == null && lower.Contains("name"))
-                    _mamieNameText = tmp;
-                else if (_contextText == null && (lower.Contains("context") || lower.Contains("dish")))
-                    _contextText = tmp;
-            }
-        }
-
-        /// <summary>
-        /// If serialized TMP fields are null, find them by GameObject name
-        /// among existing TMP components in the hierarchy.
-        /// </summary>
-        private void AutoDiscoverTMPFields()
-        {
-            var root = _hostessPanel != null ? _hostessPanel.transform : transform;
-            var allTMP = root.GetComponentsInChildren<TextMeshProUGUI>(true);
-
-            // Pass 1: match by name
-            foreach (var tmp in allTMP)
-            {
-                var lower = tmp.gameObject.name.ToLowerInvariant();
-
-                if (_dialogueText == null &&
-                    (lower.Contains("dialogue") || lower.Contains("message")))
-                {
-                    _dialogueText = tmp;
-                    Debug.Log($"[MamieHostessUI] Auto-discovered _dialogueText on '{tmp.gameObject.name}'");
-                }
-                else if (_mamieNameText == null &&
-                    (lower.Contains("mamiename") || lower == "nametext" || lower == "mamienametext"))
-                {
-                    _mamieNameText = tmp;
-                    Debug.Log($"[MamieHostessUI] Auto-discovered _mamieNameText on '{tmp.gameObject.name}'");
-                }
-                else if (_contextText == null &&
-                    (lower.Contains("context") || lower.Contains("dishname")))
-                {
-                    _contextText = tmp;
-                }
-            }
-
-            // Pass 2: fallback — if _dialogueText is still null, pick the first
-            // TMP that isn't already assigned to another role
-            if (_dialogueText == null)
-            {
-                foreach (var tmp in allTMP)
-                {
-                    if (tmp == _mamieNameText || tmp == _contextText) continue;
-                    // Skip very small text (likely labels or tap-to-continue)
-                    var lower = tmp.gameObject.name.ToLowerInvariant();
-                    if (lower.Contains("tap") || lower.Contains("continue")) continue;
-
-                    _dialogueText = tmp;
-                    Debug.Log($"[MamieHostessUI] Fallback: assigned _dialogueText to '{tmp.gameObject.name}'");
-                    break;
-                }
-            }
-
-            if (_dialogueText == null)
-            {
-                Debug.LogWarning("[MamieHostessUI] _dialogueText is NULL — no TMP found in HostessPanel hierarchy!");
-            }
-        }
-
-        private static TextAlignmentOptions ConvertAnchorToTMP(TextAnchor anchor)
-        {
-            switch (anchor)
-            {
-                case TextAnchor.UpperLeft:    return TextAlignmentOptions.TopLeft;
-                case TextAnchor.UpperCenter:  return TextAlignmentOptions.Top;
-                case TextAnchor.UpperRight:   return TextAlignmentOptions.TopRight;
-                case TextAnchor.MiddleLeft:   return TextAlignmentOptions.Left;
-                case TextAnchor.MiddleCenter: return TextAlignmentOptions.Center;
-                case TextAnchor.MiddleRight:  return TextAlignmentOptions.Right;
-                case TextAnchor.LowerLeft:    return TextAlignmentOptions.BottomLeft;
-                case TextAnchor.LowerCenter:  return TextAlignmentOptions.Bottom;
-                case TextAnchor.LowerRight:   return TextAlignmentOptions.BottomRight;
-                default:                      return TextAlignmentOptions.Center;
-            }
+            return null;
         }
 
         private void OnDestroy()
         {
             KillAllTweens();
             if (_screenButton != null)
-            {
                 _screenButton.onClick.RemoveListener(OnScreenTapped);
-            }
+            if (_skipButton != null)
+                _skipButton.onClick.RemoveListener(OnSkipButtonPressed);
         }
 
         #endregion
@@ -672,8 +486,8 @@ namespace MamieCuisine.UI
                 _hostessPanel.SetActive(true);
             Canvas.ForceUpdateCanvases();
 
-            // Now measure text and size bubble to fit
-            ForceDialogueTextIntoBubble();
+            // Ensure _dialogueText is parented inside the bubble and fills it
+            EnsureTextInsideBubble();
 
             // Priority: Live2D > Face Controller > Static Portrait
             if (_live2DRenderSetup != null)
@@ -740,15 +554,31 @@ namespace MamieCuisine.UI
                 _dialogueText.text = "";
                 _dialogueText.color = DialogueTextColor;
                 _dialogueText.alpha = 1f;
+
+                // DEBUG: log real world position
+                var dtRT = _dialogueText.rectTransform;
+                var bubbleRT2 = _dialogueBubbleImage != null ? _dialogueBubbleImage.rectTransform : null;
+                Debug.Log($"[MamieHostessUI] DEBUG text parent='{dtRT.parent?.name}' " +
+                    $"worldPos={dtRT.position} localPos={dtRT.localPosition} " +
+                    $"anchors=({dtRT.anchorMin},{dtRT.anchorMax}) " +
+                    $"offsets=({dtRT.offsetMin},{dtRT.offsetMax}) " +
+                    $"bubbleWorldPos={bubbleRT2?.position} bubbleAnchors=({bubbleRT2?.anchorMin},{bubbleRT2?.anchorMax})");
             }
 
-            // Hide tap indicator (shown after typing completes)
+            // Show tap indicator immediately (subtle during typing, animated after)
             if (_tapToContinueIndicator != null)
             {
-                _tapToContinueIndicator.SetActive(false);
+                _tapToContinueIndicator.SetActive(true);
+                // Start with low alpha during typing — full pulse starts after typing completes
+                var tapCG = _tapToContinueIndicator.GetComponent<CanvasGroup>();
+                if (tapCG != null)
+                    tapCG.alpha = 0.4f;
             }
 
-            // Panel and canvas already activated before ForceDialogueTextIntoBubble
+            // Show skip button
+            if (_skipButton != null)
+                _skipButton.gameObject.SetActive(true);
+
             var rootCG = GetComponent<CanvasGroup>();
             if (rootCG != null)
             {
@@ -889,6 +719,7 @@ namespace MamieCuisine.UI
                 if (_dialogueText != null)
                 {
                     _dialogueText.text = _fullText;
+                    _dialogueText.maxVisibleCharacters = _fullText.Length;
                 }
 
                 ShowTapToContinue();
@@ -899,13 +730,26 @@ namespace MamieCuisine.UI
             }
         }
 
+        /// <summary>
+        /// Skip button pressed — immediately complete and dismiss the screen.
+        /// </summary>
+        private void OnSkipButtonPressed()
+        {
+            CompleteScreen();
+        }
+
         private void ShowTapToContinue()
         {
-            if (_tapToContinueIndicator != null)
-            {
-                _tapToContinueIndicator.SetActive(true);
-                StartTapPulseAnimation();
-            }
+            if (_tapToContinueIndicator == null) return;
+
+            _tapToContinueIndicator.SetActive(true);
+
+            // Bring to full alpha
+            var tapCG = _tapToContinueIndicator.GetComponent<CanvasGroup>();
+            if (tapCG != null)
+                tapCG.alpha = 1f;
+
+            StartTapPulseAnimation();
         }
 
         private void CompleteScreen()
@@ -975,14 +819,15 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Types text letter by letter at HOSTESS_TYPING_SPEED.
+        /// Types text letter by letter at HOSTESS_TYPING_SPEED using
+        /// TMP maxVisibleCharacters (no reflow). Uses unscaledDeltaTime
+        /// so typing works even when Time.timeScale is modified.
         /// </summary>
         private IEnumerator TypeText(string text)
         {
             _isTyping = true;
             _faceController?.SetTalking(true);
             _live2DController?.SetLipSyncEnabled(true);
-            float charInterval = 1f / GameConstants.HOSTESS_TYPING_SPEED;
 
             if (_dialogueText == null)
             {
@@ -992,12 +837,26 @@ namespace MamieCuisine.UI
                 yield break;
             }
 
-            for (int i = 0; i <= text.Length; i++)
+            _dialogueText.text = text;
+            _dialogueText.maxVisibleCharacters = 0;
+
+            float charAccumulator = 0f;
+            int totalChars = text.Length;
+            int visibleCount = 0;
+
+            while (visibleCount < totalChars)
             {
-                _dialogueText.text = text.Substring(0, i);
-                yield return new WaitForSeconds(charInterval);
+                charAccumulator += GameConstants.HOSTESS_TYPING_SPEED * Time.unscaledDeltaTime;
+                int newCount = Mathf.Min(Mathf.FloorToInt(charAccumulator), totalChars);
+                if (newCount > visibleCount)
+                {
+                    visibleCount = newCount;
+                    _dialogueText.maxVisibleCharacters = visibleCount;
+                }
+                yield return null;
             }
 
+            _dialogueText.maxVisibleCharacters = totalChars;
             _isTyping = false;
             _faceController?.SetTalking(false);
             _live2DController?.SetLipSyncEnabled(false);
@@ -1007,11 +866,12 @@ namespace MamieCuisine.UI
 
         /// <summary>
         /// Auto-skips the hostess screen after a duration based on text length.
+        /// Uses WaitForSecondsRealtime so it works even when timeScale is modified.
         /// </summary>
         private IEnumerator AutoSkipAfterDelay(int textLength)
         {
             float duration = CalculateAutoSkipDuration(textLength);
-            yield return new WaitForSeconds(duration);
+            yield return new WaitForSecondsRealtime(duration);
             CompleteScreen();
         }
 
