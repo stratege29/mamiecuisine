@@ -4,8 +4,10 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using DG.Tweening;
+using System.Collections.Generic;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
+using MamieCuisine.Gameplay;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.UI
@@ -46,6 +48,10 @@ namespace MamieCuisine.UI
 
         [SerializeField] [Tooltip("Skip button to bypass the entire hostess screen (e.g. 'Passer >>')")]
         private Button _skipButton;
+
+        [Header("Recipe Display")]
+        [SerializeField] [Tooltip("Tile sprite config for ingredient icons")]
+        private SO_TileSpriteConfig _tileSpriteConfig;
 
         [Header("Phase 1 - Visual Upgrade")]
         [SerializeField] [Tooltip("Background image for warm gradient/pattern (assign a wax pattern sprite)")]
@@ -129,144 +135,308 @@ namespace MamieCuisine.UI
             }
         }
 
+        // Cached runtime panel — created once, reused every ShowScreen
+        private GameObject _runtimeDialoguePanel;
+        private TextMeshProUGUI _runtimeDialogueText;
+        private GameObject _ingredientRow;
+        private readonly List<Image> _ingredientIcons = new List<Image>();
+        private TextMeshProUGUI _dishNameText;
+
         /// <summary>
-        /// Brute-force: finds the bubble Image and forces _dialogueText inside it.
-        /// Searches the ENTIRE hierarchy, logs every step for debugging.
+        /// Royal Match / Homescapes approach: ignore the decorative bubble entirely.
+        /// Create a simple dark panel at the bottom of HostessPanel with white text.
+        /// LayoutGroup guarantees the text always fits. No anchor guessing.
         /// </summary>
-        private void EnsureTextInsideBubble()
+        private void SetupDialoguePanel()
         {
             var root = _hostessPanel != null ? _hostessPanel.transform : transform;
 
-            // ── Step 1: find the bubble ──
-            Transform bubbleT = null;
+            // Hide the old decorative bubble — it's just visual noise now
             if (_dialogueBubbleImage != null)
-            {
-                bubbleT = _dialogueBubbleImage.transform;
-            }
+                _dialogueBubbleImage.gameObject.SetActive(false);
             else
             {
-                // Recursive search for anything named *Bubble* or *BottomPanel*
-                bubbleT = FindRecursive(root, "DialogueBubble")
-                       ?? FindRecursive(root, "VN_BottomPanel");
-                if (bubbleT != null)
-                    _dialogueBubbleImage = bubbleT.GetComponent<Image>();
+                var oldBubble = root.Find("DialogueBubble");
+                if (oldBubble != null) oldBubble.gameObject.SetActive(false);
             }
 
-            if (bubbleT == null)
+            // Hide old nameplate (we put the name in the new panel)
+            if (_nameplateBackground != null)
+                _nameplateBackground.gameObject.SetActive(false);
+
+            // Reuse existing panel if already created
+            if (_runtimeDialoguePanel != null)
             {
-                Debug.LogError("[MamieHostessUI] NO BUBBLE FOUND in hierarchy! " +
-                    $"Root='{root.name}', childCount={root.childCount}. " +
-                    "Run 'Mamie Cuisine > Rebuild Hostess (VN Style)' or check scene.");
-                // Dump children for debug
-                for (int i = 0; i < root.childCount; i++)
-                    Debug.Log($"  child[{i}] = '{root.GetChild(i).name}'");
+                _runtimeDialoguePanel.SetActive(true);
+                _dialogueText = _runtimeDialogueText;
+                UpdateIngredientIcons();
                 return;
             }
 
-            Debug.Log($"[MamieHostessUI] Bubble found: '{bubbleT.name}'");
+            // ── Create the panel ──
+            // Dark semi-transparent strip, anchored to bottom, full width
+            var panelGO = new GameObject("RuntimeDialoguePanel");
+            panelGO.transform.SetParent(root, false);
+            panelGO.layer = 5; // UI
 
-            // ── Step 2: find dialogue TMP ──
-            // Priority: TMP already inside bubble > serialized _dialogueText > any TMP in hierarchy
-            TextMeshProUGUI bubbleTMP = null;
+            var panelRT = panelGO.AddComponent<RectTransform>();
+            panelRT.anchorMin = new Vector2(0f, 0f);
+            panelRT.anchorMax = new Vector2(1f, 0.38f);
+            panelRT.offsetMin = Vector2.zero;
+            panelRT.offsetMax = Vector2.zero;
+            panelRT.pivot = new Vector2(0.5f, 0f);
 
-            // 2a: search inside bubble for any TMP (not just ones named "Dialogue")
-            var allTMPInBubble = bubbleT.GetComponentsInChildren<TextMeshProUGUI>(true);
-            foreach (var tmp in allTMPInBubble)
-            {
-                var n = tmp.gameObject.name.ToLowerInvariant();
-                // Skip tap-to-continue or name text
-                if (n.Contains("tap") || n.Contains("continue") || n.Contains("name") || n.Contains("skip"))
-                    continue;
-                bubbleTMP = tmp;
-                break;
-            }
+            // Dark background
+            var panelImg = panelGO.AddComponent<Image>();
+            panelImg.color = new Color(0.06f, 0.04f, 0.02f, 0.85f);
+            panelImg.raycastTarget = false;
 
-            if (bubbleTMP != null)
+            // VerticalLayoutGroup: name on top, text below, tap at bottom
+            var vlg = panelGO.AddComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(32, 32, 16, 12);
+            vlg.spacing = 8f;
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            // ── Row 1: Mamie name ──
+            var nameGO = new GameObject("PanelName");
+            nameGO.transform.SetParent(panelGO.transform, false);
+            nameGO.layer = 5;
+            nameGO.AddComponent<RectTransform>();
+
+            var nameTMP = nameGO.AddComponent<TextMeshProUGUI>();
+            nameTMP.text = "Mamie";
+            nameTMP.fontSize = 28f;
+            nameTMP.fontStyle = FontStyles.Bold;
+            nameTMP.color = new Color(1f, 0.75f, 0.25f, 1f); // gold
+            nameTMP.alignment = TextAlignmentOptions.Left;
+            nameTMP.raycastTarget = false;
+
+            var nameLE = nameGO.AddComponent<LayoutElement>();
+            nameLE.minHeight = 36f;
+            nameLE.preferredHeight = 40f;
+
+            // Keep reference to update name at runtime
+            _mamieNameText = nameTMP;
+
+            // ── Row 2: Recipe ingredients bar ──
+            // [ dish icon ] [ ingredient1 ] + [ ingredient2 ] + [ ingredient3 ]  "Dish Name"
+            _ingredientRow = new GameObject("IngredientRow");
+            _ingredientRow.transform.SetParent(panelGO.transform, false);
+            _ingredientRow.layer = 5;
+            _ingredientRow.AddComponent<RectTransform>();
+
+            var rowImg = _ingredientRow.AddComponent<Image>();
+            rowImg.color = new Color(1f, 1f, 1f, 0.08f); // subtle light bar
+            rowImg.raycastTarget = false;
+
+            var rowHLG = _ingredientRow.AddComponent<HorizontalLayoutGroup>();
+            rowHLG.padding = new RectOffset(12, 12, 6, 6);
+            rowHLG.spacing = 8f;
+            rowHLG.childAlignment = TextAnchor.MiddleCenter;
+            rowHLG.childControlWidth = false;
+            rowHLG.childControlHeight = false;
+            rowHLG.childForceExpandWidth = false;
+            rowHLG.childForceExpandHeight = false;
+
+            var rowLE = _ingredientRow.AddComponent<LayoutElement>();
+            rowLE.minHeight = 64f;
+            rowLE.preferredHeight = 72f;
+
+            // Create 3 ingredient icon slots + 2 "+" separators
+            _ingredientIcons.Clear();
+            for (int idx = 0; idx < 3; idx++)
             {
-                _dialogueText = bubbleTMP;
-                Debug.Log($"[MamieHostessUI] Using TMP inside bubble: '{bubbleTMP.gameObject.name}'");
-            }
-            else if (_dialogueText != null)
-            {
-                // 2b: move the existing _dialogueText into the bubble
-                Debug.Log($"[MamieHostessUI] Moving '{_dialogueText.gameObject.name}' INTO '{bubbleT.name}'");
-                _dialogueText.transform.SetParent(bubbleT, false);
-            }
-            else
-            {
-                // 2c: last resort — find ANY dialogue-like TMP anywhere in hierarchy
-                var allTMP = root.GetComponentsInChildren<TextMeshProUGUI>(true);
-                foreach (var tmp in allTMP)
+                if (idx > 0)
                 {
-                    var n = tmp.gameObject.name.ToLowerInvariant();
-                    if (n.Contains("dialogue") || n.Contains("message"))
+                    // "+" separator
+                    var plusGO = new GameObject($"Plus{idx}");
+                    plusGO.transform.SetParent(_ingredientRow.transform, false);
+                    plusGO.layer = 5;
+                    var plusRT = plusGO.AddComponent<RectTransform>();
+                    plusRT.sizeDelta = new Vector2(24f, 50f);
+
+                    var plusTMP = plusGO.AddComponent<TextMeshProUGUI>();
+                    plusTMP.text = "+";
+                    plusTMP.fontSize = 28f;
+                    plusTMP.fontStyle = FontStyles.Bold;
+                    plusTMP.color = new Color(1f, 0.85f, 0.35f, 0.8f);
+                    plusTMP.alignment = TextAlignmentOptions.Center;
+                    plusTMP.raycastTarget = false;
+                }
+
+                // Ingredient icon container (circle bg + sprite)
+                var slotGO = new GameObject($"Ingredient{idx}");
+                slotGO.transform.SetParent(_ingredientRow.transform, false);
+                slotGO.layer = 5;
+                var slotRT = slotGO.AddComponent<RectTransform>();
+                slotRT.sizeDelta = new Vector2(52f, 52f);
+
+                // Circle background
+                var slotImg = slotGO.AddComponent<Image>();
+                slotImg.color = new Color(1f, 1f, 1f, 0.15f);
+                slotImg.raycastTarget = false;
+
+                // Ingredient sprite inside
+                var iconGO = new GameObject("Icon");
+                iconGO.transform.SetParent(slotGO.transform, false);
+                iconGO.layer = 5;
+                var iconRT = iconGO.AddComponent<RectTransform>();
+                iconRT.anchorMin = Vector2.zero;
+                iconRT.anchorMax = Vector2.one;
+                iconRT.offsetMin = new Vector2(4f, 4f);
+                iconRT.offsetMax = new Vector2(-4f, -4f);
+
+                var iconImg = iconGO.AddComponent<Image>();
+                iconImg.preserveAspect = true;
+                iconImg.raycastTarget = false;
+                iconImg.color = Color.white;
+
+                _ingredientIcons.Add(iconImg);
+            }
+
+            // "=" separator
+            var eqGO = new GameObject("Equals");
+            eqGO.transform.SetParent(_ingredientRow.transform, false);
+            eqGO.layer = 5;
+            var eqRT = eqGO.AddComponent<RectTransform>();
+            eqRT.sizeDelta = new Vector2(24f, 50f);
+
+            var eqTMP = eqGO.AddComponent<TextMeshProUGUI>();
+            eqTMP.text = "=";
+            eqTMP.fontSize = 28f;
+            eqTMP.fontStyle = FontStyles.Bold;
+            eqTMP.color = new Color(1f, 0.85f, 0.35f, 0.8f);
+            eqTMP.alignment = TextAlignmentOptions.Center;
+            eqTMP.raycastTarget = false;
+
+            // Dish name after "="
+            var dishGO = new GameObject("DishName");
+            dishGO.transform.SetParent(_ingredientRow.transform, false);
+            dishGO.layer = 5;
+            var dishRT = dishGO.AddComponent<RectTransform>();
+            dishRT.sizeDelta = new Vector2(200f, 50f);
+
+            _dishNameText = dishGO.AddComponent<TextMeshProUGUI>();
+            _dishNameText.text = "";
+            _dishNameText.enableAutoSizing = true;
+            _dishNameText.fontSizeMin = 16f;
+            _dishNameText.fontSizeMax = 24f;
+            _dishNameText.fontStyle = FontStyles.Bold;
+            _dishNameText.color = Color.white;
+            _dishNameText.alignment = TextAlignmentOptions.Left;
+            _dishNameText.raycastTarget = false;
+
+            // ── Row 3: Dialogue text ──
+            var textGO = new GameObject("PanelDialogueText");
+            textGO.transform.SetParent(panelGO.transform, false);
+            textGO.layer = 5;
+            textGO.AddComponent<RectTransform>();
+
+            var textTMP = textGO.AddComponent<TextMeshProUGUI>();
+            textTMP.text = "";
+            textTMP.enableAutoSizing = true;
+            textTMP.fontSizeMin = 22f;
+            textTMP.fontSizeMax = 34f;
+            textTMP.fontStyle = FontStyles.Normal;
+            textTMP.color = Color.white;
+            textTMP.alignment = TextAlignmentOptions.Left;
+            textTMP.textWrappingMode = TextWrappingModes.Normal;
+            textTMP.overflowMode = TextOverflowModes.Ellipsis;
+            textTMP.raycastTarget = false;
+
+            var textLE = textGO.AddComponent<LayoutElement>();
+            textLE.flexibleHeight = 1f;
+            textLE.minHeight = 80f;
+
+            // ── Row 3: Tap to continue ──
+            var tapGO = new GameObject("PanelTap");
+            tapGO.transform.SetParent(panelGO.transform, false);
+            tapGO.layer = 5;
+            tapGO.AddComponent<RectTransform>();
+
+            var tapTMP = tapGO.AddComponent<TextMeshProUGUI>();
+            tapTMP.text = "Appuie pour continuer...";
+            tapTMP.fontSize = 20f;
+            tapTMP.fontStyle = FontStyles.Italic;
+            tapTMP.color = new Color(1f, 1f, 1f, 0.5f);
+            tapTMP.alignment = TextAlignmentOptions.Center;
+            tapTMP.raycastTarget = false;
+
+            var tapLE = tapGO.AddComponent<LayoutElement>();
+            tapLE.minHeight = 32f;
+            tapLE.preferredHeight = 36f;
+
+            tapGO.AddComponent<CanvasGroup>();
+            _tapToContinueIndicator = tapGO;
+
+            // Move panel to render on top of bubble remnants
+            panelGO.transform.SetAsLastSibling();
+
+            // Cache references
+            _runtimeDialoguePanel = panelGO;
+            _runtimeDialogueText = textTMP;
+            _dialogueText = textTMP;
+
+            UpdateIngredientIcons();
+        }
+
+        /// <summary>
+        /// Fills ingredient icons with sprites from _currentDish and _tileSpriteConfig.
+        /// Shows dish name next to the recipe formula.
+        /// </summary>
+        private void UpdateIngredientIcons()
+        {
+            if (_ingredientRow == null) return;
+
+            bool hasDish = _currentDish != null
+                && _currentDish.requiredIngredients != null
+                && _currentDish.requiredIngredients.Count > 0;
+
+            _ingredientRow.SetActive(hasDish);
+            if (!hasDish) return;
+
+            var ingredients = _currentDish.requiredIngredients;
+
+            for (int i = 0; i < _ingredientIcons.Count; i++)
+            {
+                if (i < ingredients.Count)
+                {
+                    _ingredientIcons[i].gameObject.transform.parent.gameObject.SetActive(true);
+                    string ingredientName = ingredients[i];
+
+                    Sprite sprite = null;
+                    if (_tileSpriteConfig != null)
+                        sprite = _tileSpriteConfig.GetSprite(ingredientName);
+
+                    if (sprite != null)
                     {
-                        _dialogueText = tmp;
-                        _dialogueText.transform.SetParent(bubbleT, false);
-                        Debug.Log($"[MamieHostessUI] Found stray TMP '{tmp.gameObject.name}', moved into bubble");
-                        break;
+                        _ingredientIcons[i].sprite = sprite;
+                        _ingredientIcons[i].color = Color.white;
                     }
+                    else
+                    {
+                        // Fallback: colored square
+                        _ingredientIcons[i].sprite = null;
+                        var tileType = TileTypeHelper.FromName(ingredientName);
+                        _ingredientIcons[i].color = TileTypeHelper.GetColorForType(tileType);
+                    }
+                }
+                else
+                {
+                    // Hide unused slots
+                    _ingredientIcons[i].gameObject.transform.parent.gameObject.SetActive(false);
                 }
             }
 
-            if (_dialogueText == null)
+            // Dish name
+            if (_dishNameText != null)
             {
-                Debug.LogError("[MamieHostessUI] NO DIALOGUE TEXT found anywhere!");
-                return;
+                _dishNameText.text = _currentDish.dishName ?? "";
             }
-
-            // ── Step 3: force correct rect inside bubble ──
-            var rt = _dialogueText.rectTransform;
-            if (rt.parent != bubbleT)
-                rt.SetParent(bubbleT, false);
-            rt.anchorMin     = Vector2.zero;
-            rt.anchorMax     = Vector2.one;
-            rt.pivot         = new Vector2(0.5f, 0.5f);
-            rt.offsetMin     = new Vector2(28f, 12f);
-            rt.offsetMax     = new Vector2(-28f, -12f);
-            rt.anchoredPosition = Vector2.zero;
-            rt.localScale    = Vector3.one;
-            rt.localRotation = Quaternion.identity;
-            rt.SetAsLastSibling();
-
-            // ── Step 4: force styling ──
-            _dialogueText.color            = DialogueTextColor;
-            _dialogueText.alpha            = 1f;
-            _dialogueText.enableAutoSizing = true;
-            _dialogueText.fontSizeMin      = 20f;
-            _dialogueText.fontSizeMax      = 32f;
-            _dialogueText.fontStyle        = FontStyles.Bold;
-            _dialogueText.textWrappingMode = TextWrappingModes.Normal;
-            _dialogueText.overflowMode     = TextOverflowModes.Ellipsis;
-            _dialogueText.alignment        = TextAlignmentOptions.Center;
-            _dialogueText.raycastTarget    = false;
-
-            // ── Step 5: force bubble to be large enough ──
-            // Override bubble anchors to cover bottom 40% of screen
-            var bubbleRT = bubbleT.GetComponent<RectTransform>();
-            if (bubbleRT != null)
-            {
-                bubbleRT.anchorMin = new Vector2(0f, 0.02f);
-                bubbleRT.anchorMax = new Vector2(1f, 0.42f);
-                bubbleRT.offsetMin = new Vector2(24f, 0f);
-                bubbleRT.offsetMax = new Vector2(-24f, 0f);
-            }
-
-            Debug.Log($"[MamieHostessUI] Text '{_dialogueText.gameObject.name}' " +
-                $"parent='{rt.parent.name}', bubble anchors forced to 2-42%");
-        }
-
-        private static Transform FindRecursive(Transform parent, string name)
-        {
-            if (parent.name == name) return parent;
-            var direct = parent.Find(name);
-            if (direct != null) return direct;
-            for (int i = 0; i < parent.childCount; i++)
-            {
-                var found = FindRecursive(parent.GetChild(i), name);
-                if (found != null) return found;
-            }
-            return null;
         }
 
         private void OnDestroy()
@@ -486,8 +656,8 @@ namespace MamieCuisine.UI
                 _hostessPanel.SetActive(true);
             Canvas.ForceUpdateCanvases();
 
-            // Ensure _dialogueText is parented inside the bubble and fills it
-            EnsureTextInsideBubble();
+            // Create/show the dialogue panel (hides old decorative bubble)
+            SetupDialoguePanel();
 
             // Priority: Live2D > Face Controller > Static Portrait
             if (_live2DRenderSetup != null)
@@ -548,21 +718,10 @@ namespace MamieCuisine.UI
                 _contextText.gameObject.SetActive(false);
             }
 
-            // Clear dialogue text and force readable color
             if (_dialogueText != null)
             {
                 _dialogueText.text = "";
-                _dialogueText.color = DialogueTextColor;
                 _dialogueText.alpha = 1f;
-
-                // DEBUG: log real world position
-                var dtRT = _dialogueText.rectTransform;
-                var bubbleRT2 = _dialogueBubbleImage != null ? _dialogueBubbleImage.rectTransform : null;
-                Debug.Log($"[MamieHostessUI] DEBUG text parent='{dtRT.parent?.name}' " +
-                    $"worldPos={dtRT.position} localPos={dtRT.localPosition} " +
-                    $"anchors=({dtRT.anchorMin},{dtRT.anchorMax}) " +
-                    $"offsets=({dtRT.offsetMin},{dtRT.offsetMax}) " +
-                    $"bubbleWorldPos={bubbleRT2?.position} bubbleAnchors=({bubbleRT2?.anchorMin},{bubbleRT2?.anchorMax})");
             }
 
             // Show tap indicator immediately (subtle during typing, animated after)
@@ -603,8 +762,17 @@ namespace MamieCuisine.UI
             // Mamie slide-in from top with elastic bounce
             AnimateMamieEntrance();
 
-            // Dialogue bubble punch-scale entrance
-            AnimateBubbleEntrance();
+            // Dialogue panel slide-in from bottom
+            if (_runtimeDialoguePanel != null)
+            {
+                var panelRT = _runtimeDialoguePanel.GetComponent<RectTransform>();
+                var targetPos = panelRT.anchoredPosition;
+                panelRT.anchoredPosition = new Vector2(targetPos.x, targetPos.y - 200f);
+                panelRT.DOAnchorPos(targetPos, 0.35f)
+                    .SetEase(Ease.OutBack)
+                    .SetDelay(0.1f)
+                    .SetUpdate(true);
+            }
 
             // Start typing and auto-skip
             _typingCoroutine = StartCoroutine(TypeText(dialogue));
@@ -629,20 +797,7 @@ namespace MamieCuisine.UI
                 .SetUpdate(true);
         }
 
-        /// <summary>
-        /// Punch-scale the dialogue bubble for a lively entrance.
-        /// </summary>
-        private void AnimateBubbleEntrance()
-        {
-            if (_dialogueBubbleImage == null) return;
 
-            var rt = _dialogueBubbleImage.rectTransform;
-            rt.localScale = Vector3.one * 0.85f;
-            rt.DOScale(Vector3.one, 0.35f)
-                .SetEase(Ease.OutBack)
-                .SetDelay(0.15f)
-                .SetUpdate(true);
-        }
 
         /// <summary>
         /// Start a looping pulse animation on the "tap to continue" indicator.
@@ -785,10 +940,11 @@ namespace MamieCuisine.UI
                     .SetUpdate(true);
             }
 
-            // Bubble shrinks
-            if (_dialogueBubbleImage != null)
+            // Panel slides down
+            if (_runtimeDialoguePanel != null)
             {
-                _dialogueBubbleImage.rectTransform.DOScale(Vector3.one * 0.8f, 0.25f)
+                var panelRT = _runtimeDialoguePanel.GetComponent<RectTransform>();
+                panelRT.DOAnchorPosY(panelRT.anchoredPosition.y - 200f, 0.25f)
                     .SetEase(Ease.InBack)
                     .SetUpdate(true);
             }

@@ -305,10 +305,19 @@ namespace MamieCuisine.Editor
                 }
             }
 
-            // ==============================================================
-            // 2c. FIX LAYOUT: DialogueBubble + DialogueText anchors & style
-            // ==============================================================
-            FixHostessBubbleLayout(panelT, so, ref created, ref wired);
+            // --- 2c. Wire TileSpriteConfig for ingredient icons ---
+            var tileSpriteConfig = AssetDatabase.LoadAssetAtPath<ScriptableObject>(
+                "Assets/_Project/ScriptableObjects/TileSpriteConfig.asset");
+            if (tileSpriteConfig == null)
+            {
+                // Search for it
+                var guids = AssetDatabase.FindAssets("t:SO_TileSpriteConfig");
+                if (guids.Length > 0)
+                    tileSpriteConfig = AssetDatabase.LoadAssetAtPath<ScriptableObject>(
+                        AssetDatabase.GUIDToAssetPath(guids[0]));
+            }
+            if (tileSpriteConfig != null)
+                WireField(so, "_tileSpriteConfig", tileSpriteConfig, ref wired);
 
             so.ApplyModifiedProperties();
             EditorUtility.SetDirty(ui);

@@ -84,7 +84,13 @@
       "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_eyn44ieyn44ieyn4-6 Background Removed Large.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/MarketTheme/BasketPanel_Wood.png')",
       "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_eyn44ieyn44ieyn4-8 Background Removed Large.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/MarketTheme/Icon_Cauris_Gold.png')",
       "Bash(cp '/Users/arnaudkossea/development/Temp/Gemini_Generated_Image_hmsit0hmsit0hmsi-2 Background Removed Large.png' '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/MarketTheme/GridFrame_Wood.png')",
-      "Read(//Users/arnaudkossea/development/Mamie cuisine/{for\\(i=1;i<=NF;i++\\){if\\($i~/{/\\)o++;if\\($i~/}/**)"
+      "Read(//Users/arnaudkossea/development/Mamie cuisine/{for\\(i=1;i<=NF;i++\\){if\\($i~/{/\\)o++;if\\($i~/}/**)",
+      "WebSearch",
+      "WebFetch(domain:www.gamedeveloper.com)",
+      "WebFetch(domain:uxdesign.cc)",
+      "WebFetch(domain:medium.com)",
+      "WebFetch(domain:www.blog.udonis.co)",
+      "Bash(perl -ne 'print if /\\\\x00/' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/Scenes/LevelPlay.unity\")"
     ],
     "additionalDirectories": [
       "/private/tmp",
