@@ -61,6 +61,23 @@ namespace MamieCuisine.UI
         [Header("Visual Elements")]
         [SerializeField] private TextMeshProUGUI _zoneNameText;
 
+        [Header("Theme")]
+        [SerializeField] private MapSpriteConfig _spriteConfig;
+        [SerializeField] private Image _mapBackground;
+        [SerializeField] private Image _gradientTop;
+        [SerializeField] private Image _cornerFold;
+        [SerializeField] private Image _headerBackground;
+        [SerializeField] private Image _navBarBackground;
+        [SerializeField] private Image _navIndicator;
+        [SerializeField] private Image _caurisIcon;
+        [SerializeField] private Image _caurisCounterBg;
+        [SerializeField] private Image _livesIcon;
+        [SerializeField] private Image _livesCounterBg;
+        [SerializeField] private Image _settingsIcon;
+        [SerializeField] private Image[] _navBarIcons = new Image[4];
+        [SerializeField] private Image _zoneDividerTemplate;
+        [SerializeField] private Image _mamieAvatar;
+
         [Header("Scroll Settings")]
         [SerializeField] private float _scrollAnimationDuration = 0.6f;
 
@@ -142,6 +159,8 @@ namespace MamieCuisine.UI
                 _goToCurrentButton.onClick.AddListener(OnGoToCurrentClicked);
                 _goToCurrentCG = _goToCurrentButton.GetComponent<CanvasGroup>();
             }
+
+            ApplyThemeSprites();
         }
 
         private void OnEnable()
@@ -371,6 +390,71 @@ namespace MamieCuisine.UI
                     _scrollRect.inertia = previousInertia;
                     _scrollTween = null;
                 });
+        }
+
+        #endregion
+
+        #region Theme
+
+        private void ApplyThemeSprites()
+        {
+            if (_spriteConfig == null) return;
+
+            // Background
+            if (_mapBackground != null && _spriteConfig.bgPageWarm != null)
+                _mapBackground.sprite = _spriteConfig.bgPageWarm;
+
+            if (_gradientTop != null && _spriteConfig.bgGradientTop != null)
+                _gradientTop.sprite = _spriteConfig.bgGradientTop;
+
+            if (_cornerFold != null && _spriteConfig.cornerFoldSubtle != null)
+                _cornerFold.sprite = _spriteConfig.cornerFoldSubtle;
+
+            // Header
+            if (_headerBackground != null && _spriteConfig.headerBg != null)
+                _headerBackground.sprite = _spriteConfig.headerBg;
+
+            if (_caurisIcon != null && _spriteConfig.iconCauris != null)
+                _caurisIcon.sprite = _spriteConfig.iconCauris;
+
+            if (_caurisCounterBg != null && _spriteConfig.counterPillBg != null)
+                _caurisCounterBg.sprite = _spriteConfig.counterPillBg;
+
+            if (_livesIcon != null && _spriteConfig.iconHeart != null)
+                _livesIcon.sprite = _spriteConfig.iconHeart;
+
+            if (_livesCounterBg != null && _spriteConfig.counterPillBg != null)
+                _livesCounterBg.sprite = _spriteConfig.counterPillBg;
+
+            if (_settingsIcon != null && _spriteConfig.iconSettings != null)
+                _settingsIcon.sprite = _spriteConfig.iconSettings;
+
+            if (_mamieAvatar != null && _spriteConfig.mamieMiniHappy != null)
+                _mamieAvatar.sprite = _spriteConfig.mamieMiniHappy;
+
+            // Nav Bar
+            if (_navBarBackground != null && _spriteConfig.navbarBg != null)
+                _navBarBackground.sprite = _spriteConfig.navbarBg;
+
+            if (_navIndicator != null && _spriteConfig.navIndicator != null)
+                _navIndicator.sprite = _spriteConfig.navIndicator;
+
+            Sprite[] navIcons = {
+                _spriteConfig.iconRecettes,
+                _spriteConfig.iconBoutique,
+                _spriteConfig.iconBonus,
+                _spriteConfig.iconEvents
+            };
+
+            for (int i = 0; i < _navBarIcons.Length && i < navIcons.Length; i++)
+            {
+                if (_navBarIcons[i] != null && navIcons[i] != null)
+                    _navBarIcons[i].sprite = navIcons[i];
+            }
+
+            // Zone divider
+            if (_zoneDividerTemplate != null && _spriteConfig.zoneDividerModern != null)
+                _zoneDividerTemplate.sprite = _spriteConfig.zoneDividerModern;
         }
 
         #endregion

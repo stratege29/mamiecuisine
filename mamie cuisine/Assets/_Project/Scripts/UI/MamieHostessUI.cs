@@ -138,9 +138,14 @@ namespace MamieCuisine.UI
         // Cached runtime panel — created once, reused every ShowScreen
         private GameObject _runtimeDialoguePanel;
         private TextMeshProUGUI _runtimeDialogueText;
+        private Vector2 _runtimePanelDefaultPos;
+        private bool _runtimePanelPosCaptured;
         private GameObject _ingredientRow;
         private readonly List<Image> _ingredientIcons = new List<Image>();
+        private readonly List<GameObject> _plusSeparators = new List<GameObject>();
+        private GameObject _equalsGO;
         private TextMeshProUGUI _dishNameText;
+        private bool _isPreMarket; // true = show ingredients only, false = show full equation
 
         /// <summary>
         /// Royal Match / Homescapes approach: ignore the decorative bubble entirely.
@@ -222,20 +227,18 @@ namespace MamieCuisine.UI
             // Keep reference to update name at runtime
             _mamieNameText = nameTMP;
 
-            // ── Row 2: Recipe ingredients bar ──
-            // [ dish icon ] [ ingredient1 ] + [ ingredient2 ] + [ ingredient3 ]  "Dish Name"
+            // ── Row 2: Recipe ingredients ──
+            // PreMarket:  [ tomate ]  [ oignon ]  [ poisson ]  (just icons, big)
+            // PreKitchen:  [ tomate ] + [ oignon ] + [ poisson ] = Garba
             _ingredientRow = new GameObject("IngredientRow");
             _ingredientRow.transform.SetParent(panelGO.transform, false);
             _ingredientRow.layer = 5;
             _ingredientRow.AddComponent<RectTransform>();
-
-            var rowImg = _ingredientRow.AddComponent<Image>();
-            rowImg.color = new Color(1f, 1f, 1f, 0.08f); // subtle light bar
-            rowImg.raycastTarget = false;
+            // No background — transparent row
 
             var rowHLG = _ingredientRow.AddComponent<HorizontalLayoutGroup>();
-            rowHLG.padding = new RectOffset(12, 12, 6, 6);
-            rowHLG.spacing = 8f;
+            rowHLG.padding = new RectOffset(8, 8, 4, 4);
+            rowHLG.spacing = 12f;
             rowHLG.childAlignment = TextAnchor.MiddleCenter;
             rowHLG.childControlWidth = false;
             rowHLG.childControlHeight = false;
@@ -243,52 +246,40 @@ namespace MamieCuisine.UI
             rowHLG.childForceExpandHeight = false;
 
             var rowLE = _ingredientRow.AddComponent<LayoutElement>();
-            rowLE.minHeight = 64f;
-            rowLE.preferredHeight = 72f;
+            rowLE.minHeight = 90f;
+            rowLE.preferredHeight = 100f;
 
-            // Create 3 ingredient icon slots + 2 "+" separators
+            // Create 3 ingredient icons + 2 "+" separators + "=" + dish name
             _ingredientIcons.Clear();
+            _plusSeparators.Clear();
             for (int idx = 0; idx < 3; idx++)
             {
                 if (idx > 0)
                 {
-                    // "+" separator
+                    // "+" separator (hidden in PreMarket mode)
                     var plusGO = new GameObject($"Plus{idx}");
                     plusGO.transform.SetParent(_ingredientRow.transform, false);
                     plusGO.layer = 5;
                     var plusRT = plusGO.AddComponent<RectTransform>();
-                    plusRT.sizeDelta = new Vector2(24f, 50f);
+                    plusRT.sizeDelta = new Vector2(28f, 80f);
 
                     var plusTMP = plusGO.AddComponent<TextMeshProUGUI>();
                     plusTMP.text = "+";
-                    plusTMP.fontSize = 28f;
+                    plusTMP.fontSize = 32f;
                     plusTMP.fontStyle = FontStyles.Bold;
-                    plusTMP.color = new Color(1f, 0.85f, 0.35f, 0.8f);
+                    plusTMP.color = new Color(1f, 0.85f, 0.35f, 0.9f);
                     plusTMP.alignment = TextAlignmentOptions.Center;
                     plusTMP.raycastTarget = false;
+
+                    _plusSeparators.Add(plusGO);
                 }
 
-                // Ingredient icon container (circle bg + sprite)
-                var slotGO = new GameObject($"Ingredient{idx}");
-                slotGO.transform.SetParent(_ingredientRow.transform, false);
-                slotGO.layer = 5;
-                var slotRT = slotGO.AddComponent<RectTransform>();
-                slotRT.sizeDelta = new Vector2(52f, 52f);
-
-                // Circle background
-                var slotImg = slotGO.AddComponent<Image>();
-                slotImg.color = new Color(1f, 1f, 1f, 0.15f);
-                slotImg.raycastTarget = false;
-
-                // Ingredient sprite inside
-                var iconGO = new GameObject("Icon");
-                iconGO.transform.SetParent(slotGO.transform, false);
+                // Ingredient icon — just the sprite, no container bg
+                var iconGO = new GameObject($"Ingredient{idx}");
+                iconGO.transform.SetParent(_ingredientRow.transform, false);
                 iconGO.layer = 5;
                 var iconRT = iconGO.AddComponent<RectTransform>();
-                iconRT.anchorMin = Vector2.zero;
-                iconRT.anchorMax = Vector2.one;
-                iconRT.offsetMin = new Vector2(4f, 4f);
-                iconRT.offsetMax = new Vector2(-4f, -4f);
+                iconRT.sizeDelta = new Vector2(80f, 80f);
 
                 var iconImg = iconGO.AddComponent<Image>();
                 iconImg.preserveAspect = true;
@@ -298,33 +289,33 @@ namespace MamieCuisine.UI
                 _ingredientIcons.Add(iconImg);
             }
 
-            // "=" separator
-            var eqGO = new GameObject("Equals");
-            eqGO.transform.SetParent(_ingredientRow.transform, false);
-            eqGO.layer = 5;
-            var eqRT = eqGO.AddComponent<RectTransform>();
-            eqRT.sizeDelta = new Vector2(24f, 50f);
+            // "=" separator (hidden in PreMarket mode)
+            _equalsGO = new GameObject("Equals");
+            _equalsGO.transform.SetParent(_ingredientRow.transform, false);
+            _equalsGO.layer = 5;
+            var eqRT = _equalsGO.AddComponent<RectTransform>();
+            eqRT.sizeDelta = new Vector2(28f, 80f);
 
-            var eqTMP = eqGO.AddComponent<TextMeshProUGUI>();
+            var eqTMP = _equalsGO.AddComponent<TextMeshProUGUI>();
             eqTMP.text = "=";
-            eqTMP.fontSize = 28f;
+            eqTMP.fontSize = 32f;
             eqTMP.fontStyle = FontStyles.Bold;
-            eqTMP.color = new Color(1f, 0.85f, 0.35f, 0.8f);
+            eqTMP.color = new Color(1f, 0.85f, 0.35f, 0.9f);
             eqTMP.alignment = TextAlignmentOptions.Center;
             eqTMP.raycastTarget = false;
 
-            // Dish name after "="
+            // Dish name (hidden in PreMarket mode)
             var dishGO = new GameObject("DishName");
             dishGO.transform.SetParent(_ingredientRow.transform, false);
             dishGO.layer = 5;
             var dishRT = dishGO.AddComponent<RectTransform>();
-            dishRT.sizeDelta = new Vector2(200f, 50f);
+            dishRT.sizeDelta = new Vector2(200f, 80f);
 
             _dishNameText = dishGO.AddComponent<TextMeshProUGUI>();
             _dishNameText.text = "";
             _dishNameText.enableAutoSizing = true;
-            _dishNameText.fontSizeMin = 16f;
-            _dishNameText.fontSizeMax = 24f;
+            _dishNameText.fontSizeMin = 18f;
+            _dishNameText.fontSizeMax = 28f;
             _dishNameText.fontStyle = FontStyles.Bold;
             _dishNameText.color = Color.white;
             _dishNameText.alignment = TextAlignmentOptions.Left;
@@ -380,13 +371,16 @@ namespace MamieCuisine.UI
             _runtimeDialoguePanel = panelGO;
             _runtimeDialogueText = textTMP;
             _dialogueText = textTMP;
+            _runtimePanelDefaultPos = panelRT.anchoredPosition;
+            _runtimePanelPosCaptured = true;
 
             UpdateIngredientIcons();
         }
 
         /// <summary>
-        /// Fills ingredient icons with sprites from _currentDish and _tileSpriteConfig.
-        /// Shows dish name next to the recipe formula.
+        /// Updates ingredient icons based on current dish and mode:
+        /// - PreMarket: show ingredients only (what to collect)
+        /// - PreKitchen/PostKitchen/Defeat: show full equation (ingredients = dish name)
         /// </summary>
         private void UpdateIngredientIcons()
         {
@@ -400,12 +394,33 @@ namespace MamieCuisine.UI
             if (!hasDish) return;
 
             var ingredients = _currentDish.requiredIngredients;
+            bool showEquation = !_isPreMarket;
 
+            // Show/hide "+" separators
+            foreach (var plus in _plusSeparators)
+                plus.SetActive(showEquation);
+
+            // Show/hide "=" and dish name
+            if (_equalsGO != null)
+                _equalsGO.SetActive(showEquation);
+            if (_dishNameText != null)
+            {
+                _dishNameText.gameObject.SetActive(showEquation);
+                if (showEquation)
+                    _dishNameText.text = _currentDish.dishName ?? "";
+            }
+
+            // Ingredient spacing: bigger when no equation (PreMarket)
+            var hlg = _ingredientRow.GetComponent<HorizontalLayoutGroup>();
+            if (hlg != null)
+                hlg.spacing = showEquation ? 12f : 24f;
+
+            // Fill ingredient icons
             for (int i = 0; i < _ingredientIcons.Count; i++)
             {
                 if (i < ingredients.Count)
                 {
-                    _ingredientIcons[i].gameObject.transform.parent.gameObject.SetActive(true);
+                    _ingredientIcons[i].gameObject.SetActive(true);
                     string ingredientName = ingredients[i];
 
                     Sprite sprite = null;
@@ -419,7 +434,6 @@ namespace MamieCuisine.UI
                     }
                     else
                     {
-                        // Fallback: colored square
                         _ingredientIcons[i].sprite = null;
                         var tileType = TileTypeHelper.FromName(ingredientName);
                         _ingredientIcons[i].color = TileTypeHelper.GetColorForType(tileType);
@@ -427,15 +441,8 @@ namespace MamieCuisine.UI
                 }
                 else
                 {
-                    // Hide unused slots
-                    _ingredientIcons[i].gameObject.transform.parent.gameObject.SetActive(false);
+                    _ingredientIcons[i].gameObject.SetActive(false);
                 }
-            }
-
-            // Dish name
-            if (_dishNameText != null)
-            {
-                _dishNameText.text = _currentDish.dishName ?? "";
             }
         }
 
@@ -481,6 +488,7 @@ namespace MamieCuisine.UI
         /// </summary>
         public void ShowPreMarket(SO_MamieData mamie, string dishName, Action onComplete)
         {
+            _isPreMarket = true;
             string dialogue = PickLine(
                 _currentDish != null ? _currentDish.preMarketDialogues : null,
                 mamie != null ? mamie.preMarketDialogues : null,
@@ -494,6 +502,7 @@ namespace MamieCuisine.UI
         /// </summary>
         public void ShowPreKitchen(SO_MamieData mamie, string basketQuality, Action onComplete)
         {
+            _isPreMarket = false;
             string fallback = basketQuality switch
             {
                 "Good" => "Bon panier ! On va faire un bon plat !",
@@ -523,6 +532,7 @@ namespace MamieCuisine.UI
         /// </summary>
         public void ShowPostKitchen(SO_MamieData mamie, int stars, Action onComplete)
         {
+            _isPreMarket = false;
             string dialogue;
             Sprite pose;
 
@@ -559,6 +569,7 @@ namespace MamieCuisine.UI
         /// </summary>
         public void ShowDefeat(SO_MamieData mamie, Action onComplete)
         {
+            _isPreMarket = false;
             string dialogue = PickLine(
                 _currentDish != null ? _currentDish.defeatDialogues : null,
                 mamie != null ? mamie.defeatDialogues : null,
@@ -762,13 +773,15 @@ namespace MamieCuisine.UI
             // Mamie slide-in from top with elastic bounce
             AnimateMamieEntrance();
 
-            // Dialogue panel slide-in from bottom
-            if (_runtimeDialoguePanel != null)
+            // Dialogue panel slide-in from bottom (always from saved default pos)
+            if (_runtimeDialoguePanel != null && _runtimePanelPosCaptured)
             {
                 var panelRT = _runtimeDialoguePanel.GetComponent<RectTransform>();
-                var targetPos = panelRT.anchoredPosition;
-                panelRT.anchoredPosition = new Vector2(targetPos.x, targetPos.y - 200f);
-                panelRT.DOAnchorPos(targetPos, 0.35f)
+                // Reset to default first, then start below and animate up
+                panelRT.anchoredPosition = new Vector2(
+                    _runtimePanelDefaultPos.x,
+                    _runtimePanelDefaultPos.y - 200f);
+                panelRT.DOAnchorPos(_runtimePanelDefaultPos, 0.35f)
                     .SetEase(Ease.OutBack)
                     .SetDelay(0.1f)
                     .SetUpdate(true);
@@ -941,10 +954,10 @@ namespace MamieCuisine.UI
             }
 
             // Panel slides down
-            if (_runtimeDialoguePanel != null)
+            if (_runtimeDialoguePanel != null && _runtimePanelPosCaptured)
             {
                 var panelRT = _runtimeDialoguePanel.GetComponent<RectTransform>();
-                panelRT.DOAnchorPosY(panelRT.anchoredPosition.y - 200f, 0.25f)
+                panelRT.DOAnchorPosY(_runtimePanelDefaultPos.y - 200f, 0.25f)
                     .SetEase(Ease.InBack)
                     .SetUpdate(true);
             }

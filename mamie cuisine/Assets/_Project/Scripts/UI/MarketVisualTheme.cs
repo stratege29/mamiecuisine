@@ -13,6 +13,12 @@ namespace MamieCuisine.UI
         [Header("Background")]
         [Tooltip("Full-screen market background (African market scene).")]
         public Sprite backgroundSprite;
+        [Tooltip("Fallback solid color when no background sprite is assigned.")]
+        public Color backgroundFallbackColor = new Color(0.28f, 0.18f, 0.10f, 1f);
+
+        [Tooltip("Intensity of the dark vignette overlay (0 = none, 1 = full black edges).")]
+        [Range(0f, 1f)]
+        public float vignetteIntensity = 0.45f;
 
         [Header("Awning (Pagne Auvent)")]
         [Tooltip("Horizontal fabric strip displayed above the header.")]
@@ -42,7 +48,7 @@ namespace MamieCuisine.UI
         public Sprite basketBorderSprite;
         public string basketLabelText = "PANIER";
         public Color basketLabelColor = new Color(1f, 0.95f, 0.85f, 1f);
-        public float basketLabelSize = 18f;
+        public float basketLabelSize = 22f;
         public Color ingredientCountColor = Color.white;
         public Color ingredientCappedColor = new Color(0.4f, 1f, 0.4f);
 
@@ -76,7 +82,10 @@ namespace MamieCuisine.UI
         [Tooltip("Red circle badge sprite with '+' sign.")]
         public Sprite boosterBadgeSprite;
         public Color boosterBadgeColor = new Color(0.9f, 0.15f, 0.15f, 1f);
-        public float boosterSize = 72f;
+        public float boosterSize = 80f;
+        [Tooltip("Width of the outline ring around booster circles.")]
+        public float boosterOutlineWidth = 3f;
+        public Color boosterOutlineColor = new Color(1f, 1f, 1f, 0.85f);
         public float boosterBadgeSize = 26f;
 
         [Header("Animations")]

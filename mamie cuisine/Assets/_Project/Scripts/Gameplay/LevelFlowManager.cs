@@ -165,6 +165,14 @@ namespace MamieCuisine.Gameplay
 
         private void Awake()
         {
+            // Hide all gameplay sections immediately to prevent a visible flash
+            // before Start() runs and the splash screen is shown.
+            SetSectionActive(_powerUpSelectionSection, false);
+            SetSectionActive(_marketSection, false);
+            SetSectionActive(_kitchenSection, false);
+            SetSectionActive(_mamieSection, false);
+            SetSectionActive(_resultsSection, false);
+
             EnsureEventSystemInputModule();
         }
 
@@ -180,13 +188,7 @@ namespace MamieCuisine.Gameplay
             // Initialize free chest timer
             FreeChestManager.EnsureInitialized();
 
-            // Deactivate all sections at startup to ensure a clean slate
-
-            SetSectionActive(_powerUpSelectionSection, false);
-            SetSectionActive(_marketSection, false);
-            SetSectionActive(_kitchenSection, false);
-            SetSectionActive(_mamieSection, false);
-            SetSectionActive(_resultsSection, false);
+            // Sections already hidden in Awake() to prevent first-frame flash.
 
             // If GameManager exists, check if a level was pre-selected from the map.
             // If so, start that level directly (scene was reloaded for a clean slate).

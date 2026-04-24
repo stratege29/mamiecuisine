@@ -73,10 +73,22 @@ namespace MamieCuisine.UI
             if (_pauseButton != null)
                 _pauseButton.onClick.AddListener(OnPauseButtonClicked);
 
+            // Auto-attach KitchenThemeInstaller on the parent canvas
+            EnsureKitchenThemeInstaller();
+
             // Ensure the GO is active so OnEnable fires and events get subscribed.
             // Visibility is controlled via CanvasGroup, not SetActive.
             gameObject.SetActive(true);
             Hide();
+        }
+
+        private void EnsureKitchenThemeInstaller()
+        {
+            var canvas = GetComponentInParent<Canvas>();
+            Transform target = canvas != null ? canvas.transform : transform;
+
+            if (target.GetComponent<KitchenThemeInstaller>() == null)
+                target.gameObject.AddComponent<KitchenThemeInstaller>();
         }
 
         private void OnEnable()
@@ -306,7 +318,8 @@ namespace MamieCuisine.UI
         {
             if (string.IsNullOrEmpty(_dishName)) return;
 
-            string text = $"{_dishName.ToUpper()}  {currentDishes}/{_dishTarget}";
+            // Two-line format: big counter on top, smaller dish name below
+            string text = $"{currentDishes}/{_dishTarget}\n<size=50%>{_dishName.ToUpper()}</size>";
 
             // Try assigned reference first
             if (_objectiveLabelGO != null)

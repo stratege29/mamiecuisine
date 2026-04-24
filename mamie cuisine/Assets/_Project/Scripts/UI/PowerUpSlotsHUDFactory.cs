@@ -13,7 +13,7 @@ namespace MamieCuisine.UI
     public static class PowerUpSlotsHUDFactory
     {
         private const int SlotCount = 4;
-        private const float SlotSize = 72f;
+        private const float SlotSize = 80f;
         private const float Spacing = 16f;
         private const float BadgeSize = 26f;
         private const float HudHeight = 100f;
@@ -197,7 +197,7 @@ namespace MamieCuisine.UI
         private static Sprite _circleSprite;
 
         /// <summary>
-        /// Creates a procedural circle sprite for round booster buttons.
+        /// Creates a procedural circle sprite for round booster buttons with a white outline ring.
         /// Cached statically.
         /// </summary>
         private static Sprite GetCircleSprite()
@@ -207,6 +207,8 @@ namespace MamieCuisine.UI
             const int size = 128;
             float center = (size - 1) / 2f;
             float radius = center;
+            const float outlineWidth = 3.5f; // outline ring thickness in pixels
+            float innerRadius = radius - outlineWidth;
             var tex = new Texture2D(size, size);
             var pixels = new Color[size * size];
 
@@ -218,19 +220,35 @@ namespace MamieCuisine.UI
                     float dy = y - center;
                     float dist = Mathf.Sqrt(dx * dx + dy * dy);
 
-                    if (dist <= radius - 1f)
+                    if (dist <= innerRadius - 1f)
                     {
-                        // Inside — slight radial gradient for glossy look
-                        float t = dist / radius;
+                        // Inner fill — slight radial gradient for glossy look
+                        float t = dist / innerRadius;
                         float brightness = Mathf.Lerp(1.1f, 0.85f, t * t);
                         brightness = Mathf.Clamp01(brightness);
                         pixels[y * size + x] = new Color(brightness, brightness, brightness, 1f);
                     }
+                    else if (dist <= innerRadius)
+                    {
+                        // Anti-aliased edge between fill and outline
+                        float alpha = innerRadius - dist;
+                        float fillBrightness = 0.85f;
+                        // Blend fill -> outline (white)
+                        pixels[y * size + x] = Color.Lerp(
+                            new Color(1f, 1f, 1f, 1f),
+                            new Color(fillBrightness, fillBrightness, fillBrightness, 1f),
+                            alpha);
+                    }
+                    else if (dist <= radius - 1f)
+                    {
+                        // Outline ring — white with slight brightness
+                        pixels[y * size + x] = new Color(1f, 1f, 1f, 1f);
+                    }
                     else if (dist <= radius)
                     {
-                        // Anti-aliased edge
+                        // Anti-aliased outer edge
                         float alpha = radius - dist;
-                        pixels[y * size + x] = new Color(0.85f, 0.85f, 0.85f, alpha);
+                        pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
                     }
                     else
                     {

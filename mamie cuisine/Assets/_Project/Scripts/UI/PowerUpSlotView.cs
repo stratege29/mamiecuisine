@@ -84,6 +84,8 @@ namespace MamieCuisine.UI
             const int size = 128;
             float center = (size - 1) / 2f;
             float radius = center;
+            const float outlineWidth = 3.5f;
+            float innerRadius = radius - outlineWidth;
             var tex = new Texture2D(size, size);
             var pixels = new Color[size * size];
             for (int x = 0; x < size; x++)
@@ -93,8 +95,12 @@ namespace MamieCuisine.UI
                     float dx = x - center;
                     float dy = y - center;
                     float dist = Mathf.Sqrt(dx * dx + dy * dy);
-                    if (dist <= radius - 1f)
+                    if (dist <= innerRadius - 1f)
                         pixels[y * size + x] = Color.white;
+                    else if (dist <= innerRadius)
+                        pixels[y * size + x] = Color.Lerp(new Color(1f, 1f, 1f, 1f), Color.white, innerRadius - dist);
+                    else if (dist <= radius - 1f)
+                        pixels[y * size + x] = new Color(1f, 1f, 1f, 1f); // outline ring
                     else if (dist <= radius)
                         pixels[y * size + x] = new Color(1f, 1f, 1f, radius - dist);
                     else

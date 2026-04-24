@@ -63,13 +63,14 @@ namespace MamieCuisine.UI
 
         private void Awake()
         {
-            _iconSize = 72f;
-            _countFontSize = 22f;
+            _iconSize = 100f;
+            _countFontSize = 28f;
 
             _ingredientRows = new Dictionary<string, IngredientRow>();
             EnsureIngredientContainer();
             SetupContainerLayout();
             SetupPanelBackground();
+            EnsureTotalCountText();
             Debug.Log($"[BasketUI] Awake done — bg color={_panelBgColor}, rect={GetComponent<RectTransform>()?.rect}");
         }
 
@@ -104,8 +105,9 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Sets up the ingredient container as a horizontal flow inside the bar,
-        /// leaving space for the total counter on the right.
+        /// Sets up the ingredient container as a centered horizontal strip.
+        /// Uses ContentSizeFitter so the container wraps its content and stays centered.
+        /// Total counter is placed at the far right of the panel.
         /// </summary>
         private void SetupContainerLayout()
         {
@@ -114,32 +116,74 @@ namespace MamieCuisine.UI
             var rect = _ingredientContainer.GetComponent<RectTransform>();
             if (rect != null)
             {
-                // Stretch to fill the bar, leave right margin for total counter
-                rect.anchorMin        = new Vector2(0f, 0f);
-                rect.anchorMax        = new Vector2(1f, 1f);
-                rect.pivot            = new Vector2(0f, 0.5f);
-                rect.offsetMin        = new Vector2(8f, 4f);   // small left margin
-                rect.offsetMax        = new Vector2(-80f, -4f); // before total counter
+                // Center the container horizontally, stretch vertically
+                rect.anchorMin        = new Vector2(0.5f, 0f);
+                rect.anchorMax        = new Vector2(0.5f, 1f);
+                rect.pivot            = new Vector2(0.5f, 0.5f);
+                rect.anchoredPosition = Vector2.zero;
+                rect.sizeDelta        = new Vector2(0f, 0f); // CSF will size it
             }
 
-            // Remove old VLG immediately — Destroy() is deferred and would cause
-            // two LayoutGroups to co-exist during the first frame, breaking layout.
+            // Remove old layout groups
             var oldVlg = _ingredientContainer.GetComponent<VerticalLayoutGroup>();
             if (oldVlg != null) DestroyImmediate(oldVlg);
 
             var hlg = _ingredientContainer.GetComponent<HorizontalLayoutGroup>();
             if (hlg == null) hlg = _ingredientContainer.gameObject.AddComponent<HorizontalLayoutGroup>();
             hlg.childAlignment         = TextAnchor.MiddleCenter;
-            hlg.spacing                = 4f;
-            hlg.padding                = new RectOffset(4, 4, 2, 2);
+            hlg.spacing                = 12f;
+            hlg.padding                = new RectOffset(8, 8, 4, 4);
             hlg.childControlWidth      = false;
             hlg.childControlHeight     = false;
-            hlg.childForceExpandWidth  = true;   // spread evenly across full width
+            hlg.childForceExpandWidth  = false;
             hlg.childForceExpandHeight = false;
 
-            // Remove old CSF immediately — same reason as VLG above
-            var csf = _ingredientContainer.GetComponent<ContentSizeFitter>();
-            if (csf != null) DestroyImmediate(csf);
+            // Remove old CSF and add fresh one to wrap content
+            var oldCsf = _ingredientContainer.GetComponent<ContentSizeFitter>();
+            if (oldCsf != null) DestroyImmediate(oldCsf);
+
+            var csf = _ingredientContainer.gameObject.AddComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            csf.verticalFit   = ContentSizeFitter.FitMode.Unconstrained;
+        }
+
+        /// <summary>
+        /// Creates the total count text (e.g. "17/24") anchored to the right side of the panel.
+        /// </summary>
+        private void EnsureTotalCountText()
+        {
+            if (_totalCountText != null) return;
+
+            // Look for existing
+            var existing = transform.Find("TotalCount");
+            if (existing != null)
+            {
+                _totalCountText = existing.GetComponent<TextMeshProUGUI>();
+                if (_totalCountText != null) return;
+            }
+
+            var totalGO = new GameObject("TotalCount");
+            totalGO.transform.SetParent(transform, false);
+
+            var totalRect = totalGO.AddComponent<RectTransform>();
+            totalRect.anchorMin        = new Vector2(1f, 0f);
+            totalRect.anchorMax        = new Vector2(1f, 1f);
+            totalRect.pivot            = new Vector2(1f, 0.5f);
+            totalRect.anchoredPosition = new Vector2(-12f, 0f);
+            totalRect.sizeDelta        = new Vector2(70f, 0f);
+
+            var le = totalGO.AddComponent<LayoutElement>();
+            le.ignoreLayout = true;
+
+            _totalCountText = totalGO.AddComponent<TextMeshProUGUI>();
+            _totalCountText.alignment     = TextAlignmentOptions.Center;
+            _totalCountText.fontSize      = 22f;
+            _totalCountText.fontStyle     = FontStyles.Bold;
+            _totalCountText.color         = new Color(1f, 0.9f, 0.7f, 0.9f);
+            _totalCountText.raycastTarget = false;
+            _totalCountText.enableWordWrapping = false;
+            _totalCountText.text          = "0/24";
+            UITypography.ApplyImpact(_totalCountText, UITypography.Size.Caption);
         }
 
         private void SetupPanelBackground()
@@ -154,9 +198,10 @@ namespace MamieCuisine.UI
             if (_panelBgSprite != null)
             {
                 img.sprite = _panelBgSprite;
-                img.type = Image.Type.Sliced;
+                img.type = Image.Type.Simple;
+                img.preserveAspect = false;
                 img.color = Color.white;
-                Debug.Log($"[BasketUI] Panel bg sprite applied: {_panelBgSprite.name}, border={_panelBgSprite.border}");
+                Debug.Log($"[BasketUI] Panel bg sprite applied: {_panelBgSprite.name}");
             }
             else
             {
@@ -284,30 +329,43 @@ namespace MamieCuisine.UI
             row.CappedBadge = cappedTr    != null ? cappedTr.GetComponent<Image>()      : null;
             row.CountText = countTr       != null ? countTr.GetComponent<TextMeshProUGUI>() : null;
 
-            // Fix Count text: keep it as sibling of IconContainer but ensure
-            // it renders properly with correct size and overflow
+            // Style count badge: compact "x4" overlaid at bottom-right of icon
             if (row.CountText != null)
             {
-                var countRect = row.CountText.GetComponent<RectTransform>();
-
-                // Give it a fixed preferred width so the HorizontalLayoutGroup allocates space
-                var countLE = row.CountText.GetComponent<LayoutElement>();
-                if (countLE != null)
+                // Reparent count into IconContainer as overlay badge
+                if (iconContainer != null)
                 {
-                    countLE.preferredWidth  = 36f;
-                    countLE.preferredHeight = 64f;
-                    countLE.flexibleWidth   = 0f;
+                    row.CountText.transform.SetParent(iconContainer, false);
+                    row.CountText.transform.SetAsLastSibling();
+
+                    var countRect = row.CountText.GetComponent<RectTransform>();
+                    // Anchor to bottom-right of icon container
+                    countRect.anchorMin        = new Vector2(1f, 0f);
+                    countRect.anchorMax        = new Vector2(1f, 0f);
+                    countRect.pivot            = new Vector2(1f, 0f);
+                    countRect.anchoredPosition = new Vector2(6f, -4f);
+                    countRect.sizeDelta        = new Vector2(40f, 24f);
                 }
 
-                // Style: "x4" format, left-aligned next to the icon, bold with outline
-                row.CountText.fontSize          = 28f;
+                // Remove LayoutElement so it doesn't affect parent HLG
+                var countLE = row.CountText.GetComponent<LayoutElement>();
+                if (countLE != null) DestroyImmediate(countLE);
+
+                row.CountText.fontSize          = _countFontSize;
                 row.CountText.fontStyle         = FontStyles.Bold;
-                row.CountText.alignment         = TextAlignmentOptions.MidlineLeft;
+                row.CountText.alignment         = TextAlignmentOptions.Center;
                 row.CountText.overflowMode      = TextOverflowModes.Overflow;
                 row.CountText.enableWordWrapping = false;
-                row.CountText.outlineWidth      = 0.2f;
-                row.CountText.outlineColor      = new Color32(0, 0, 0, 180);
+                row.CountText.outlineWidth      = 0.3f;
+                row.CountText.outlineColor      = new Color32(0, 0, 0, 220);
             }
+
+            // Set fixed cell size via LayoutElement on the root cell
+            var cellLE = cellGO.GetComponent<LayoutElement>();
+            if (cellLE == null) cellLE = cellGO.AddComponent<LayoutElement>();
+            cellLE.preferredWidth  = _iconSize + 16f;
+            cellLE.preferredHeight = _iconSize + 8f;
+            cellLE.flexibleWidth   = 0f;
 
             // Assign the ingredient sprite / fallback color.
             TileType tileType = TileTypeHelper.FromName(ingredientName);

@@ -29,7 +29,6 @@ namespace MamieCuisine.UI
 
         // Created at runtime
         private GameObject _awningGO;
-        private GameObject _basketLabelGO;
 
         private Tween _awningSwayTween;
         private Tween _movesLowPulseTween;
@@ -49,6 +48,7 @@ namespace MamieCuisine.UI
             AutoFindReferences();
             ApplyTileCardTheme();
             ApplyBackground();
+            ApplyVignette();
             ApplyAwning();
             ApplyHeaderBar();
             ApplyGridFrame();
@@ -173,11 +173,24 @@ namespace MamieCuisine.UI
 
         private void ApplyBackground()
         {
-            if (_theme.backgroundSprite == null) return;
+            // If a background sprite is assigned, create a full-screen UI Image.
+            // Otherwise, do NOT create one — let the world-space scene render through.
+            if (_theme.backgroundSprite == null)
+            {
+                // Destroy any existing UI background so it doesn't block the scene
+                var existingBg = transform.Find("MarketBackground");
+                if (existingBg != null) Destroy(existingBg.gameObject);
+
+                // Set camera background color to warm brown so no black gaps show
+                var cam = Camera.main;
+                if (cam != null)
+                    cam.backgroundColor = _theme.backgroundFallbackColor;
+
+                return;
+            }
 
             if (_backgroundImage == null)
             {
-                // Find or create the background image
                 var existingBg = transform.Find("MarketBackground");
                 if (existingBg != null)
                 {
@@ -202,7 +215,90 @@ namespace MamieCuisine.UI
             _backgroundImage.sprite = _theme.backgroundSprite;
             _backgroundImage.type = Image.Type.Simple;
             _backgroundImage.preserveAspect = false;
+            _backgroundImage.color = Color.white;
             _backgroundImage.raycastTarget = false;
+        }
+
+        private static Sprite _vignetteSprite;
+
+        private static Sprite GenerateVignetteSprite()
+        {
+            if (_vignetteSprite != null) return _vignetteSprite;
+
+            const int size = 256;
+            float centerX = (size - 1) / 2f;
+            float centerY = (size - 1) / 2f;
+            float maxDist = Mathf.Sqrt(centerX * centerX + centerY * centerY);
+
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color[size * size];
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - centerX) / centerX;
+                    float dy = (y - centerY) / centerY;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+
+                    // Smooth vignette: transparent at center, dark at edges
+                    float t = Mathf.Clamp01(dist);
+                    // Ease-in curve for softer transition
+                    float alpha = t * t * t;
+
+                    pixels[y * size + x] = new Color(0f, 0f, 0f, alpha);
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.Apply();
+
+            _vignetteSprite = Sprite.Create(tex, new Rect(0, 0, size, size), Vector2.one * 0.5f, size);
+            _vignetteSprite.name = "VignetteRadial";
+            return _vignetteSprite;
+        }
+
+        #endregion
+
+        #region Vignette
+
+        /// <summary>
+        /// Adds a full-screen dark vignette overlay (darker edges, transparent center)
+        /// to make the grid area pop against the busy background.
+        /// Works independently of whether a background sprite is assigned.
+        /// </summary>
+        private void ApplyVignette()
+        {
+            if (_theme.vignetteIntensity <= 0f) return;
+
+            var existingVignette = transform.Find("BackgroundVignette");
+            if (existingVignette != null) return;
+
+            var vignetteGO = new GameObject("BackgroundVignette");
+            vignetteGO.transform.SetParent(transform, false);
+
+            // Place early in sibling order (after background if it exists, before grid)
+            int siblingIndex = _backgroundImage != null
+                ? _backgroundImage.transform.GetSiblingIndex() + 1
+                : 0;
+            vignetteGO.transform.SetSiblingIndex(siblingIndex);
+
+            var rect = vignetteGO.AddComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+
+            var vignetteImg = vignetteGO.AddComponent<Image>();
+            vignetteImg.sprite = GenerateVignetteSprite();
+            vignetteImg.type = Image.Type.Simple;
+            vignetteImg.preserveAspect = false;
+            vignetteImg.raycastTarget = false;
+            vignetteImg.color = new Color(0f, 0f, 0f, _theme.vignetteIntensity);
+
+            Debug.Log($"[MarketThemeInstaller] Vignette applied, intensity={_theme.vignetteIntensity}");
         }
 
         #endregion
@@ -247,7 +343,144 @@ namespace MamieCuisine.UI
 
         #endregion
 
+        #region Safe Area
+
+        private float _cachedSafeTop = -1f;
+        private float _cachedSafeLeft = -1f;
+        private float _cachedSafeRight = -1f;
+
+        /// <summary>
+        /// Computes canvas-space safe area insets (cached after first call).
+        /// </summary>
+        private void ComputeSafeAreaInsets(out float top, out float left, out float right)
+        {
+            if (_cachedSafeTop >= 0f)
+            {
+                top = _cachedSafeTop;
+                left = _cachedSafeLeft;
+                right = _cachedSafeRight;
+                return;
+            }
+
+            Rect safeArea = Screen.safeArea;
+            float screenW = Screen.width;
+            float screenH = Screen.height;
+
+            if (screenW <= 0 || screenH <= 0)
+            {
+                top = left = right = 0f;
+                return;
+            }
+
+            float topInsetPx = screenH - safeArea.yMax;
+            float leftInsetPx = safeArea.xMin;
+            float rightInsetPx = screenW - safeArea.xMax;
+
+            // Convert to canvas units using CanvasScaler reference resolution
+            float canvasScale = 1f;
+            var canvas = GetComponentInParent<Canvas>();
+            if (canvas != null)
+            {
+                var scaler = canvas.GetComponent<CanvasScaler>();
+                if (scaler != null && scaler.uiScaleMode == CanvasScaler.ScaleMode.ScaleWithScreenSize)
+                {
+                    float refW = scaler.referenceResolution.x;
+                    float refH = scaler.referenceResolution.y;
+                    float match = scaler.matchWidthOrHeight;
+                    float logW = Mathf.Log(screenW / refW, 2);
+                    float logH = Mathf.Log(screenH / refH, 2);
+                    float scaleFactor = Mathf.Pow(2, Mathf.Lerp(logW, logH, match));
+                    canvasScale = 1f / scaleFactor;
+                }
+            }
+
+            _cachedSafeTop = topInsetPx * canvasScale;
+            _cachedSafeLeft = leftInsetPx * canvasScale;
+            _cachedSafeRight = rightInsetPx * canvasScale;
+
+            top = _cachedSafeTop;
+            left = _cachedSafeLeft;
+            right = _cachedSafeRight;
+
+            Debug.Log($"[MarketThemeInstaller] Safe area insets: top={top:F0}, left={left:F0}, right={right:F0}");
+        }
+
+        private float ComputeSafeAreaTopInset()
+        {
+            ComputeSafeAreaInsets(out float top, out _, out _);
+            return top;
+        }
+
+        /// <summary>
+        /// Applies safe area insets to the HeaderBar so it clears notches, punch holes,
+        /// and status bars.
+        /// </summary>
+        private void ApplySafeAreaToHeader(RectTransform headerRect)
+        {
+            ComputeSafeAreaInsets(out float topInset, out float leftInset, out float rightInset);
+
+            // Only apply if there's meaningful safe area inset
+            if (topInset < 2f && leftInset < 2f && rightInset < 2f) return;
+
+            // Push headerBar down from top by safe area inset
+            var pos = headerRect.anchoredPosition;
+            pos.y = -topInset;
+            headerRect.anchoredPosition = pos;
+
+            // Add horizontal padding via LayoutGroup or direct offset
+            var hlg = headerRect.GetComponent<HorizontalLayoutGroup>();
+            if (hlg != null)
+            {
+                var padding = hlg.padding;
+                padding.left = Mathf.Max(padding.left, Mathf.CeilToInt(leftInset));
+                padding.right = Mathf.Max(padding.right, Mathf.CeilToInt(rightInset));
+                hlg.padding = padding;
+            }
+            else
+            {
+                headerRect.offsetMin = new Vector2(leftInset, headerRect.offsetMin.y);
+                headerRect.offsetMax = new Vector2(-rightInset, headerRect.offsetMax.y);
+            }
+
+            Debug.Log($"[MarketThemeInstaller] Safe area applied to header: top={topInset:F0}, left={leftInset:F0}, right={rightInset:F0}");
+        }
+
+        #endregion
+
         #region Header Bar
+
+        /// <summary>
+        /// Fixes the CaurisContainer layout — the prefab has preferredWidth=120
+        /// but the icon (48px) + bold text (~80px) + spacing don't fit, causing overlap.
+        /// </summary>
+        private void FixCaurisContainerLayout(RectTransform headerRect)
+        {
+            var caurisContainer = FindChildRecursive(headerRect, "CaurisContainer");
+            if (caurisContainer == null)
+                caurisContainer = FindChildRecursive(_marketHudUI.transform, "CaurisContainer");
+            if (caurisContainer == null) return;
+
+            // Increase LayoutElement width to fit icon + spacing + text
+            var le = caurisContainer.GetComponent<LayoutElement>();
+            if (le != null)
+                le.preferredWidth = 160f;
+
+            // Increase spacing between icon and text
+            var hlg = caurisContainer.GetComponent<HorizontalLayoutGroup>();
+            if (hlg != null)
+                hlg.spacing = 8f;
+
+            // Reduce icon size to avoid crowding
+            var caurisIcon = FindChildRecursive(caurisContainer, "CaurisIcon");
+            if (caurisIcon != null)
+            {
+                var iconRect = caurisIcon.GetComponent<RectTransform>();
+                if (iconRect != null)
+                    iconRect.sizeDelta = new Vector2(36f, 36f);
+            }
+
+            Debug.Log("[MarketThemeInstaller] CaurisContainer layout fixed: width=160, spacing=8");
+        }
 
         private void ApplyHeaderBar()
         {
@@ -264,6 +497,12 @@ namespace MamieCuisine.UI
             }
 
             if (_headerBarRect == null) return;
+
+            // Apply safe area offset to push HeaderBar below notch/status bar
+            ApplySafeAreaToHeader(_headerBarRect);
+
+            // Fix CaurisContainer: increase width so icon + text don't overlap
+            FixCaurisContainerLayout(_headerBarRect);
 
             // Apply pill background
             if (_theme.headerPillSprite != null)
@@ -384,27 +623,27 @@ namespace MamieCuisine.UI
 
             var basketUI = _marketHudUI.GetComponentInChildren<BasketUI>(true);
             if (basketUI == null)
-            {
-                // Search broader — BasketUI might be on a sibling canvas
                 basketUI = FindFirstObjectByType<BasketUI>(FindObjectsInactive.Include);
-            }
             if (basketUI == null)
             {
                 Debug.LogWarning("[MarketThemeInstaller] BasketUI not found!");
                 return;
             }
-            Debug.Log($"[MarketThemeInstaller] BasketUI found: {basketUI.gameObject.name}, sprite={_theme.basketPanelSprite?.name ?? "null"}");
 
             _basketBarRect = basketUI.GetComponent<RectTransform>();
 
-            // Force basket bar size — larger to show ingredients clearly
             if (_basketBarRect != null)
             {
-                _basketBarRect.anchorMin = new Vector2(0f, 1f);
-                _basketBarRect.anchorMax = new Vector2(1f, 1f);
+                float safeTop = ComputeSafeAreaTopInset();
+
+                // Position the basket bar below the header, full width with margins
+                _basketBarRect.anchorMin = new Vector2(0.03f, 1f);
+                _basketBarRect.anchorMax = new Vector2(0.97f, 1f);
                 _basketBarRect.pivot = new Vector2(0.5f, 1f);
-                _basketBarRect.anchoredPosition = new Vector2(0f, -110f); // well below header
-                _basketBarRect.sizeDelta = new Vector2(-24f, 100f); // full width with margins, 100px tall
+                _basketBarRect.anchoredPosition = new Vector2(0f, -90f - safeTop);
+                // Height must be >= 9-slice border sum (top 120 + bottom 120 at sprite PPU)
+                // At canvas scale, ~140px is the sweet spot
+                _basketBarRect.sizeDelta = new Vector2(0f, 140f);
             }
 
             // Apply wood panel background
@@ -415,9 +654,10 @@ namespace MamieCuisine.UI
             if (_theme.basketPanelSprite != null)
             {
                 basketImg.sprite = _theme.basketPanelSprite;
-                basketImg.type = _theme.basketPanelSprite.border != Vector4.zero
-                    ? Image.Type.Sliced
-                    : Image.Type.Simple;
+                // Use Simple stretching — the 9-slice borders (180/120) are larger
+                // than the panel height, causing ugly overlap in Sliced mode
+                basketImg.type = Image.Type.Simple;
+                basketImg.preserveAspect = false;
                 basketImg.color = Color.white;
             }
             else
@@ -426,58 +666,8 @@ namespace MamieCuisine.UI
             }
             basketImg.raycastTarget = false;
 
-            // Add "PANIER" label at the left
-            AddBasketLabel(basketUI.transform);
-
             // Apply colors to existing ingredient rows
             ApplyBasketColors(basketUI);
-        }
-
-        private void AddBasketLabel(Transform basketParent)
-        {
-            // Check if label already exists
-            var existing = basketParent.Find("PanierLabel");
-            if (existing != null) return;
-
-            _basketLabelGO = new GameObject("PanierLabel");
-            _basketLabelGO.transform.SetParent(basketParent, false);
-            _basketLabelGO.transform.SetAsFirstSibling();
-
-            var rect = _basketLabelGO.AddComponent<RectTransform>();
-            rect.anchorMin = new Vector2(0f, 0f);
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 0.5f);
-            rect.anchoredPosition = new Vector2(8f, 0f);
-            rect.sizeDelta = new Vector2(80f, 0f);
-
-            var labelLE = _basketLabelGO.AddComponent<LayoutElement>();
-            labelLE.ignoreLayout = true;
-
-            var tmp = _basketLabelGO.AddComponent<TextMeshProUGUI>();
-            tmp.text = _theme.basketLabelText;
-            tmp.fontSize = _theme.basketLabelSize;
-            tmp.fontStyle = FontStyles.Bold;
-            tmp.color = _theme.basketLabelColor;
-            tmp.alignment = TextAlignmentOptions.Center;
-            tmp.enableWordWrapping = false;
-            tmp.overflowMode = TextOverflowModes.Overflow;
-            tmp.raycastTarget = false;
-            UITypography.ApplyImpact(tmp, UITypography.Size.Caption);
-
-            // Add a dark background pill behind the label
-            var labelBgGO = new GameObject("PanierLabelBg");
-            labelBgGO.transform.SetParent(_basketLabelGO.transform, false);
-            labelBgGO.transform.SetAsFirstSibling();
-
-            var bgRect = labelBgGO.AddComponent<RectTransform>();
-            bgRect.anchorMin = Vector2.zero;
-            bgRect.anchorMax = Vector2.one;
-            bgRect.offsetMin = new Vector2(-6f, -4f);
-            bgRect.offsetMax = new Vector2(6f, 4f);
-
-            var bgImg = labelBgGO.AddComponent<Image>();
-            bgImg.color = new Color(0.1f, 0.08f, 0.05f, 0.85f);
-            bgImg.raycastTarget = false;
         }
 
         private void ApplyBasketColors(BasketUI basketUI)
@@ -548,6 +738,9 @@ namespace MamieCuisine.UI
                 bgImage.color = color;
             }
 
+            // Add outline ring overlay
+            AddBoosterOutlineRing(slot.transform);
+
             // Badge: red circle — find by name "Badge" or "BadgeRoot"
             var badgeRoot = FindChildRecursive(slot.transform, "Badge");
             if (badgeRoot == null)
@@ -574,6 +767,85 @@ namespace MamieCuisine.UI
                     badgeRect.anchoredPosition = new Vector2(2f, -2f);
                 }
             }
+        }
+
+        /// <summary>
+        /// Adds a ring-shaped outline around the booster circle for better visual definition.
+        /// The ring is slightly larger than the slot and rendered behind the slot content.
+        /// </summary>
+        private void AddBoosterOutlineRing(Transform slotTransform)
+        {
+            if (slotTransform.Find("OutlineRing") != null) return;
+
+            var ringGO = new GameObject("OutlineRing");
+            ringGO.transform.SetParent(slotTransform, false);
+            ringGO.transform.SetAsLastSibling(); // on top of everything
+
+            var rect = ringGO.AddComponent<RectTransform>();
+            float expand = _theme.boosterOutlineWidth + 2f;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(-expand, -expand);
+            rect.offsetMax = new Vector2(expand, expand);
+
+            var img = ringGO.AddComponent<Image>();
+            img.sprite = GenerateRingSprite(_theme.boosterOutlineWidth);
+            img.color = _theme.boosterOutlineColor;
+            img.raycastTarget = false;
+            img.type = Image.Type.Simple;
+        }
+
+        private static Sprite _ringSprite;
+
+        private static Sprite GenerateRingSprite(float outlineWidth)
+        {
+            if (_ringSprite != null) return _ringSprite;
+
+            const int size = 128;
+            float center = (size - 1) / 2f;
+            float outerRadius = center;
+            // Proportional ring thickness
+            float ringThickness = (outlineWidth / 80f) * size * 0.5f;
+            float innerRadius = outerRadius - ringThickness;
+
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color[size * size];
+
+            for (int x = 0; x < size; x++)
+            {
+                for (int y = 0; y < size; y++)
+                {
+                    float dx = x - center;
+                    float dy = y - center;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+
+                    if (dist >= innerRadius && dist <= outerRadius - 1f)
+                    {
+                        // Ring body
+                        float edgeSoftness = Mathf.Clamp01((dist - innerRadius) / 1f);
+                        pixels[y * size + x] = new Color(1f, 1f, 1f, edgeSoftness);
+                    }
+                    else if (dist > outerRadius - 1f && dist <= outerRadius)
+                    {
+                        // AA outer edge
+                        float alpha = outerRadius - dist;
+                        pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+                    }
+                    else
+                    {
+                        pixels[y * size + x] = Color.clear;
+                    }
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.Apply();
+
+            _ringSprite = Sprite.Create(tex, new Rect(0, 0, size, size), Vector2.one * 0.5f, size);
+            _ringSprite.name = "BoosterRing";
+            return _ringSprite;
         }
 
         private static Sprite _generatedCircle;

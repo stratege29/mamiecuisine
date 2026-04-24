@@ -90,13 +90,37 @@
       "WebFetch(domain:uxdesign.cc)",
       "WebFetch(domain:medium.com)",
       "WebFetch(domain:www.blog.udonis.co)",
-      "Bash(perl -ne 'print if /\\\\x00/' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/Scenes/LevelPlay.unity\")"
+      "Bash(perl -ne 'print if /\\\\x00/' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/Scenes/LevelPlay.unity\")",
+      "WebFetch(domain:discussions.unity.com)",
+      "WebFetch(domain:issuetracker.unity3d.com)",
+      "WebFetch(domain:unity.com)",
+      "Read(//Applications/**)",
+      "Bash(/Applications/Unity/Hub/Editor/6000.3.9f1/Unity.app/Contents/MacOS/Unity -quit -batchmode -nographics -projectPath '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine' -executeMethod UnityEditor.BuildPlayerWindow.DefaultBuildMethods.BuildPlayer -buildTarget iOS -logFile -)",
+      "Bash(pkill -f \"Unity.*batchmode\")",
+      "Bash(/Applications/Unity/Hub/Editor/6000.3.9f1/Unity.app/Contents/MacOS/Unity -quit -batchmode -nographics -projectPath '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine' -executeMethod iOSBuilder.Build -logFile /tmp/unity_ios_build.log)",
+      "WebFetch(domain:docs.unity3d.com)",
+      "WebFetch(domain:www.google.com)",
+      "WebFetch(domain:forum.unity.com)",
+      "WebFetch(domain:stackoverflow.com)",
+      "WebFetch(domain:www.reddit.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "Bash(cp /Users/arnaudkossea/Downloads/mamie-assets/A-01_bg_page_warm.png '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/Map/Background/bg_page_warm.png')",
+      "Bash(cp /Users/arnaudkossea/Downloads/mamie-assets/A-02_bg_gradient_top.png '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/Map/Background/bg_gradient_top.png')",
+      "Bash(cp /Users/arnaudkossea/Downloads/mamie-assets/A-03_corner_fold_subtle.png '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/Map/Background/corner_fold_subtle.png')",
+      "Bash(cp /Users/arnaudkossea/Downloads/mamie-assets/B-01_zone_divider_modern.png '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/Map/Background/zone_divider_modern.png')",
+      "Bash(cp /Users/arnaudkossea/Downloads/mamie-assets/B-02_zone_accent_line.png '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/Map/Background/zone_accent_line.png')",
+      "Bash(\"/Applications/Unity Hub.app/Contents/MacOS/Unity Hub\" -- --headless install --version 6000.3.13f1 --module ios)",
+      "Bash(awk 'BEGIN{o=0;c=0} /{/{o++} /}/{c++} END{print \"Opens:\",o,\"Closes:\",c}' MapThemeWiringEditor.cs)",
+      "Bash(awk 'BEGIN{o=0;c=0} /{/{o++} /}/{c++} END{print \"Opens:\",o,\"Closes:\",c}' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Editor/MapThemeWiringEditor.cs\")"
     ],
     "additionalDirectories": [
       "/private/tmp",
       "/private/tmp/firebase_unity_sdk",
       "/Users/arnaudkossea/development/Temp",
-      "/Users/arnaudkossea/Local Sites/ultimesgriotslocal/app/public/wp-content/themes/madara/images"
+      "/Users/arnaudkossea/Local Sites/ultimesgriotslocal/app/public/wp-content/themes/madara/images",
+      "/Users/arnaudkossea/Library/Developer/Xcode/DerivedData/Unity-iPhone-cuhhsmtzmrkmlqfobamiqrnfxanv/SourcePackages",
+      "/Users/arnaudkossea/Downloads",
+      "/Users/arnaudkossea/Library/Developer/Xcode/DerivedData"
     ]
   }
 }

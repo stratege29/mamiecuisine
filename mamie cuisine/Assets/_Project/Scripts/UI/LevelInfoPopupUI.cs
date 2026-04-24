@@ -56,6 +56,12 @@ namespace MamieCuisine.UI
         [SerializeField] private Color _starActiveColor = new Color(1f, 0.84f, 0f, 1f);
         [SerializeField] private Color _starInactiveColor = new Color(0.3f, 0.3f, 0.3f, 1f);
 
+        [Header("Theme")]
+        [SerializeField] private MapSpriteConfig _spriteConfig;
+        [SerializeField] private Image _popupBackground;
+        [SerializeField] private Image _playButtonImage;
+        [SerializeField] private Image _closeButtonImage;
+
         [Header("Debug")]
         [SerializeField] private bool _enableDebugLogs;
 
@@ -80,6 +86,8 @@ namespace MamieCuisine.UI
 
             if (_popupPanel != null)
                 _popupPanel.SetActive(false);
+
+            ApplyThemeSprites();
         }
 
         private void OnDestroy()
@@ -151,6 +159,27 @@ namespace MamieCuisine.UI
             }
 
             AnimateHide();
+        }
+
+        #endregion
+
+        #region Theme
+
+        private void ApplyThemeSprites()
+        {
+            if (_spriteConfig == null) return;
+
+            if (_popupBackground != null && _spriteConfig.popupBg != null)
+                _popupBackground.sprite = _spriteConfig.popupBg;
+
+            if (_playButtonImage != null && _spriteConfig.btnPlay != null)
+                _playButtonImage.sprite = _spriteConfig.btnPlay;
+
+            if (_closeButtonImage != null && _spriteConfig.btnClose != null)
+                _closeButtonImage.sprite = _spriteConfig.btnClose;
+
+            if (_backdropImage != null && _spriteConfig.backdrop != null)
+                _backdropImage.sprite = _spriteConfig.backdrop;
         }
 
         #endregion
@@ -295,12 +324,26 @@ namespace MamieCuisine.UI
         {
             if (_starImages == null) return;
 
+            bool hasSprites = _spriteConfig != null
+                && _spriteConfig.starFilled != null
+                && _spriteConfig.starEmpty != null;
+
             for (int i = 0; i < _starImages.Length; i++)
             {
                 if (_starImages[i] != null)
                 {
                     _starImages[i].gameObject.SetActive(true);
-                    _starImages[i].color = (i < starCount) ? _starActiveColor : _starInactiveColor;
+                    bool earned = i < starCount;
+
+                    if (hasSprites)
+                    {
+                        _starImages[i].sprite = earned ? _spriteConfig.starFilled : _spriteConfig.starEmpty;
+                        _starImages[i].color = Color.white;
+                    }
+                    else
+                    {
+                        _starImages[i].color = earned ? _starActiveColor : _starInactiveColor;
+                    }
                 }
             }
         }

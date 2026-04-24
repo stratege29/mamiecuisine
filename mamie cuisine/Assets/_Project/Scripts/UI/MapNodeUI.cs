@@ -3,6 +3,7 @@ using UnityEngine.UI;
 using TMPro;
 using DG.Tweening;
 using MamieCuisine.Core;
+using MamieCuisine.Data;
 
 namespace MamieCuisine.UI
 {
@@ -57,6 +58,15 @@ namespace MamieCuisine.UI
         [SerializeField] private float _unlockScaleDuration = 0.35f;
         [SerializeField] private float _starPopStagger = 0.1f;
 
+        [Header("Theme Sprites")]
+        [SerializeField] private MapSpriteConfig _spriteConfig;
+        [SerializeField] private Image _cardBackground;
+        [SerializeField] private Image _badgeBackground;
+        [SerializeField] private Image _photoFrame;
+        [SerializeField] private Image _dishPhoto;
+        [SerializeField] private Image _stampOverlay;
+        [SerializeField] private Image _pathDotBelow;
+
         [Header("Debug")]
         [SerializeField] private bool _enableDebugLogs;
 
@@ -91,6 +101,8 @@ namespace MamieCuisine.UI
             // Cache the Image on the glow GameObject so we can tween its alpha.
             if (_glowEffect != null)
                 _glowImage = _glowEffect.GetComponent<Image>();
+
+            ApplyThemeSprites();
         }
 
         private void OnDestroy()
@@ -119,6 +131,23 @@ namespace MamieCuisine.UI
             if (_levelNumberText != null)
                 _levelNumberText.text = $"#{levelNumber}";
 
+            // Set dish photo from level config (if available)
+            if (_dishPhoto != null && LevelManager.HasInstance)
+            {
+                var config = LevelManager.Instance.GetLevelConfig(levelNumber);
+                if (config != null && config.dish != null && config.dish.dishSprite != null)
+                {
+                    _dishPhoto.sprite = config.dish.dishSprite;
+                    _dishPhoto.color = Color.white;
+                    _dishPhoto.gameObject.SetActive(true);
+                }
+                else
+                {
+                    // No dish sprite available yet — hide the photo
+                    _dishPhoto.gameObject.SetActive(false);
+                }
+            }
+
             if (_enableDebugLogs)
                 Debug.Log($"[MapNodeUI] Configured node {levelNumber}: {dishName} ({cityName})");
         }
@@ -141,6 +170,7 @@ namespace MamieCuisine.UI
                 SetAvailableVisuals();
 
             UpdateStarDisplay();
+            UpdatePathDot();
 
             // Re-apply current-level animations if we were already current.
             if (_isCurrentLevel && _isUnlocked)
@@ -219,7 +249,15 @@ namespace MamieCuisine.UI
                 seq.InsertCallback(seq.Duration() + delay, () =>
                 {
                     star.gameObject.SetActive(true);
-                    star.color = _starActiveColor;
+                    if (_spriteConfig != null && _spriteConfig.starFilled != null)
+                    {
+                        star.sprite = _spriteConfig.starFilled;
+                        star.color = Color.white;
+                    }
+                    else
+                    {
+                        star.color = _starActiveColor;
+                    }
                     star.transform.localScale = Vector3.zero;
                     star.transform
                         .DOScale(Vector3.one, TweenPresets.DURATION_ELASTIC_OUT)
@@ -260,6 +298,33 @@ namespace MamieCuisine.UI
 
         #endregion
 
+        #region Theme
+
+        private void ApplyThemeSprites()
+        {
+            if (_spriteConfig == null) return;
+
+            if (_cardBackground != null && _spriteConfig.nodeCardUnlocked != null)
+                _cardBackground.sprite = _spriteConfig.nodeCardUnlocked;
+
+            if (_badgeBackground != null && _spriteConfig.badgeLevelNumber != null)
+                _badgeBackground.sprite = _spriteConfig.badgeLevelNumber;
+
+            if (_photoFrame != null && _spriteConfig.nodePhotoMask != null)
+                _photoFrame.sprite = _spriteConfig.nodePhotoMask;
+
+            if (_glowImage != null && _spriteConfig.nodeCardCurrentGlow != null)
+                _glowImage.sprite = _spriteConfig.nodeCardCurrentGlow;
+
+            for (int i = 0; i < _starImages.Length; i++)
+            {
+                if (_starImages[i] != null && _spriteConfig.starEmpty != null)
+                    _starImages[i].sprite = _spriteConfig.starEmpty;
+            }
+        }
+
+        #endregion
+
         #region Visual Updates
 
         private void SetLockedVisuals()
@@ -269,6 +334,11 @@ namespace MamieCuisine.UI
             if (_nodeIcon != null)        _nodeIcon.color = _lockedColor;
             if (_nodeButton != null)      _nodeButton.interactable = false;
             if (_glowEffect != null)      _glowEffect.SetActive(false);
+            if (_stampOverlay != null)    _stampOverlay.gameObject.SetActive(false);
+            if (_dishPhoto != null)       _dishPhoto.gameObject.SetActive(false);
+
+            if (_cardBackground != null && _spriteConfig != null && _spriteConfig.nodeCardLocked != null)
+                _cardBackground.sprite = _spriteConfig.nodeCardLocked;
 
             // Slight desaturation via reduced alpha on the card
             var cg = GetComponent<CanvasGroup>();
@@ -282,6 +352,11 @@ namespace MamieCuisine.UI
             if (_levelNumberText != null) _levelNumberText.gameObject.SetActive(true);
             if (_nodeIcon != null)        _nodeIcon.color = _availableColor;
             if (_nodeButton != null)      _nodeButton.interactable = true;
+            if (_stampOverlay != null)    _stampOverlay.gameObject.SetActive(false);
+            if (_dishPhoto != null)       _dishPhoto.gameObject.SetActive(true);
+
+            if (_cardBackground != null && _spriteConfig != null && _spriteConfig.nodeCardUnlocked != null)
+                _cardBackground.sprite = _spriteConfig.nodeCardUnlocked;
 
             var cg = GetComponent<CanvasGroup>();
             if (cg != null) cg.alpha = 1f;
@@ -293,6 +368,19 @@ namespace MamieCuisine.UI
             if (_levelNumberText != null) _levelNumberText.gameObject.SetActive(true);
             if (_nodeIcon != null)        _nodeIcon.color = _completedColor;
             if (_nodeButton != null)      _nodeButton.interactable = true;
+            if (_dishPhoto != null)       _dishPhoto.gameObject.SetActive(true);
+
+            if (_cardBackground != null && _spriteConfig != null && _spriteConfig.nodeCardUnlocked != null)
+                _cardBackground.sprite = _spriteConfig.nodeCardUnlocked;
+
+            // Show stamp overlay: gold for 3 stars, green check otherwise
+            if (_stampOverlay != null && _spriteConfig != null)
+            {
+                _stampOverlay.gameObject.SetActive(true);
+                _stampOverlay.sprite = (_bestStars >= 3 && _spriteConfig.stampGold != null)
+                    ? _spriteConfig.stampGold
+                    : _spriteConfig.stampCheck;
+            }
 
             var cg = GetComponent<CanvasGroup>();
             if (cg != null) cg.alpha = 1f;
@@ -301,6 +389,10 @@ namespace MamieCuisine.UI
         private void UpdateStarDisplay()
         {
             if (_starImages == null) return;
+
+            bool hasSprites = _spriteConfig != null
+                && _spriteConfig.starFilled != null
+                && _spriteConfig.starEmpty != null;
 
             for (int i = 0; i < _starImages.Length; i++)
             {
@@ -313,8 +405,34 @@ namespace MamieCuisine.UI
                 else
                 {
                     _starImages[i].gameObject.SetActive(true);
-                    _starImages[i].color = (i < _bestStars) ? _starActiveColor : _starInactiveColor;
+                    bool earned = i < _bestStars;
+
+                    if (hasSprites)
+                    {
+                        _starImages[i].sprite = earned ? _spriteConfig.starFilled : _spriteConfig.starEmpty;
+                        _starImages[i].color = Color.white;
+                    }
+                    else
+                    {
+                        _starImages[i].color = earned ? _starActiveColor : _starInactiveColor;
+                    }
                 }
+            }
+        }
+
+        private void UpdatePathDot()
+        {
+            if (_pathDotBelow == null || _spriteConfig == null) return;
+
+            if (_isCompleted && _spriteConfig.pathDotDone != null)
+            {
+                _pathDotBelow.sprite = _spriteConfig.pathDotDone;
+                _pathDotBelow.color = Color.white;
+            }
+            else if (_spriteConfig.pathDot != null)
+            {
+                _pathDotBelow.sprite = _spriteConfig.pathDot;
+                _pathDotBelow.color = Color.white;
             }
         }
 

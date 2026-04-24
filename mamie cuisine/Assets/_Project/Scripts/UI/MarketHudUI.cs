@@ -56,6 +56,11 @@ namespace MamieCuisine.UI
         private bool _isVisible;
         private int _lastCaurisBalance = -1;
 
+        /// <summary>Top safe area inset in canvas units (notch, status bar).</summary>
+        private float _safeAreaTopInset;
+        /// <summary>Left safe area inset in canvas units.</summary>
+        private float _safeAreaLeftInset;
+
         #endregion
 
         #region Unity Lifecycle
@@ -89,6 +94,7 @@ namespace MamieCuisine.UI
 
         private void Start()
         {
+            ComputeSafeAreaInsets();
             HideLegacyBudgetObjects();
             SetupBasketTopBar();
             SetupMovesCounter();
@@ -202,6 +208,48 @@ namespace MamieCuisine.UI
 
         #region Layout Setup
 
+        /// <summary>
+        /// Converts the device safe area into canvas-space insets so UI elements
+        /// can be offset correctly on notched / punch-hole devices.
+        /// </summary>
+        private void ComputeSafeAreaInsets()
+        {
+            Rect safeArea = Screen.safeArea;
+            float screenW = Screen.width;
+            float screenH = Screen.height;
+
+            // Fraction of screen that is unsafe at the top and left
+            float topFraction  = 1f - (safeArea.yMax / screenH);
+            float leftFraction = safeArea.xMin / screenW;
+
+            // Convert to canvas units using the Canvas' reference resolution
+            var canvas = GetComponentInParent<Canvas>();
+            if (canvas != null)
+            {
+                var scaler = canvas.GetComponent<CanvasScaler>();
+                if (scaler != null)
+                {
+                    Vector2 refRes = scaler.referenceResolution;
+                    _safeAreaTopInset  = topFraction  * refRes.y;
+                    _safeAreaLeftInset = leftFraction * refRes.x;
+                }
+                else
+                {
+                    // Fallback: use pixel values
+                    _safeAreaTopInset  = screenH - safeArea.yMax;
+                    _safeAreaLeftInset = safeArea.xMin;
+                }
+            }
+            else
+            {
+                _safeAreaTopInset  = screenH - safeArea.yMax;
+                _safeAreaLeftInset = safeArea.xMin;
+            }
+
+            if (_enableDebugLogs)
+                Debug.Log($"[MarketHudUI] Safe area insets — top={_safeAreaTopInset:F0}px, left={_safeAreaLeftInset:F0}px (safeArea={safeArea})");
+        }
+
         /// <summary>Hide all legacy budget GameObjects (array — supports any number).</summary>
         private void HideLegacyBudgetObjects()
         {
@@ -218,7 +266,9 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Anchors the basket panel as a full-width horizontal bar below the header.
+        /// Anchors the basket panel below the header bar.
+        /// The MarketThemeInstaller will override positioning later, but this
+        /// provides a sensible default.
         /// </summary>
         private void SetupBasketTopBar()
         {
@@ -235,17 +285,16 @@ namespace MamieCuisine.UI
                 return;
             }
 
-            // Full-width bar anchored to top, pushed down below header
-            float topOffset = 76f;
-            float barHeight = 150f;
+            // Centered bar below header + safe area
+            float topOffset = 90f + _safeAreaTopInset;
 
-            rect.anchorMin        = new Vector2(0f, 1f);
-            rect.anchorMax        = new Vector2(1f, 1f);
+            rect.anchorMin        = new Vector2(0.03f, 1f);
+            rect.anchorMax        = new Vector2(0.97f, 1f);
             rect.pivot            = new Vector2(0.5f, 1f);
             rect.anchoredPosition = new Vector2(0f, -topOffset);
-            rect.sizeDelta        = new Vector2(-16f, barHeight);
+            rect.sizeDelta        = new Vector2(0f, 140f);
 
-            Debug.Log($"[MarketHudUI] Basket bar positioned: top={topOffset}px, h={barHeight}px, rect={rect.rect}");
+            Debug.Log($"[MarketHudUI] Basket bar positioned: top={topOffset}px");
         }
 
         /// <summary>
@@ -269,7 +318,7 @@ namespace MamieCuisine.UI
             cRect.anchorMin        = new Vector2(0.3f, 1f);
             cRect.anchorMax        = new Vector2(0.7f, 1f);
             cRect.pivot            = new Vector2(0.5f, 1f);
-            cRect.anchoredPosition = new Vector2(0f, -12f);
+            cRect.anchoredPosition = new Vector2(0f, -12f - _safeAreaTopInset);
             cRect.sizeDelta        = new Vector2(0f, 80f);
 
             var vlg = containerGO.AddComponent<VerticalLayoutGroup>();
@@ -342,13 +391,11 @@ namespace MamieCuisine.UI
                             iconImg.color = Color.white;
                             iconImg.preserveAspect = true;
                         }
-                        // Make icon bigger
                         var iconRect = iconTransform.GetComponent<RectTransform>();
                         if (iconRect != null)
-                            iconRect.sizeDelta = new Vector2(48f, 48f);
+                            iconRect.sizeDelta = new Vector2(36f, 36f);
                     }
-                    // Make cauris text bigger
-                    _caurisText.fontSize = 36f;
+                    _caurisText.fontSize = 28f;
                     _caurisText.fontStyle = FontStyles.Bold;
                 }
 
@@ -365,7 +412,7 @@ namespace MamieCuisine.UI
             cRect.anchorMin        = new Vector2(0f, 1f);
             cRect.anchorMax        = new Vector2(0f, 1f);
             cRect.pivot            = new Vector2(0f, 1f);
-            cRect.anchoredPosition = new Vector2(12f, -12f);
+            cRect.anchoredPosition = new Vector2(12f + _safeAreaLeftInset, -12f - _safeAreaTopInset);
             cRect.sizeDelta        = new Vector2(140f, 56f);
 
             // Add cauris icon from Resources
