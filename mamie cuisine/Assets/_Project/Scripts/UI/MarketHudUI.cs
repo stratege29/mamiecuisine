@@ -22,9 +22,9 @@ namespace MamieCuisine.UI
         [SerializeField] private BasketUI _basketUI;
         [SerializeField] private PowerUpSlotsHUD _powerUpSlotsHUD;
 
-        [Header("Moves Display (new TMP)")]
-        [SerializeField] private TextMeshProUGUI _movesText;   // large count "21"
-        [SerializeField] private TextMeshProUGUI _movesLabel;  // small "COUPS"
+        [Header("Ingredients Counter (replaces moves)")]
+        [SerializeField] private TextMeshProUGUI _movesText;   // large count "24"
+        [SerializeField] private TextMeshProUGUI _movesLabel;  // small "INGRÉDIENTS"
 
         [Header("Cauris Display")]
         [SerializeField] private TextMeshProUGUI _caurisText;
@@ -51,8 +51,8 @@ namespace MamieCuisine.UI
         #region Private State
 
         private CanvasGroup _canvasGroup;
-        private int _currentMoves;
-        private int _startingMoves;
+        private int _remainingIngredients;
+        private const int BASKET_TOTAL_CAP = 24;
         private bool _isVisible;
         private int _lastCaurisBalance = -1;
 
@@ -81,14 +81,14 @@ namespace MamieCuisine.UI
         private void OnEnable()
         {
             GameEvents.Subscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
-            GameEvents.Subscribe<GameEvents.MarketBudgetChangedEvent>(OnMarketBudgetChanged);
+            GameEvents.Subscribe<GameEvents.IngredientCollectedEvent>(OnIngredientCollected);
             GameEvents.Subscribe<GameEvents.CaurisChangedEvent>(OnCaurisChanged);
         }
 
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
-            GameEvents.Unsubscribe<GameEvents.MarketBudgetChangedEvent>(OnMarketBudgetChanged);
+            GameEvents.Unsubscribe<GameEvents.IngredientCollectedEvent>(OnIngredientCollected);
             GameEvents.Unsubscribe<GameEvents.CaurisChangedEvent>(OnCaurisChanged);
         }
 
@@ -185,13 +185,10 @@ namespace MamieCuisine.UI
                 Hide();
         }
 
-        private void OnMarketBudgetChanged(GameEvents.MarketBudgetChangedEvent evt)
+        private void OnIngredientCollected(GameEvents.IngredientCollectedEvent evt)
         {
-            _currentMoves  = evt.RemainingBudget;
-            _startingMoves = evt.StartingBudget;
-            UpdateMovesDisplay();
-            // Also refresh cauris (fires right after CaurisManager.Spend in OnSwapComplete)
-            UpdateCaurisDisplay(CaurisManager.Balance);
+            _remainingIngredients = BASKET_TOTAL_CAP - evt.TotalCollected;
+            UpdateIngredientsDisplay();
         }
 
         private void OnCaurisChanged(GameEvents.CaurisChangedEvent evt)
@@ -298,20 +295,24 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Builds a compact moves counter (large number + small "COUPS" label) at top-center
+        /// Builds a compact ingredients counter (large number + small label) at top-center
         /// if _movesText is not already wired in the Inspector.
+        /// Shows remaining ingredients to buy (counts down from 24 to 0).
         /// </summary>
         private void SetupMovesCounter()
         {
+            _remainingIngredients = BASKET_TOTAL_CAP;
+
             // If already wired in Inspector, just update the label text
             if (_movesText != null)
             {
+                _movesText.text = BASKET_TOTAL_CAP.ToString();
                 if (_movesLabel != null)
-                    _movesLabel.text = "MOVES";
+                    _movesLabel.text = "INGRÉDIENTS";
                 return;
             }
 
-            var containerGO = new GameObject("MovesCounter");
+            var containerGO = new GameObject("IngredientsCounter");
             containerGO.transform.SetParent(transform, false);
 
             var cRect = containerGO.AddComponent<RectTransform>();
@@ -329,11 +330,11 @@ namespace MamieCuisine.UI
             vlg.childForceExpandWidth = true;
 
             // Big number
-            var numGO = new GameObject("MovesNumber");
+            var numGO = new GameObject("IngredientsNumber");
             numGO.transform.SetParent(containerGO.transform, false);
             numGO.AddComponent<LayoutElement>().preferredHeight = 52f;
             _movesText = numGO.AddComponent<TextMeshProUGUI>();
-            _movesText.text          = "—";
+            _movesText.text          = BASKET_TOTAL_CAP.ToString();
             _movesText.alignment     = TextAlignmentOptions.Center;
             UITypography.ApplyImpact(_movesText, UITypography.Size.DisplaySmall);
             _movesText.fontStyle     = FontStyles.Bold;
@@ -341,24 +342,24 @@ namespace MamieCuisine.UI
             _movesText.raycastTarget = false;
 
             // Small label
-            var lblGO = new GameObject("MovesLabel");
+            var lblGO = new GameObject("IngredientsLabel");
             lblGO.transform.SetParent(containerGO.transform, false);
             lblGO.AddComponent<LayoutElement>().preferredHeight = 20f;
             _movesLabel = lblGO.AddComponent<TextMeshProUGUI>();
-            _movesLabel.text          = "MOVES";
+            _movesLabel.text          = "INGRÉDIENTS";
             _movesLabel.alignment     = TextAlignmentOptions.Center;
             UITypography.ApplyPrimary(_movesLabel, UITypography.Size.CaptionSmall);
             _movesLabel.color         = new Color(1f, 1f, 1f, 0.7f);
             _movesLabel.raycastTarget = false;
         }
 
-        private void UpdateMovesDisplay()
+        private void UpdateIngredientsDisplay()
         {
             if (_movesText != null)
             {
-                _movesText.text  = _currentMoves.ToString();
-                _movesText.color = _currentMoves <= 5
-                    ? new Color(1f, 0.35f, 0.25f)
+                _movesText.text  = _remainingIngredients.ToString();
+                _movesText.color = _remainingIngredients <= 5
+                    ? new Color(0.2f, 0.9f, 0.3f) // green when close to full basket
                     : Color.white;
             }
         }

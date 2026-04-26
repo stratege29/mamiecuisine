@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
 using MamieCuisine.Economy;
@@ -217,8 +218,7 @@ namespace MamieCuisine.Gameplay
             // Subscribe to basket events
             _basketManager.OnBasketFull += OnBasketFull;
 
-            // Subscribe to budget events
-            _budgetManager.OnBudgetDepleted += OnBudgetDepleted;
+            // Budget depletion no longer ends the market — basket full is the only end condition.
 
             // Create cascade controller
             if (_gridController != null)
@@ -305,38 +305,19 @@ namespace MamieCuisine.Gameplay
                 return;
             }
 
-            // Sprint 19: Consume one move per valid swap
-            _budgetManager.ConsumeMove();
-
-            // Spend cauris proportionally to moves consumed
+            // No moves consumed — market ends only when basket is full.
+            // Cauris are spent per swap proportionally to the cauris budget.
             if (_caurisBudget > 0 && _maxMovesForCauris > 0)
             {
-                int movesConsumed = _maxMovesForCauris - _budgetManager.GetBudgetInt();
-                int expectedTotal = (_caurisBudget * movesConsumed) / _maxMovesForCauris;
-                int toSpend = expectedTotal - _caurisSpentTotal;
+                // Track swaps for proportional cauris spending
+                _caurisSpentTotal++;
+                int toSpend = _caurisBudget / _maxMovesForCauris;
                 if (toSpend > 0)
                 {
-                    CaurisManager.Spend(toSpend, "MarketMove");
-                    _caurisSpentTotal += toSpend;
-                    Debug.Log($"[MarketGameManager] Cauris spent: -{toSpend} (total spent: {_caurisSpentTotal}/{_caurisBudget})");
+                    CaurisManager.Spend(toSpend, "MarketSwap");
+                    Debug.Log($"[MarketGameManager] Cauris spent: -{toSpend} (swap #{_caurisSpentTotal})");
                 }
             }
-            else
-            {
-                Debug.LogWarning($"[MarketGameManager] Per-move spending SKIPPED: caurisBudget={_caurisBudget}, maxMoves={_maxMovesForCauris}");
-            }
-
-            // Publish budget change event for HUD
-            GameEvents.Publish(new GameEvents.MarketBudgetChangedEvent
-            {
-                RemainingBudget = _budgetManager.GetBudgetInt(),
-                StartingBudget = Mathf.RoundToInt(_budgetManager.MaxBudget),
-                NormalizedRemaining = _budgetManager.GetBudgetPercent()
-            });
-
-            // If moves exhausted, BudgetManager fires OnBudgetDepleted → EndMarket.
-            // Don't start cascade processing if market just ended.
-            if (!_isMarketActive) return;
 
             // If the player swapped against a SpecialTile, queue its activation.
             // The special now sits at one of the swapped positions (or both, if combo).
@@ -1079,7 +1060,7 @@ namespace MamieCuisine.Gameplay
                 if (!isFreeShuffle && _shuffleCount >= GameConstants.DEADLOCK_MAX_SHUFFLES)
                 {
                     Debug.LogWarning("[MarketGameManager] Max shuffles exhausted. Ending market.");
-                    EndMarket(MarketEndReason.BudgetDepleted);
+                    EndMarket(MarketEndReason.Manual);
                     yield break;
                 }
 
@@ -1171,12 +1152,6 @@ namespace MamieCuisine.Gameplay
             EndMarket(MarketEndReason.BasketFull);
         }
 
-        private void OnBudgetDepleted()
-        {
-            Debug.Log("[MarketGameManager] Moves exhausted! Ending market...");
-            EndMarket(MarketEndReason.BudgetDepleted);
-        }
-
         private void EndMarket(MarketEndReason reason)
         {
             if (!_isMarketActive) return;
@@ -1220,6 +1195,43 @@ namespace MamieCuisine.Gameplay
             if (_recapScreen != null)
             {
                 Debug.Log("[MarketGameManager] Showing recap screen...");
+
+                // Re-enable parent CanvasGroups if hidden by HideGameplayCanvases()
+                // (UICanvas CanvasGroup gets alpha=0, blocksRaycasts=false when map shows)
+                // Walk ALL parents, not just the closest one (recap screen itself has a CG too)
+                var parentCGs = _recapScreen.GetComponentsInParent<CanvasGroup>(true);
+                foreach (var cg in parentCGs)
+                {
+                    if (cg.gameObject == _recapScreen) continue; // skip self
+                    if (cg.alpha < 0.01f)
+                    {
+                        cg.alpha = 1f;
+                        cg.blocksRaycasts = true;
+                        Debug.Log($"[MarketGameManager] Re-enabled parent CanvasGroup '{cg.gameObject.name}'");
+                    }
+                }
+
+                // Also re-enable parent Canvas component if disabled
+                var parentCanvas = _recapScreen.GetComponentInParent<Canvas>(true);
+                if (parentCanvas != null)
+                {
+                    if (!parentCanvas.enabled)
+                    {
+                        parentCanvas.enabled = true;
+                        Debug.Log($"[MarketGameManager] Re-enabled parent Canvas '{parentCanvas.gameObject.name}'");
+                    }
+                    // Ensure parent canvas renders above gameplay
+                    parentCanvas.sortingOrder = Mathf.Max(parentCanvas.sortingOrder, 90);
+                }
+
+                // Re-enable GraphicRaycaster on parent if disabled
+                var parentRaycaster = _recapScreen.GetComponentInParent<GraphicRaycaster>(true);
+                if (parentRaycaster != null && !parentRaycaster.enabled)
+                {
+                    parentRaycaster.enabled = true;
+                    Debug.Log($"[MarketGameManager] Re-enabled parent GraphicRaycaster '{parentRaycaster.gameObject.name}'");
+                }
+
                 _recapScreen.SetActive(true);
                 var recapData = new MarketRecapData(_basketManager, reason);
                 _recapScreen.SendMessage("ShowRecap", recapData, SendMessageOptions.DontRequireReceiver);
@@ -1246,10 +1258,7 @@ namespace MamieCuisine.Gameplay
                 _basketManager.OnBasketFull -= OnBasketFull;
 
             if (_budgetManager != null)
-            {
-                _budgetManager.OnBudgetDepleted -= OnBudgetDepleted;
                 _budgetManager.StopCountdown();
-            }
 
             if (_cascadeController != null)
             {
@@ -1344,9 +1353,6 @@ namespace MamieCuisine.Gameplay
         {
             if (_basketManager != null)
                 _basketManager.OnBasketFull -= OnBasketFull;
-
-            if (_budgetManager != null)
-                _budgetManager.OnBudgetDepleted -= OnBudgetDepleted;
 
             if (_cascadeController != null)
             {

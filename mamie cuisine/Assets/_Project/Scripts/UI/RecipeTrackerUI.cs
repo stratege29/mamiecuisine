@@ -81,6 +81,14 @@ namespace MamieCuisine.UI
         /// <param name="targetCount">Number of dishes to produce to complete the stage.</param>
         public void Initialize(TileType[] recipeIngredients, string dishName, int targetCount)
         {
+            Initialize(recipeIngredients, dishName, targetCount, null);
+        }
+
+        /// <summary>
+        /// Initializes the recipe tracker with recipe data and an optional dish sprite.
+        /// </summary>
+        public void Initialize(TileType[] recipeIngredients, string dishName, int targetCount, Sprite dishSprite)
+        {
             _targetCount = targetCount;
 
             // Set dish name (kept for backwards compat, but header now shows this)
@@ -99,6 +107,14 @@ namespace MamieCuisine.UI
                 SetIconSprite(_ingredientIcon2, recipeIngredients[2]);
             }
 
+            // Set dish icon sprite if available
+            if (_dishIcon != null && dishSprite != null)
+            {
+                _dishIcon.sprite = dishSprite;
+                _dishIcon.color = Color.white;
+                _dishIcon.gameObject.SetActive(true);
+            }
+
             Debug.Log($"[RecipeTrackerUI] Initialized: {dishName} ({targetCount} dishes)");
         }
 
@@ -113,8 +129,9 @@ namespace MamieCuisine.UI
             var recipeIngredients = args[0] as TileType[];
             string dishName = args[1] as string;
             int targetCount = (int)args[2];
+            Sprite dishSprite = args.Length >= 4 ? args[3] as Sprite : null;
 
-            Initialize(recipeIngredients, dishName, targetCount);
+            Initialize(recipeIngredients, dishName, targetCount, dishSprite);
         }
 
         #endregion

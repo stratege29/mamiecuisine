@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using MamieCuisine.Core;
 
 namespace MamieCuisine.Gameplay
 {
@@ -173,6 +174,16 @@ namespace MamieCuisine.Gameplay
             // Fire collection event
             bool isCapped = (newCount >= INGREDIENT_CAP);
             OnIngredientCollected?.Invoke(ingredientName, newCount, isCapped);
+
+            // Publish global event for HUD
+            GameEvents.Publish(new GameEvents.IngredientCollectedEvent
+            {
+                IngredientName = ingredientName,
+                CurrentCount = newCount,
+                MaxCount = INGREDIENT_CAP,
+                TotalCollected = GetTotalCount(),
+                IsMaxed = isCapped
+            });
 
             // Check if ingredient reached cap
             if (isCapped)

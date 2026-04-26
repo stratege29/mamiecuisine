@@ -986,6 +986,19 @@ namespace MamieCuisine.Editor
             cityTMP.alignment = TextAlignmentOptions.BottomRight;
             cityTMP.fontStyle = FontStyles.Italic;
 
+            // ── Stamp overlay (completion badge, hidden by default) ──
+            var stampGO = new GameObject("StampOverlay");
+            stampGO.transform.SetParent(nodeGO.transform, false);
+            var stampRect = stampGO.AddComponent<RectTransform>();
+            stampRect.anchorMin = new Vector2(0.60f, 0.50f);
+            stampRect.anchorMax = new Vector2(0.95f, 0.85f);
+            stampRect.offsetMin = Vector2.zero;
+            stampRect.offsetMax = Vector2.zero;
+            var stampImg = stampGO.AddComponent<Image>();
+            stampImg.color = Color.white;
+            stampImg.raycastTarget = false;
+            stampGO.SetActive(false);
+
             // ── Add MapNodeUI component and wire ──
             var mapNodeType = FindType("MapNodeUI");
             if (mapNodeType != null)
@@ -999,6 +1012,9 @@ namespace MamieCuisine.Editor
                 WireField(so, "_lockIcon", lockGO.GetComponent<Image>());
                 WireField(so, "_glowEffect", glowGO);
                 WireField(so, "_attentionArrow", ribbonRect);
+                WireField(so, "_dishPhoto", dishAreaImg);
+                WireField(so, "_cardBackground", nodeImg);
+                WireField(so, "_stampOverlay", stampImg);
 
                 // Wire star images array
                 var starsProp = so.FindProperty("_starImages");

@@ -76,9 +76,18 @@ namespace MamieCuisine.UI
         private float _drainPulseStrength = 0.06f;
         [SerializeField] private float _drainPulseSpeed = 3f;
 
-        [Header("Flame Animation")]
-        [SerializeField] [Tooltip("Flame sprite to animate with sway effect")]
+        [Header("Flame & Marmite")]
+        [SerializeField] [Tooltip("Flame sprite that sits at the top of the fill bar")]
         private Image _flameSprite;
+
+        [SerializeField] [Tooltip("Marmite image that rides above the flames")]
+        private Image _marmiteImage;
+
+        [SerializeField] [Tooltip("Parent RectTransform containing flames + marmite, moves with fill")]
+        private RectTransform _marmiteGroup;
+
+        [SerializeField] [Tooltip("The bar area RectTransform used to calculate marmite Y range")]
+        private RectTransform _barAreaRect;
 
         [SerializeField] [Tooltip("Speed of flame sway oscillation")]
         private float _flameSwaySpeed = 3f;
@@ -299,22 +308,39 @@ namespace MamieCuisine.UI
                 }
             }
 
-            // Sprint 11: Flame sway animation + scale based on fire level
+            // Marmite + flames: move group vertically with fill level
+            if (_marmiteGroup != null && _barAreaRect != null)
+            {
+                float barHeight = _barAreaRect.rect.height;
+                float targetY = Mathf.Lerp(0f, barHeight, _currentFillAmount);
+                Vector2 pos = _marmiteGroup.anchoredPosition;
+                pos.y = targetY;
+                _marmiteGroup.anchoredPosition = pos;
+            }
+
+            // Flame sway + scale based on fire level
             if (_flameSprite != null)
             {
                 float swayOffset = Mathf.Sin(Time.time * _flameSwaySpeed) * _flameSwayAmount;
-                Vector3 newPos = _flameBasePos;
-                newPos.y += swayOffset;
-                _flameSprite.rectTransform.localPosition = newPos;
+                _flameSprite.rectTransform.localPosition = _flameBasePos + Vector3.up * swayOffset;
 
-                // Flame shrinks/grows with fire level (min 0.3 at empty, 1.0 at full)
                 float flameScale = Mathf.Lerp(0.3f, 1f, _currentFillAmount);
                 _flameSprite.rectTransform.localScale = Vector3.one * flameScale;
 
-                // Flame opacity drops when fire is very low
                 Color flameCol = _flameSprite.color;
                 flameCol.a = Mathf.Lerp(0.4f, 1f, _currentFillAmount);
                 _flameSprite.color = flameCol;
+            }
+
+            // Marmite scale + opacity matches fire level
+            if (_marmiteImage != null)
+            {
+                float marmiteScale = Mathf.Lerp(0.6f, 1f, _currentFillAmount);
+                _marmiteImage.rectTransform.localScale = Vector3.one * marmiteScale;
+
+                Color mc = _marmiteImage.color;
+                mc.a = Mathf.Lerp(0.5f, 1f, _currentFillAmount);
+                _marmiteImage.color = mc;
             }
         }
 

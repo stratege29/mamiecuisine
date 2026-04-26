@@ -492,6 +492,14 @@ namespace MamieCuisine.Editor
                 if (spriteConfig != null)
                     WireField(so, "_tileSpriteConfig", spriteConfig);
 
+                // Wire ingredient row prefab
+                var rowPrefab = FindPrefab("BasketIngredientRow");
+                if (rowPrefab != null)
+                    WireField(so, "_ingredientRowPrefab", rowPrefab);
+                else
+                    Debug.LogWarning("[HudPrefabWiring] BasketIngredientRow prefab not found! " +
+                                     "Drag it onto BasketUI._ingredientRowPrefab manually.");
+
                 so.ApplyModifiedProperties();
                 EditorUtility.SetDirty(basketUI);
             }
@@ -604,106 +612,185 @@ namespace MamieCuisine.Editor
 
         private static void EnsureRecapScreen(Transform parent)
         {
-            if (FindInScene("RecapScreen") != null) return;
+            // Delete old recap screen to rebuild with juicy version
+            var oldRecap = FindInScene("RecapScreen");
+            if (oldRecap != null)
+            {
+                UnityEngine.Object.DestroyImmediate(oldRecap);
+                Debug.Log("[HudPrefabWiring] Old RecapScreen removed for rebuild.");
+            }
+
             if (parent == null) { Debug.LogWarning("[HudPrefabWiring] UICanvas not found — cannot create RecapScreen"); return; }
 
             var recapType = FindType("MarketRecapUI");
 
-            // Build a simple recap screen panel
-            var recap = MakePanel(parent, "RecapScreen", new Color(0f, 0f, 0f, 0.85f),
+            // Build fullscreen overlay with CanvasGroup for fade animation
+            var recap = MakePanel(parent, "RecapScreen", new Color(0.08f, 0.06f, 0.04f, 0.92f),
                 Vector2.zero, Vector2.one,
                 Vector2.zero, Vector2.zero);
             recap.SetActive(false);
+            var rootCG = recap.AddComponent<CanvasGroup>();
+            rootCG.alpha = 0f;
+
+            // Centered panel card
+            var panel = MakePanel(recap.transform, "Panel", new Color(0.25f, 0.16f, 0.08f, 0.95f),
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0, 30f), new Vector2(920f, 1400f));
 
             // Title
-            var title = MakeTMP(recap.transform, "TitleText",
-                "Marche Termine", 36, COL_CAURIS,
-                new Vector2(0.5f, 0.85f), new Vector2(0.5f, 0.85f),
-                Vector2.zero, new Vector2(600f, 60f));
+            var title = MakeTMP(panel.transform, "TitleText",
+                "Marché Terminé", 42, COL_CAURIS,
+                new Vector2(0.5f, 0.92f), new Vector2(0.5f, 0.92f),
+                Vector2.zero, new Vector2(700f, 60f));
+            SetTMPBold(title);
 
             // Reason text
-            var reason = MakeTMP(recap.transform, "ReasonText",
-                "Panier plein! (24/24)", 24, COL_WHITE,
-                new Vector2(0.5f, 0.78f), new Vector2(0.5f, 0.78f),
+            var reason = MakeTMP(panel.transform, "ReasonText",
+                "Panier plein! (24/24)", 28, COL_WHITE,
+                new Vector2(0.5f, 0.86f), new Vector2(0.5f, 0.86f),
                 Vector2.zero, new Vector2(600f, 40f));
 
             // Ingredient list container
-            var listContainer = MakeRect(recap.transform, "IngredientList",
-                new Vector2(0.1f, 0.25f), new Vector2(0.9f, 0.72f),
+            var listContainer = MakeRect(panel.transform, "IngredientList",
+                new Vector2(0.05f, 0.22f), new Vector2(0.95f, 0.80f),
                 Vector2.zero, Vector2.zero);
             var vlg = listContainer.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 6f;
+            vlg.spacing = 12f;
             vlg.childAlignment = TextAnchor.UpperCenter;
             vlg.childControlHeight = false;
             vlg.childControlWidth = true;
             vlg.childForceExpandHeight = false;
             vlg.childForceExpandWidth = true;
+            vlg.padding = new RectOffset(20, 20, 10, 10);
+
+            // Total summary text (separate from ingredient list for independent animation)
+            var totalGO = MakeTMP(panel.transform, "TotalText",
+                "TOTAL: 0/24", 36, COL_CAURIS,
+                new Vector2(0.5f, 0.17f), new Vector2(0.5f, 0.17f),
+                Vector2.zero, new Vector2(500f, 50f));
+            SetTMPBold(totalGO);
 
             // Continue button
-            var btnGO = MakePanel(recap.transform, "ContinueButton",
+            var btnGO = MakePanel(panel.transform, "ContinueButton",
                 new Color(0.30f, 0.75f, 0.30f, 1f),
-                new Vector2(0.25f, 0.08f), new Vector2(0.75f, 0.18f),
-                Vector2.zero, Vector2.zero);
+                new Vector2(0.5f, 0.07f), new Vector2(0.5f, 0.07f),
+                Vector2.zero, new Vector2(600f, 80f));
             var btn = btnGO.AddComponent<Button>();
-            MakeTMP(btnGO.transform, "BtnText",
-                "CONTINUER", 28, COL_WHITE,
+            var btnTMP = MakeTMP(btnGO.transform, "BtnText",
+                "CONTINUER", 30, COL_WHITE,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(300f, 50f));
+                Vector2.zero, new Vector2(500f, 60f));
+            SetTMPBold(btnTMP);
 
             // Ingredient item prefab (inline — NameText + CountText + StatusText)
-            var itemPrefab = BuildIngredientItemPrefab(recap.transform);
+            var itemPrefab = BuildIngredientItemPrefab(panel.transform);
             itemPrefab.SetActive(false);
 
-            // Add MarketRecapUI and wire
+            // Add MarketRecapUI and wire all fields
             if (recapType != null)
             {
                 var recapComp = recap.AddComponent(recapType);
                 var so = new SerializedObject(recapComp);
+
+                // Root
+                WireField(so, "_rootCanvasGroup", rootCG);
+                WireField(so, "_panelRect", panel.GetComponent<RectTransform>());
+
+                // Text
                 WireField(so, "_titleText", GetTmpComponent(title));
+                WireField(so, "_titleRect", title.GetComponent<RectTransform>());
                 WireField(so, "_reasonText", GetTmpComponent(reason));
+
+                // Ingredient list
                 WireField(so, "_ingredientListContainer", listContainer);
                 WireField(so, "_ingredientItemPrefab", itemPrefab);
+
+                // Summary
+                WireField(so, "_totalText", GetTmpComponent(totalGO));
+                WireField(so, "_totalRect", totalGO.GetComponent<RectTransform>());
+
+                // Button
                 WireField(so, "_continueButton", btn);
+                WireField(so, "_continueButtonRect", btnGO.GetComponent<RectTransform>());
+
+                // TileSpriteConfig (for ingredient icons)
+                var spriteConfig = FindTileSpriteConfig();
+                if (spriteConfig != null)
+                    WireField(so, "_tileSpriteConfig", spriteConfig);
+
+                // SFX (auto-find by name)
+                WireRecapAudioClip(so, "_sfxItemReveal", "SFX_MatchFiller");
+                WireRecapAudioClip(so, "_sfxComplete", "SFX_StarWon");
+                WireRecapAudioClip(so, "_sfxTitleSlam", "SFX_BravoSlam");
+
                 so.ApplyModifiedProperties();
                 EditorUtility.SetDirty(recapComp);
             }
 
-            Debug.Log("[HudPrefabWiring] RecapScreen created in UICanvas.");
+            Debug.Log("[HudPrefabWiring] Juicy RecapScreen created and wired in UICanvas.");
+        }
+
+        /// <summary>Wires an AudioClip by asset name search.</summary>
+        private static void WireRecapAudioClip(SerializedObject so, string fieldName, string clipName)
+        {
+            var guids = AssetDatabase.FindAssets($"{clipName} t:AudioClip");
+            if (guids.Length > 0)
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guids[0]);
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                if (clip != null)
+                    WireField(so, fieldName, clip);
+            }
         }
 
         private static GameObject BuildIngredientItemPrefab(Transform parent)
         {
             var item = MakeRect(parent, "IngredientItemPrefab",
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(800f, 48f));
-            item.gameObject.AddComponent<LayoutElement>().preferredHeight = 48f;
+                Vector2.zero, new Vector2(800f, 88f));
+            item.gameObject.AddComponent<LayoutElement>().preferredHeight = 88f;
 
             var hlg = item.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 10f;
+            hlg.spacing = 16f;
             hlg.childAlignment = TextAnchor.MiddleLeft;
             hlg.childControlHeight = false;
             hlg.childControlWidth = false;
+            hlg.padding = new RectOffset(12, 12, 4, 4);
+
+            // IconImage (ingredient sprite — large for visibility)
+            var iconGO = new GameObject("IconImage");
+            iconGO.transform.SetParent(item, false);
+            var iconRect = iconGO.AddComponent<RectTransform>();
+            iconRect.sizeDelta = new Vector2(76f, 76f);
+            var iconImg = iconGO.AddComponent<Image>();
+            iconImg.color = COL_WHITE;
+            iconImg.preserveAspect = true;
+            iconImg.raycastTarget = false;
+            var iconLE = iconGO.AddComponent<LayoutElement>();
+            iconLE.preferredWidth = 76f;
+            iconLE.preferredHeight = 76f;
 
             // NameText
             var nameGO = MakeTMP(item, "NameText",
-                "Ingredient", 22, COL_WHITE,
+                "Ingredient", 26, COL_WHITE,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                Vector2.zero, new Vector2(300f, 40f));
-            nameGO.AddComponent<LayoutElement>().preferredWidth = 300f;
+                Vector2.zero, new Vector2(250f, 50f));
+            nameGO.AddComponent<LayoutElement>().preferredWidth = 250f;
 
             // CountText
             var countGO = MakeTMP(item, "CountText",
-                "0/8", 22, COL_WHITE,
+                "0/8", 28, COL_WHITE,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                Vector2.zero, new Vector2(100f, 40f));
-            countGO.AddComponent<LayoutElement>().preferredWidth = 100f;
+                Vector2.zero, new Vector2(80f, 50f));
+            countGO.AddComponent<LayoutElement>().preferredWidth = 80f;
+            SetTMPBold(countGO);
 
             // StatusText
             var statusGO = MakeTMP(item, "StatusText",
-                "OK", 18, COL_CAURIS,
+                "OK", 20, COL_CAURIS,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                Vector2.zero, new Vector2(150f, 40f));
-            statusGO.AddComponent<LayoutElement>().preferredWidth = 150f;
+                Vector2.zero, new Vector2(130f, 50f));
+            statusGO.AddComponent<LayoutElement>().preferredWidth = 130f;
 
             return item.gameObject;
         }
@@ -909,25 +996,39 @@ namespace MamieCuisine.Editor
             // ── LevelFlowManager ──
             // Wire _victoryScreen, _defeatScreen, _resultsSection,
             // and all section references that may have been broken.
+            Debug.Log("[HudPrefabWiring] Wiring LevelFlowManager...");
             var flowType = FindType("LevelFlowManager");
-            if (flowType != null)
+            if (flowType == null)
+            {
+                Debug.LogWarning("[HudPrefabWiring] LevelFlowManager type NOT FOUND!");
+            }
+            else
             {
                 var flowManager = UnityEngine.Object.FindAnyObjectByType(
                     flowType, FindObjectsInactive.Include) as MonoBehaviour;
-                if (flowManager != null)
+                if (flowManager == null)
+                {
+                    Debug.LogWarning("[HudPrefabWiring] LevelFlowManager instance NOT FOUND in scene!");
+                }
+                else
                 {
                     var so = new SerializedObject(flowManager);
 
                     // Result screens
                     var resultsSection = FindInScene("ResultsSection");
+                    Debug.Log($"[HudPrefabWiring] ResultsSection: {(resultsSection != null ? resultsSection.name : "NULL")}");
                     if (resultsSection != null)
                         WireField(so, "_resultsSection", resultsSection);
 
                     var victoryScreen = FindInScene("VictoryScreen");
+                    Debug.Log($"[HudPrefabWiring] VictoryScreen: {(victoryScreen != null ? victoryScreen.name : "NULL")}");
                     if (victoryScreen != null)
                         WireField(so, "_victoryScreen", victoryScreen);
+                    else
+                        Debug.LogError("[HudPrefabWiring] VictoryScreen GameObject NOT FOUND in scene!");
 
                     var defeatScreen = FindInScene("DefeatScreen");
+                    Debug.Log($"[HudPrefabWiring] DefeatScreen: {(defeatScreen != null ? defeatScreen.name : "NULL")}");
                     if (defeatScreen != null)
                         WireField(so, "_defeatScreen", defeatScreen);
 
@@ -968,6 +1069,9 @@ namespace MamieCuisine.Editor
                 ("_fireGaugeUIObject",     "KitchenHud_Canvas", "FireGaugePanel"),
                 ("_activeBonusUIObject",   "KitchenHud_Canvas", "PowerUpSlotsBar"),
             });
+
+            // Wire game flow references (LevelFlowManager, MarketGameManager, KitchenGameManager)
+            WireGameFlowReferences();
 
             EditorSceneManager.MarkSceneDirty(
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene());
@@ -1254,9 +1358,9 @@ namespace MamieCuisine.Editor
             // Icons row
             var iconsRow = MakeRect(panel.transform, "IconsRow",
                 new Vector2(0.5f, 0.55f), new Vector2(0.5f, 0.55f),
-                Vector2.zero, new Vector2(200f, 52f));
+                Vector2.zero, new Vector2(380f, 104f));
             var hlg = iconsRow.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 12f;
+            hlg.spacing = 16f;
             hlg.childAlignment = TextAnchor.MiddleCenter;
             hlg.childControlHeight = false;
             hlg.childControlWidth = false;
@@ -1273,10 +1377,11 @@ namespace MamieCuisine.Editor
                 icons[i] = MakeImage(iconsRow.transform, $"IngredientIcon_{i}",
                     colors[i],
                     new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                    Vector2.zero, new Vector2(48f, 48f));
-                icons[i].AddComponent<LayoutElement>().preferredWidth = 48f;
-                icons[i].GetComponent<LayoutElement>().preferredHeight = 48f;
+                    Vector2.zero, new Vector2(100f, 100f));
+                icons[i].AddComponent<LayoutElement>().preferredWidth = 100f;
+                icons[i].GetComponent<LayoutElement>().preferredHeight = 100f;
                 icons[i].GetComponent<Image>().raycastTarget = false;
+                icons[i].GetComponent<Image>().preserveAspect = true;
             }
 
             // Dish name + counter (legacy Text)
@@ -1321,117 +1426,169 @@ namespace MamieCuisine.Editor
 
         private static GameObject BuildFireGaugePanel(Transform parent)
         {
-            // Right side vertical panel
+            // ── Sprite loading ──
+            Sprite sprFrame     = LoadFireGaugeSprite("FireGauge_Frame");
+            Sprite sprInnerBG   = LoadFireGaugeSprite("FireGauge_InnerBG");
+            Sprite sprFill      = LoadFireGaugeSprite("FireGauge_Fill");
+            Sprite sprDrainTrail= LoadFireGaugeSprite("FireGauge_DrainTrail");
+            Sprite sprFlames    = LoadFireGaugeSprite("FireGauge_Flames");
+            Sprite sprMarmite   = LoadFireGaugeSprite("FireGauge_Marmite");
+            Sprite sprTopBadge  = LoadFireGaugeSprite("FireGauge_TopBadge");
+
+            // ── Root panel (right side) ──
             var panel = MakeRect(parent, "FireGaugePanel",
-                new Vector2(1f, 0.15f), new Vector2(1f, 0.85f),
-                new Vector2(-45f, 0f), new Vector2(80f, 0f));
+                new Vector2(1f, 0.12f), new Vector2(1f, 0.90f),
+                new Vector2(-50f, 0f), new Vector2(100f, 0f));
 
             var fireGaugeType = FindType("FireGaugeUI");
             Component fireComp = null;
             if (fireGaugeType != null)
                 fireComp = panel.gameObject.AddComponent(fireGaugeType);
 
-            // FEU label
-            MakeTMP(panel, "FeuLabel",
-                "FEU", 16, COL_CAURIS,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, 20f), new Vector2(60f, 24f));
-
-            // Bar background
-            var barBg = MakePanel(panel.transform, "BarBackground", COL_FIRE_BAR_BG,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(36f, 0f));
-            // Stretch vertically within panel
-            var barBgRect = barBg.GetComponent<RectTransform>();
-            barBgRect.anchorMin = new Vector2(0.5f, 0.08f);
-            barBgRect.anchorMax = new Vector2(0.5f, 0.88f);
-            barBgRect.sizeDelta = new Vector2(36f, 0f);
-            barBgRect.anchoredPosition = Vector2.zero;
-            barBg.GetComponent<Image>().raycastTarget = false;
-
-            // Fill bar (filled vertical)
-            var fillBar = MakePanelStretched(barBg.transform, "FillBar", COL_FIRE_FILL,
+            // ── Frame (wooden border, 9-sliced if possible) ──
+            var frameGO = MakePanelStretched(panel.transform, "Frame", COL_WHITE,
                 Vector2.zero, Vector2.one,
-                Vector2.zero, Vector2.zero);
-            var fillImg = fillBar.GetComponent<Image>();
-            fillImg.type = Image.Type.Filled;
-            fillImg.fillMethod = Image.FillMethod.Vertical;
-            fillImg.fillOrigin = 0; // Bottom
-            fillImg.fillAmount = 0.50f;
-            fillImg.raycastTarget = false;
+                new Vector2(-4f, -4f), new Vector2(4f, 4f));
+            var frameImg = frameGO.GetComponent<Image>();
+            if (sprFrame != null) { frameImg.sprite = sprFrame; frameImg.type = Image.Type.Sliced; }
+            frameImg.raycastTarget = false;
 
-            // Drain trail (ghost bar behind fill, shows fire loss)
-            var drainTrail = MakePanelStretched(barBg.transform, "DrainTrailBar", new Color(1f, 0.4f, 0.1f, 0.5f),
+            // ── TopBadge ("FEU" label image) ──
+            var badgeGO = new GameObject("TopBadge");
+            badgeGO.transform.SetParent(panel.transform, false);
+            var badgeRect = badgeGO.AddComponent<RectTransform>();
+            badgeRect.anchorMin = new Vector2(0.5f, 1f);
+            badgeRect.anchorMax = new Vector2(0.5f, 1f);
+            badgeRect.anchoredPosition = new Vector2(0f, 24f);
+            badgeRect.sizeDelta = new Vector2(100f, 40f);
+            var badgeImg = badgeGO.AddComponent<Image>();
+            if (sprTopBadge != null) badgeImg.sprite = sprTopBadge;
+            badgeImg.preserveAspect = true;
+            badgeImg.raycastTarget = false;
+
+            // ── Bar area (inner background with raffia texture) ──
+            var barArea = MakePanel(panel.transform, "BarArea", COL_WHITE,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(46f, 0f));
+            var barAreaRect = barArea.GetComponent<RectTransform>();
+            barAreaRect.anchorMin = new Vector2(0.5f, 0.04f);
+            barAreaRect.anchorMax = new Vector2(0.5f, 0.90f);
+            barAreaRect.sizeDelta = new Vector2(46f, 0f);
+            barAreaRect.anchoredPosition = Vector2.zero;
+            var barAreaImg = barArea.GetComponent<Image>();
+            if (sprInnerBG != null) { barAreaImg.sprite = sprInnerBG; barAreaImg.type = Image.Type.Sliced; }
+            barAreaImg.raycastTarget = false;
+
+            // ── Drain trail (ghost bar behind fill) ──
+            var drainTrail = MakePanelStretched(barArea.transform, "DrainTrailBar", COL_WHITE,
                 Vector2.zero, Vector2.one,
                 Vector2.zero, Vector2.zero);
             var drainTrailImg = drainTrail.GetComponent<Image>();
-            drainTrailImg.type = Image.Type.Filled;
-            drainTrailImg.fillMethod = Image.FillMethod.Vertical;
-            drainTrailImg.fillOrigin = 0; // Bottom
-            drainTrailImg.fillAmount = 0.50f;
+            if (sprDrainTrail != null) { drainTrailImg.sprite = sprDrainTrail; drainTrailImg.type = Image.Type.Sliced; }
+            drainTrailImg.color = new Color(1f, 1f, 1f, 0.6f);
             drainTrailImg.raycastTarget = false;
-            // Place drain trail BEHIND the fill bar (sibling index before fillBar)
-            drainTrail.transform.SetSiblingIndex(fillBar.transform.GetSiblingIndex());
 
-            // Zone markers (horizontal lines at %)
+            // ── Fill bar (main fire fill with gradient sprite) ──
+            var fillBar = MakePanelStretched(barArea.transform, "FillBar", COL_WHITE,
+                Vector2.zero, Vector2.one,
+                Vector2.zero, Vector2.zero);
+            var fillImg = fillBar.GetComponent<Image>();
+            if (sprFill != null) { fillImg.sprite = sprFill; fillImg.type = Image.Type.Sliced; }
+            fillImg.raycastTarget = false;
+            // Note: FireGaugeUI uses anchorMax.y for fill, NOT fillAmount
+
+            // ── Zone markers (thin lines at zone thresholds) ──
             float[] markerPositions = { 0.20f, 0.33f, 0.50f, 0.66f };
             string[] markerNames = { "ColdMarker", "TepidMarker", "OkMarker", "GoodMarker" };
             RectTransform[] markers = new RectTransform[4];
             for (int i = 0; i < 4; i++)
             {
-                var marker = MakePanel(barBg.transform, markerNames[i], COL_MARKER,
+                var marker = MakePanel(barArea.transform, markerNames[i], new Color(0.3f, 0.2f, 0.1f, 0.5f),
                     new Vector2(0f, markerPositions[i]), new Vector2(1f, markerPositions[i]),
                     Vector2.zero, new Vector2(0f, 2f));
                 marker.GetComponent<Image>().raycastTarget = false;
                 markers[i] = marker.GetComponent<RectTransform>();
             }
 
-            // Danger overlay (full panel, inactive)
+            // ── Marmite group (moves vertically with fill level) ──
+            // Anchored at bottom of bar area, position.y controlled by code
+            var marmiteGroup = new GameObject("MarmiteGroup");
+            marmiteGroup.transform.SetParent(barArea.transform, false);
+            var mgRect = marmiteGroup.AddComponent<RectTransform>();
+            mgRect.anchorMin = new Vector2(0.5f, 0f);
+            mgRect.anchorMax = new Vector2(0.5f, 0f);
+            mgRect.pivot = new Vector2(0.5f, 0f);
+            mgRect.anchoredPosition = Vector2.zero;
+            mgRect.sizeDelta = new Vector2(120f, 160f);
+
+            // Flames (child of marmite group, below marmite)
+            var flamesGO = new GameObject("FlameSprite");
+            flamesGO.transform.SetParent(marmiteGroup.transform, false);
+            var flamesRect = flamesGO.AddComponent<RectTransform>();
+            flamesRect.anchorMin = new Vector2(0.5f, 0f);
+            flamesRect.anchorMax = new Vector2(0.5f, 0f);
+            flamesRect.anchoredPosition = new Vector2(0f, 0f);
+            flamesRect.sizeDelta = new Vector2(80f, 100f);
+            var flamesImg = flamesGO.AddComponent<Image>();
+            if (sprFlames != null) flamesImg.sprite = sprFlames;
+            flamesImg.preserveAspect = true;
+            flamesImg.raycastTarget = false;
+
+            // Marmite (child of marmite group, above flames)
+            var marmiteGO = new GameObject("MarmiteImage");
+            marmiteGO.transform.SetParent(marmiteGroup.transform, false);
+            var marmiteRect = marmiteGO.AddComponent<RectTransform>();
+            marmiteRect.anchorMin = new Vector2(0.5f, 0f);
+            marmiteRect.anchorMax = new Vector2(0.5f, 0f);
+            marmiteRect.anchoredPosition = new Vector2(0f, 70f);
+            marmiteRect.sizeDelta = new Vector2(80f, 64f);
+            var marmiteImg = marmiteGO.AddComponent<Image>();
+            if (sprMarmite != null) marmiteImg.sprite = sprMarmite;
+            marmiteImg.preserveAspect = true;
+            marmiteImg.raycastTarget = false;
+
+            // ── Danger overlay (full panel, inactive) ──
             var dangerOverlay = MakePanelStretched(panel.transform, "DangerOverlay", COL_DANGER,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             dangerOverlay.GetComponent<Image>().raycastTarget = false;
             dangerOverlay.SetActive(false);
 
-            // Glow overlay (alpha=0)
+            // ── Glow overlay (alpha=0) ──
             var glowOverlay = MakePanelStretched(panel.transform, "GlowOverlay", COL_GLOW,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             glowOverlay.GetComponent<Image>().raycastTarget = false;
 
-            // Multiplier text (legacy Text)
-            var multiplierText = MakeLegacyText(panel.transform, "MultiplierText",
-                "x1", 20, COL_WHITE,
-                new Vector2(0.5f, 0.92f), new Vector2(0.5f, 0.92f),
-                new Vector2(0f, -8f), new Vector2(60f, 28f));
+            // ── Multiplier text ──
+            var multiplierGO = MakeTMP(panel.transform, "MultiplierText",
+                "x1", 22, COL_WHITE,
+                new Vector2(0.5f, 0.94f), new Vector2(0.5f, 0.94f),
+                Vector2.zero, new Vector2(60f, 30f));
+            SetTMPBold(multiplierGO);
 
-            // Percent text (legacy Text)
-            var percentText = MakeLegacyText(panel.transform, "PercentText",
-                "0%", 14, COL_WHITE,
-                new Vector2(0.5f, 0.06f), new Vector2(0.5f, 0.06f),
-                new Vector2(0f, 8f), new Vector2(60f, 24f));
+            // ── Percent text ──
+            var percentGO = MakeTMP(panel.transform, "PercentText",
+                "0%", 16, COL_WHITE,
+                new Vector2(0.5f, 0.02f), new Vector2(0.5f, 0.02f),
+                Vector2.zero, new Vector2(60f, 24f));
 
-            // Zone label (TMP, hidden by default)
+            // ── Zone label (TMP, hidden by default) ──
             var zoneLabelGO = MakeTMP(panel.transform, "ZoneLabelText",
                 "", 28, COL_CAURIS,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-60f, 0f), new Vector2(200f, 40f));
+                new Vector2(-70f, 0f), new Vector2(200f, 40f));
             zoneLabelGO.SetActive(false);
 
-            // Flame sprite (top)
-            var flameSprite = MakeImage(panel.transform, "FlameSprite",
-                COL_FLAME,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, 6f), new Vector2(32f, 40f));
-            flameSprite.GetComponent<Image>().raycastTarget = false;
-
-            // Timer text
+            // ── Timer text (bottom) ──
             MakeTMP(panel.transform, "TimerText",
                 "00:32", 16, COL_WHITE,
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, -14f), new Vector2(80f, 24f));
+                new Vector2(0f, -16f), new Vector2(80f, 24f));
 
-            // Ember particles
+            // ── Ember particles ──
             var emberGO = new GameObject("EmberParticles");
-            emberGO.transform.SetParent(panel.transform, false);
+            emberGO.transform.SetParent(marmiteGroup.transform, false);
+            var emberRect = emberGO.AddComponent<RectTransform>();
+            emberRect.anchoredPosition = new Vector2(0f, 40f);
             var ps = emberGO.AddComponent<ParticleSystem>();
             var main = ps.main;
             main.maxParticles = 20;
@@ -1443,25 +1600,27 @@ namespace MamieCuisine.Editor
             main.loop = true;
             var emission = ps.emission;
             emission.rateOverTime = 5f;
-            // Stop by default
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
-            // Wire FireGaugeUI
+            // ── Wire FireGaugeUI ──
             if (fireComp != null)
             {
                 var so = new SerializedObject(fireComp);
                 WireField(so, "_fillImage", fillImg);
-                WireField(so, "_backgroundImage", barBg.GetComponent<Image>());
+                WireField(so, "_backgroundImage", barAreaImg);
                 WireField(so, "_drainTrailImage", drainTrailImg);
                 WireField(so, "_dangerOverlay", dangerOverlay.GetComponent<Image>());
                 WireField(so, "_coldMarker", markers[0]);
                 WireField(so, "_tepidMarker", markers[1]);
                 WireField(so, "_okMarker", markers[2]);
                 WireField(so, "_goodMarker", markers[3]);
-                WireField(so, "_multiplierText", multiplierText.GetComponent<Text>());
-                WireField(so, "_percentText", percentText.GetComponent<Text>());
+                WireField(so, "_multiplierText", GetTmpComponent(multiplierGO));
+                WireField(so, "_percentText", GetTmpComponent(percentGO));
                 WireField(so, "_zoneLabelText", GetTmpComponent(zoneLabelGO));
-                WireField(so, "_flameSprite", flameSprite.GetComponent<Image>());
+                WireField(so, "_flameSprite", flamesImg);
+                WireField(so, "_marmiteImage", marmiteImg);
+                WireField(so, "_marmiteGroup", mgRect);
+                WireField(so, "_barAreaRect", barAreaRect);
                 WireField(so, "_glowOverlay", glowOverlay.GetComponent<Image>());
                 WireField(so, "_emberParticles", ps);
                 so.ApplyModifiedProperties();
@@ -1469,6 +1628,28 @@ namespace MamieCuisine.Editor
             }
 
             return panel.gameObject;
+        }
+
+        /// <summary>Loads a fire gauge sprite by name from the project.</summary>
+        private static Sprite LoadFireGaugeSprite(string name)
+        {
+            // Search as Sprite first
+            var guids = AssetDatabase.FindAssets($"{name} t:Sprite");
+            if (guids.Length > 0)
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guids[0]);
+                var spr = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                if (spr != null) return spr;
+            }
+            // Fallback: search as Texture2D
+            guids = AssetDatabase.FindAssets($"{name} t:Texture2D");
+            if (guids.Length > 0)
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guids[0]);
+                return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            }
+            Debug.LogWarning($"[HudPrefabWiring] Fire gauge sprite '{name}' not found. Place it in Sprites/UI/FireGauge/");
+            return null;
         }
 
         private static GameObject BuildActiveBonusPanel(Transform parent)

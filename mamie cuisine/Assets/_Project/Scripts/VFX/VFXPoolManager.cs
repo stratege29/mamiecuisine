@@ -20,6 +20,8 @@ namespace MamieCuisine.VFX
         [SerializeField] private ParticleSystem _tornadePrefab;
         [SerializeField] private ParticleSystem _dishCompletePrefab;
         [SerializeField] private ParticleSystem _fireEmberPrefab;
+        [SerializeField] private ParticleSystem _victoryConfettiPrefab;
+        [SerializeField] private ParticleSystem _victoryConfettiLightPrefab;
 
         private readonly Dictionary<VFXType, Queue<ParticleSystem>> _pools = new();
         private readonly Dictionary<VFXType, ParticleSystem> _prefabMap = new();
@@ -43,6 +45,8 @@ namespace MamieCuisine.VFX
             _prefabMap[VFXType.Tornade] = _tornadePrefab;
             _prefabMap[VFXType.DishComplete] = _dishCompletePrefab;
             _prefabMap[VFXType.FireEmber] = _fireEmberPrefab;
+            _prefabMap[VFXType.VictoryConfetti] = _victoryConfettiPrefab;
+            _prefabMap[VFXType.VictoryConfettiLight] = _victoryConfettiLightPrefab;
 
             foreach (var kvp in _prefabMap)
             {
@@ -221,6 +225,8 @@ namespace MamieCuisine.VFX
         Explosion,
         Tornade,
         DishComplete,
-        FireEmber
+        FireEmber,
+        VictoryConfetti,
+        VictoryConfettiLight
     }
 }

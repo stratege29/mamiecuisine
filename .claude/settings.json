@@ -111,7 +111,11 @@
       "Bash(cp /Users/arnaudkossea/Downloads/mamie-assets/B-02_zone_accent_line.png '/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Art/UI/Map/Background/zone_accent_line.png')",
       "Bash(\"/Applications/Unity Hub.app/Contents/MacOS/Unity Hub\" -- --headless install --version 6000.3.13f1 --module ios)",
       "Bash(awk 'BEGIN{o=0;c=0} /{/{o++} /}/{c++} END{print \"Opens:\",o,\"Closes:\",c}' MapThemeWiringEditor.cs)",
-      "Bash(awk 'BEGIN{o=0;c=0} /{/{o++} /}/{c++} END{print \"Opens:\",o,\"Closes:\",c}' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Editor/MapThemeWiringEditor.cs\")"
+      "Bash(awk 'BEGIN{o=0;c=0} /{/{o++} /}/{c++} END{print \"Opens:\",o,\"Closes:\",c}' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Editor/MapThemeWiringEditor.cs\")",
+      "Bash(xargs -I {} basename {})",
+      "Bash(sort -t: -k2 -u)",
+      "Bash(dotnet build:*)",
+      "Read(//^--- !u!1/{lastGO=$0} /component: \\\\{fileID: 602846628\\\\}/**)"
     ],
     "additionalDirectories": [
       "/private/tmp",

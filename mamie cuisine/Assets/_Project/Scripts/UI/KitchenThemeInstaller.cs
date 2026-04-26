@@ -228,8 +228,12 @@ namespace MamieCuisine.UI
         {
             if (_kitchenHudUI == null) return;
 
-            // Search in kitchen hierarchy
+            // Search in kitchen hierarchy — try both names
             var caurisContainer = FindChildRecursive(_kitchenHudUI.transform, "CaurisContainer");
+            if (caurisContainer == null)
+                caurisContainer = FindChildRecursive(_kitchenHudUI.transform, "CaurisCounter");
+            if (caurisContainer == null)
+                caurisContainer = FindChildRecursive(_kitchenHudUI.transform, "CaurisSection");
             if (caurisContainer == null) return;
 
             // Increase width so icon + text don't overlap
@@ -241,34 +245,42 @@ namespace MamieCuisine.UI
             if (hlg != null)
                 hlg.spacing = 8f;
 
-            // Fix icon: set proper size, sprite, and ensure visible
+            // Fix icon: set proper size, sprite, and ensure visible — create if missing
             var caurisIcon = FindChildRecursive(caurisContainer, "CaurisIcon");
-            if (caurisIcon != null)
+            if (caurisIcon == null)
             {
-                caurisIcon.gameObject.SetActive(true);
+                // Create the icon GameObject
+                var iconGO = new GameObject("CaurisIcon");
+                iconGO.transform.SetParent(caurisContainer, false);
+                iconGO.transform.SetAsFirstSibling();
+                iconGO.AddComponent<RectTransform>();
+                iconGO.AddComponent<Image>();
+                caurisIcon = iconGO.transform;
+            }
 
-                var iconRect = caurisIcon.GetComponent<RectTransform>();
-                if (iconRect != null)
-                    iconRect.sizeDelta = new Vector2(40f, 40f);
+            caurisIcon.gameObject.SetActive(true);
 
-                // Force LayoutElement so HLG respects the size
-                var iconLE = caurisIcon.GetComponent<LayoutElement>();
-                if (iconLE == null) iconLE = caurisIcon.gameObject.AddComponent<LayoutElement>();
-                iconLE.preferredWidth = 40f;
-                iconLE.preferredHeight = 40f;
-                iconLE.flexibleWidth = 0f;
+            var iconRect = caurisIcon.GetComponent<RectTransform>();
+            if (iconRect != null)
+                iconRect.sizeDelta = new Vector2(40f, 40f);
 
-                var iconImg = caurisIcon.GetComponent<Image>();
-                if (iconImg != null)
+            // Force LayoutElement so HLG respects the size
+            var iconLE = caurisIcon.GetComponent<LayoutElement>();
+            if (iconLE == null) iconLE = caurisIcon.gameObject.AddComponent<LayoutElement>();
+            iconLE.preferredWidth = 40f;
+            iconLE.preferredHeight = 40f;
+            iconLE.flexibleWidth = 0f;
+
+            var iconImg = caurisIcon.GetComponent<Image>();
+            if (iconImg != null)
+            {
+                var sprite = Resources.Load<Sprite>("MarketTheme/Icon_Cauris_Gold");
+                if (sprite != null)
                 {
-                    var sprite = Resources.Load<Sprite>("MarketTheme/Icon_Cauris_Gold");
-                    if (sprite != null)
-                    {
-                        iconImg.sprite = sprite;
-                        iconImg.color = Color.white;
-                        iconImg.preserveAspect = true;
-                        iconImg.enabled = true;
-                    }
+                    iconImg.sprite = sprite;
+                    iconImg.color = Color.white;
+                    iconImg.preserveAspect = true;
+                    iconImg.enabled = true;
                 }
             }
 
@@ -349,7 +361,7 @@ namespace MamieCuisine.UI
                 trackerRect.anchorMax = new Vector2(0.95f, 1f);
                 trackerRect.pivot = new Vector2(0.5f, 1f);
                 trackerRect.anchoredPosition = new Vector2(0f, -90f - safeTop);
-                trackerRect.sizeDelta = new Vector2(0f, 120f);
+                trackerRect.sizeDelta = new Vector2(0f, 200f);
             }
 
             // Apply BasketPanel_Wood background (same as market basket)
@@ -371,16 +383,31 @@ namespace MamieCuisine.UI
             }
             trackerImg.raycastTarget = false;
 
+            // Ensure any layout group on the tracker doesn't shrink icons
+            var trackerHLG = recipeTracker.GetComponent<HorizontalLayoutGroup>();
+            if (trackerHLG != null)
+            {
+                trackerHLG.childControlWidth = false;
+                trackerHLG.childControlHeight = false;
+                trackerHLG.childForceExpandWidth = false;
+                trackerHLG.childForceExpandHeight = false;
+                trackerHLG.childAlignment = TextAnchor.MiddleCenter;
+                trackerHLG.spacing = 4f;
+            }
+
             // Hide all text labels in the recipe tracker (INGREDIENTS, dish name, counter)
             HideAllTextLabels(recipeTracker.transform);
 
             // (all text labels already hidden by HideAllTextLabels above)
 
-            // Enlarge ingredient icons
-            EnlargeIngredientIcons(recipeTracker.transform, 96f);
+            // Enlarge ingredient icons (big size for visibility)
+            EnlargeIngredientIcons(recipeTracker.transform, 180f);
 
             // Add "+" and "=" formula separators
             StartCoroutine(AddFormulaSymbols(recipeTracker.transform));
+
+            // Make dish icon visible and properly sized
+            ShowDishIcon(recipeTracker);
 
             Debug.Log("[KitchenThemeInstaller] Recipe tracker styled with wood panel.");
         }
@@ -397,6 +424,34 @@ namespace MamieCuisine.UI
                 // Don't hide our own formula separators
                 if (tmp.gameObject.name.Contains("Sep")) continue;
                 tmp.gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>
+        /// Shows the dish icon in the recipe tracker after the "=" sign.
+        /// Creates one if it doesn't exist in the prefab.
+        /// </summary>
+        private void ShowDishIcon(RecipeTrackerUI recipeTracker)
+        {
+            // Try to find DishIcon in children
+            var dishIconTransform = FindChildRecursive(recipeTracker.transform, "DishIcon");
+            if (dishIconTransform != null)
+            {
+                dishIconTransform.gameObject.SetActive(true);
+                var rect = dishIconTransform.GetComponent<RectTransform>();
+                if (rect != null)
+                    rect.sizeDelta = new Vector2(180f, 180f);
+
+                var le = dishIconTransform.GetComponent<LayoutElement>();
+                if (le == null) le = dishIconTransform.gameObject.AddComponent<LayoutElement>();
+                le.preferredWidth = 180f;
+                le.preferredHeight = 180f;
+                le.minWidth = 180f;
+                le.minHeight = 180f;
+                le.flexibleWidth = 0f;
+
+                // Ensure it's at the end (after "=" separator)
+                dishIconTransform.SetAsLastSibling();
             }
         }
 

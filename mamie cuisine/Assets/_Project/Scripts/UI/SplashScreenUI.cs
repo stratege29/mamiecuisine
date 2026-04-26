@@ -200,11 +200,13 @@ namespace MamieCuisine.UI
                 _subtitleRestPos = _subtitleRT.anchoredPosition;
             }
 
-            // Master canvas group starts invisible and non-interactive.
+            // Master canvas group starts OPAQUE to cover the scene from the very
+            // first frame — prevents the map/other canvases from flashing before
+            // the splash sequence begins its animations.
             if (_masterCG != null)
             {
-                _masterCG.alpha          = 0f;
-                _masterCG.blocksRaycasts = false;
+                _masterCG.alpha          = 1f;
+                _masterCG.blocksRaycasts = true;
                 _masterCG.interactable   = false;
             }
 
@@ -256,7 +258,7 @@ namespace MamieCuisine.UI
 
             if (_masterCG != null)
             {
-                _masterCG.alpha = 0f;
+                _masterCG.alpha = 1f;
             }
 
             if (_splashCoroutine != null)
@@ -311,19 +313,12 @@ namespace MamieCuisine.UI
         /// </summary>
         private IEnumerator RunSplashSequence()
         {
-            // ------------------------------------------------------------------
-            // Initial master fade-in from black.
-            // ------------------------------------------------------------------
+            // Master CG is already at alpha 1 from Awake/Show — no fade-in needed.
+            // This ensures the splash covers the scene from the very first frame.
             if (_masterCG != null)
             {
-                _masterCG.alpha          = 0f;
+                _masterCG.alpha          = 1f;
                 _masterCG.blocksRaycasts = false;
-
-                yield return DOTween
-                    .To(() => _masterCG.alpha, a => _masterCG.alpha = a, 1f, 0.3f)
-                    .SetEase(Ease.Linear)
-                    .SetAutoKill(true)
-                    .WaitForCompletion();
             }
 
             // ------------------------------------------------------------------

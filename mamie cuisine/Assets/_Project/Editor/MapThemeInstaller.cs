@@ -35,11 +35,6 @@ namespace MamieCuisine.Editor
 
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-
-            // Select it in the inspector
-            Selection.activeObject = config;
-            EditorGUIUtility.PingObject(config);
 
             Debug.Log("[MapThemeInstaller] MapSpriteConfig populated with all map sprites!");
         }

@@ -1,0 +1,363 @@
+{
+  "metadata": {
+    "project": "Mamie Cuisine - Jeu de cuisine ivoirien V2",
+    "count": 50,
+    "style_prefix": "Game asset, 2D illustration, slightly stylized, colorful, top-down view, mobile game icon style, centered composition, no text,",
+    "background_suffix": "Subject fully centered and visible, placed on a perfectly flat solid chroma key green background (#00B140), uniform background with no gradient, no shadow falling on the background, no props beyond the dish, no text, no logo, no watermark, suitable for clean cutout and alpha masking.",
+    "recommended_resolution": "1024x1024",
+    "aspect_ratio": "1:1"
+  },
+  "dishes": [
+    {
+      "id": 1,
+      "name": "Alloco",
+      "slug": "alloco",
+      "research_notes": "Bananes plantain très mûres (peau noire-jaune), coupées en biais en rondelles de 1-1,5 cm, frites à 170°C jusqu'à doré caramélisé. Servi avec sauce piment : tomates, oignons et piment rouge mixés et réduits (pas de sauce piment crue pilée). Assiette simple émaillée ou papier alimentaire. Couleur dominante : jaune doré à brun caramel, sauce rouge-orangé.",
+      "prompt_core": "Authentic Ivorian Alloco: thick diagonal-cut slices of very ripe plantain (plantain mûr, almost black-skinned before frying), deep-fried in hot oil until deep golden-caramel brown on the edges with a soft bright-yellow interior visible on cut faces, glossy from oil, piled casually on a plain white enamel plate or small round aluminum plate, served next to a small ramekin of cooked tomato-onion-chili sauce (reduced red-orange sauce piment, slightly chunky, glossy surface, with visible bits of scotch bonnet pepper and onion), a few raw finely chopped red onion pieces as a tiny garnish, warm street-food lighting, no greenery."
+    },
+    {
+      "id": 2,
+      "name": "Attieké Poisson",
+      "slug": "attieke-poisson",
+      "research_notes": "Attiéké = semoule de manioc fermenté, grains fins blanc cassé, humide, légèrement acidulé (PAS du couscous jaune de blé). Servi avec un tilapia entier braisé à la braise, peau dorée et marquée par le grill, farci d'herbes et d'ail, arrosé de citron. Accompagné d'une petite salade crue (tomate fraîche en dés, oignon rouge émincé, concombre en dés, piment frais) assaisonnée à l'huile et vinaigre. Assiette émaillée ou feuille de bananier.",
+      "prompt_core": "Authentic Ivorian Attiéké Poisson: a generous mound of fluffy pale off-white fermented cassava semolina grains (attiéké, fine couscous-like granules, slightly moist, never yellow), served on a flat enamel plate next to a whole charcoal-grilled tilapia with blistered charred golden-brown skin marked by grill lines, the belly stuffed with green parsley and garlic. On the side, a small heap of fresh raw diced tomato, finely chopped red onion, diced cucumber, and a single green chili (a raw chopped vegetable condiment called 'salade'), with a lemon wedge. Clean appetizing presentation, slight oil sheen on fish, soft daylight."
+    },
+    {
+      "id": 3,
+      "name": "Choukouya",
+      "slug": "choukouya",
+      "research_notes": "Viande de mouton ou bœuf en morceaux (pas toujours en brochettes à la ivoirienne, souvent servi en morceaux grillés sans pique), marinée et grillée, généreusement enrobée de poudre de piment kankankan (couleur rouge-orangé, mélange gingembre-arachide-piment-cola). Servi sur papier brun avec oignons crus émincés et piment frais haché, parfois une moitié de citron. Ambiance maquis/rue.",
+      "prompt_core": "Authentic Ivorian Choukouya: chunky pieces of charcoal-grilled mutton or beef (bone-in pieces, not skewers), deeply charred with blackened crispy edges and juicy pink interior, heavily dusted with reddish-orange kankankan spice powder (a peanut-chili-ginger rub) that clings to the meat surface, piled on brown butcher paper or a small enamel tray, topped with a generous scatter of raw finely chopped red onion and fresh chopped green and red chili, a lemon wedge on the side, smoky haze, street-food maquis style, rich warm colors dominated by dark mahogany meat and bright onion white."
+    },
+    {
+      "id": 4,
+      "name": "Foutou Banane",
+      "slug": "foutou-banane",
+      "research_notes": "Pâte pilée de banane plantain mûre + manioc bouilli, dôme lisse beige clair légèrement jaune-ivoire (PAS blanc pur). Se sert OBLIGATOIREMENT avec une sauce (sauce graine ou sauce claire), le foutou seul est inutilisable. Assiette creuse ou demi-calebasse, sauce à côté.",
+      "prompt_core": "Authentic Ivorian Foutou Banane: a smooth elastic dome of pounded ripe plantain and cassava paste, beige-ivory yellowish color (not pure white), glossy supple surface showing the stretchy pounded texture, placed on one side of a wide ceramic plate. On the other side, a small bowl or pool of rich sauce graine (deep orange-red palm nut sauce with visible palm oil sheen and a piece of smoked fish or beef). Plate sits on a simple wooden or enamel surface. Warm homestyle presentation, no greenery, no rice."
+    },
+    {
+      "id": 5,
+      "name": "Foutou Igname",
+      "slug": "foutou-igname",
+      "research_notes": "Pâte d'igname pilée, très blanche (blanc cassé à ivoire), texture ferme et élastique, dôme lisse. Traditionnellement accompagnée de sauce arachide ou sauce feuille (pas sauce aubergine spécifiquement). Pays Akan du centre.",
+      "prompt_core": "Authentic Ivorian Foutou Igname: a large smooth perfectly round dome of pounded yam, off-white to pale ivory color, dense and glossy elastic surface (firmer and whiter than plantain foutou), sitting on one side of a wide flat plate. Accompanied by a separate small bowl of thick creamy light-brown peanut sauce (sauce arachide) with a visible piece of chicken and a sheen of red palm oil on the surface. Homestyle rustic presentation on a plain enamel plate, warm inviting tones, no rice, no greens."
+    },
+    {
+      "id": 6,
+      "name": "Garba",
+      "slug": "garba",
+      "research_notes": "Plat de rue iconique d'Abidjan. Attiéké grossier (gros grains) + thon frit EXCLUSIVEMENT (si autre poisson = attiéké poisson, pas garba). Thon coupé en épais morceaux avec arêtes, frit dans huile très chaude, chair dorée-brune croustillante. Servi dans un petit plat en aluminium ou papier journal/papier brun. Garnitures CRUES : piment frais haché, tomate et oignon en dés, parfois concombre. Se mange avec les mains.",
+      "prompt_core": "Iconic Ivorian street food Garba: a mound of coarse-grained attiéké (off-white fermented cassava semolina, chunkier than regular attiéké), topped with thick crispy deep-fried tuna chunks (dark golden-brown charred crust, visible flaky pink-gray tuna flesh and spine bone), served on a small aluminum tray or greasy brown paper. Finely chopped raw red onion, diced fresh tomato, small green-red chopped chili, and a drizzle of oil scattered on top. Humble street-food aesthetic, eaten with hands, deliberately unpolished casual presentation, strong oil glisten, no utensils, no lemon."
+    },
+    {
+      "id": 7,
+      "name": "Kabato",
+      "slug": "kabato",
+      "research_notes": "Kabato = tô de maïs du nord (Dioula, Sénoufo, Koyaka). Pâte épaisse de farine de maïs cuite avec potasse, couleur jaune clair à jaune doré (maïs jaune) ou blanche (maïs blanc). Dôme ou boule ferme. Accompagné de sauce gombo frais, sauce dah (oseille/arachide), ou sauce kopé. PAS de sauce arachide automatique.",
+      "prompt_core": "Northern Ivorian Kabato: a firm rounded dome of cooked cornmeal paste (maize dough), pale yellow to golden-yellow color from yellow corn flour, slightly glossy smooth surface with a dense polenta-like appearance, placed on a flat enamel plate. Served with a small bowl of slimy green okra sauce (sauce gombo) with pieces of smoked fish and red palm oil droplets on top, or dark greenish sorrel dah sauce. Northern Ivorian Dioula/Senoufo rustic presentation, clay-colored serving dish, warm golden tones contrasting with dark green sauce."
+    },
+    {
+      "id": 8,
+      "name": "Kedjenou",
+      "slug": "kedjenou",
+      "research_notes": "Plat emblématique Baoulé. Poulet ikélé (fermier) en morceaux, mijoté dans canari (pot de terre cuite scellé à la feuille de bananier) SANS ajout d'eau. Ingrédients : tomates fraîches, aubergines africaines (petites, vertes), oignons, piments entiers, gingembre, ail, thym, laurier. Sauce rouge-orangé concentrée, morceaux visibles. Servi dans le canari même ou transféré. Accompagné d'attiéké ou riz.",
+      "prompt_core": "Authentic Ivorian Kedjenou de poulet: tender bone-in chunks of free-range chicken slow-braised in a small dark terracotta clay pot (canari) with a narrow opening and rustic unglazed surface, visible banana leaf fragments around the rim for sealing. The stew inside is a concentrated deep red-orange tomato-based reduction (no added water) with chunks of fresh tomato, small green African eggplants, sliced onions, visible whole scotch bonnet peppers (red and yellow), fresh thyme sprigs and a bay leaf. Rich aromatic steam rising. The pot sits on a woven raffia mat or wooden surface, rustic warm lighting."
+    },
+    {
+      "id": 9,
+      "name": "Placali Sauce Graine",
+      "slug": "placali-sauce-graine",
+      "research_notes": "Placali = pâte de manioc fermenté, couleur BLANC CASSÉ à gris très clair légèrement translucide (PAS blanc pur neige), texture très collante, étirable, légèrement acidulée. Dôme souple. Sauce graine = sauce rouge-orangé profonde issue de la pulpe des noix de palme, avec morceaux de viande fumée, poisson fumé ou crabe, gouttelettes d'huile de palme en surface.",
+      "prompt_core": "Authentic Ivorian Placali Sauce Graine: a soft glossy dome of fermented cassava paste (off-white to very light grey, slightly translucent, stretchy and sticky texture like a thick supple dough, visibly elastic with a gentle sheen), served on one side of a wide enamel plate. Next to it, a generous pool or bowl of deep brick-red to rust-orange palm nut sauce (sauce graine), glossy with floating red palm oil droplets, containing chunks of smoked fish, a piece of smoked beef, and a crab claw. Strong color contrast between pale placali and fiery orange sauce, rustic warm homestyle presentation."
+    },
+    {
+      "id": 10,
+      "name": "Poisson Braisé",
+      "slug": "poisson-braise",
+      "research_notes": "Tilapia entier (machoiron ou carpe possibles), fendu le long du dos, mariné ail-gingembre-persil-citron-piment-oignon, grillé à la braise. Peau dorée-brunie marquée de quadrillage charbon. Ventre farci d'herbes vertes. Arrosé d'huile pendant cuisson. Servi sur feuille de bananier ou assiette simple avec oignons crus émincés et tomates en dés, citron.",
+      "prompt_core": "Authentic Ivorian Poisson Braisé: a whole charcoal-grilled tilapia, butterflied open along the back, skin a rich golden-bronze color with blackened crispy char marks and grill lines, flesh white and flaky visible through the opening, stuffed with finely chopped green parsley, garlic and small chopped chili, glistening from a final oil baste. Served on a large fresh green banana leaf placed on a flat enamel plate. Garnished with thin raw red onion rings and a handful of diced fresh tomato scattered around, a half lemon on the side. Smoky atmospheric street-food vibe."
+    },
+    {
+      "id": 11,
+      "name": "Riz Gras",
+      "slug": "riz-gras",
+      "research_notes": "Riz cuit directement dans une sauce tomate concentrée (oignons, concentré + tomates fraîches, ail, piment, huile). Couleur orange-rouge profond uniforme (plus terne et brun-orangé que le jollof ghanéen vif). Grains bien séparés, gras et luisants. Servi avec morceaux de bœuf mijoté ou poulet, parfois légumes (carottes, chou, aubergine). Plat festif.",
+      "prompt_core": "Authentic Ivorian Riz Gras: a generous mound of deep orange-red tomato-cooked rice (each grain separate, well-coated in reduced tomato sauce, warm rust-orange color, slightly oily glisten), served on a wide enamel plate. Topped with tender dark braised beef chunks (cooked in the same sauce, deep mahogany color) and optionally a piece of stewed chicken, with visible chunks of cooked carrot, cabbage, and African eggplant around the rice. A small pile of raw chopped red onion and a whole scotch bonnet pepper on the side. Hearty homestyle family dish, warm appetizing tones."
+    },
+    {
+      "id": 12,
+      "name": "Riz Sauce Graine",
+      "slug": "riz-sauce-graine",
+      "research_notes": "Riz blanc cuit nature servi en mound, avec la sauce graine orange-rouge à côté ou versée autour. Sauce graine contient typiquement crabe entier, poisson fumé, morceaux de viande/bœuf fumé, parfois escargots. Huile de palme en surface.",
+      "prompt_core": "Authentic Ivorian Riz Sauce Graine: a fluffy mound of plain white steamed rice on one side of a wide plate, next to a generous pool of thick deep orange-red palm nut sauce (sauce graine) with visible floating red palm oil, containing a whole fresh crab (shell and claws), chunks of smoked fish, and a piece of smoked beef. Strong visual contrast between pure white rice and fiery rust-orange sauce. Homestyle Ivorian presentation on a flat enamel plate, no vegetables other than what's in the sauce, appetizing warm lighting."
+    },
+    {
+      "id": 13,
+      "name": "Sauce Arachide",
+      "slug": "sauce-arachide",
+      "research_notes": "Sauce à base de pâte d'arachide (beurre de cacahuète) + tomate concentrée, couleur brun-caramel à orange-brun chaud (pas jaune ni rouge vif). Épaisse et crémeuse, une pellicule d'huile remonte en surface. En Côte d'Ivoire servie avec poulet fumé ou bœuf, sans légumes (contrairement au maffé sénégalais). Accompagnée de riz, foutou ou tô.",
+      "prompt_core": "Authentic Ivorian Sauce Arachide: a thick creamy warm-brown to orange-brown peanut sauce (the color of milk chocolate with an orange tint from tomato), glossy with a visible slick of red-orange palm oil risen on the surface, containing large tender pieces of smoked chicken or braised beef, served in a round ceramic bowl next to a separate mound of white rice on a flat plate. No vegetables in the sauce (Ivorian style, unlike Senegalese maffé), rich smooth creamy texture, warm comforting homestyle tones."
+    },
+    {
+      "id": 14,
+      "name": "Sauce Claire",
+      "slug": "sauce-claire",
+      "research_notes": "Sauce claire = bouillon léger et fluide, pas un bouillon transparent eau mais une sauce légère tomate-aubergine mixée. Couleur brun-orangé léger avec tomates. Contient poisson frais (carpe/tilapia) ou viande, aubergines africaines entières ou coupées, gombo parfois, akpi en poudre, piment entier. Servie en bol profond avec foutou ou attiéké à côté.",
+      "prompt_core": "Authentic Ivorian Sauce Claire: a light flowing broth-like sauce, pale orange-brown color from blended tomato and African eggplant base (not transparent, slightly opaque like a thin stew), served steaming in a deep ceramic bowl. Contains whole pieces of fresh tilapia fish with skin on, small green African eggplants halved, a whole red scotch bonnet pepper floating on top, slices of onion, and a slight glisten of oil. Spicy aromatic look, akpi seeds visible, eaten as broth with foutou dipped in. Homestyle warm rustic tone."
+    },
+    {
+      "id": 15,
+      "name": "Toh Sauce Dah",
+      "slug": "toh-sauce-dah",
+      "research_notes": "Toh = pâte de maïs/mil/sorgho du nord, couleur jaune doré ferme. Sauce dah = sauce à l'oseille de Guinée (Hibiscus sabdariffa, feuilles vertes-rougeâtres) + pâte d'arachide + oignons + tomates. Couleur vert foncé avec tons rougeâtres. Contient viande ou poisson fumé. Plat traditionnel Nord (Dioula/Malinké).",
+      "prompt_core": "Northern Ivorian Toh Sauce Dah: a firm yellow dome of cooked corn-flour paste (tô de maïs, golden-yellow polenta-like dense paste, smooth surface), placed on a flat plate. Next to it, a bowl of dark greenish-brown sorrel sauce (sauce dah) made from Guinea sorrel leaves and peanut paste, slightly slimy viscous texture, deep forest-green with reddish tones, containing chunks of smoked meat or smoked fish. Strong color contrast between bright yellow tô and dark olive-green sauce, rustic northern Dioula/Senoufo presentation on plain enamel plate, warm homestyle lighting."
+    },
+    {
+      "id": 16,
+      "name": "Sauce Djoumblé",
+      "slug": "sauce-djoumble",
+      "research_notes": "Djoumblé = poudre de gombo séché et moulu, couleur brun-vert. Sauce épaisse et visqueuse, brun-olive foncé (pas vert vif comme gombo frais), plus terreuse. Contient viande ou poisson fumé, huile rouge (palme), crevettes séchées. Servie avec foutou ou placali.",
+      "prompt_core": "Authentic Ivorian Sauce Djoumblé: a thick viscous dark olive-brown to khaki-green sauce made from dried powdered okra (djoumblé), slimy and glossy texture with a slight stringy drip effect, topped with a visible slick of orange-red palm oil, containing chunks of smoked beef, smoked fish flakes, and a few whole shrimp. Served in a deep dark ceramic bowl. Darker and more earthy than fresh okra sauce. Alongside on the same plate, a small portion of foutou dome for scale. Authentic traditional West African homestyle presentation, warm lighting."
+    },
+    {
+      "id": 17,
+      "name": "Foutou Banane Gagnoa",
+      "slug": "foutou-banane-gagnoa",
+      "research_notes": "Variante Bété de Gagnoa : foutou de plantain mûre + manioc, plus jaune-orangé car on ajoute de l'huile rouge de palme au pilage. Servi avec sauce graine ou sauce gombo Bété. Présentation plus rustique, pays forestier.",
+      "prompt_core": "Foutou Banane from Gagnoa (Bété style): a glossy smooth dome of pounded plantain and cassava paste with a warm yellow-orange tint (from a small addition of red palm oil during pounding, deeper yellow than standard foutou), supple elastic texture visible, on a rustic clay or enamel plate. Served with a bowl of dark red-orange Bété-style sauce graine with smoked fish and forest meat chunks. Rustic forest-region homestyle presentation, warm earth tones, woven mat or wooden surface underneath."
+    },
+    {
+      "id": 18,
+      "name": "Sauce Graine",
+      "slug": "sauce-graine",
+      "research_notes": "Sauce graine seule, servie en bol profond. Couleur rouge brique à orange rouille profond (pulpe de noix de palme). Huile de palme rouge qui remonte. Contient bœuf, poisson fumé, crabe, parfois escargots. Origine Akan/Krou.",
+      "prompt_core": "Authentic Ivorian Sauce Graine (featured alone): a deep rust-orange to brick-red palm nut sauce served in a round dark ceramic bowl, thick and glossy with a shimmering surface slick of bright red palm oil pooling on top. Contains large chunks of braised beef, a piece of smoked fish, a whole crab claw visible above the sauce, and a whole floating scotch bonnet pepper. Rich textured appearance with visible palm pulp fibers. Strong fiery warm color, appetizing and hearty, on a simple wooden surface."
+    },
+    {
+      "id": 19,
+      "name": "Poisson Braisé San-Pedro",
+      "slug": "poisson-braise-san-pedro",
+      "research_notes": "Variante côtière de San-Pedro : poisson plus gros (barracuda, capitaine, thiof), grillé entier à la braise sur feu de bois. Servi sur grande feuille de bananier avec oignons crus, citron, attiéké ou alloco. Ambiance port/plage, poisson très frais.",
+      "prompt_core": "Coastal Ivorian Poisson Braisé from San-Pedro style: a large whole charcoal-grilled fish (capitaine or barracuda, elongated with silvery-dark skin), crispy blackened grill-marked skin with golden-bronze tones, butterflied open showing white flaky flesh, generously stuffed with green herbs and garlic, glistening from oil baste. Resting on a large fresh bright-green banana leaf spread across a wooden board, surrounded by thick onion rings, a halved lemon, and a small pile of alloco (fried plantain slices) on the side. Coastal seafront atmosphere, bright natural light."
+    },
+    {
+      "id": 20,
+      "name": "Biékosseu",
+      "slug": "biekosseu",
+      "research_notes": "Plat Akyé (Attié) du sud-est. Biéko = piment, sseu = eau. Sauce épaisse à base de tomates, oignons, aubergines africaines et beaucoup de piment frais, mijotée avec poulet ou poisson. Couleur rouge-orangé intense. Servie OBLIGATOIREMENT avec foutou banane.",
+      "prompt_core": "Authentic Ivorian Biékosseu (Attié people dish): a thick intensely spicy red-orange sauce made from fresh tomatoes, onions, African eggplants and abundant fresh red chili peppers, cooked until reduced and thick with glossy oil surface, containing large chunks of chicken or whole pieces of fish. The sauce is served in a dark ceramic bowl next to a yellowish dome of foutou banane on the same plate. Visible whole chopped chili pieces floating in the sauce, deep red color indicating its fiery character, rustic south-east Attié regional presentation."
+    },
+    {
+      "id": 21,
+      "name": "Placali Sauce Kopé",
+      "slug": "placali-sauce-kope",
+      "research_notes": "Placali blanc-grisâtre collant + sauce kopé = sauce de gombo frais râpé à l'huile rouge. Couleur vert foncé brillant avec reflets rouge-orangé de l'huile de palme. Très visqueuse/filante, texture mucilagineuse caractéristique. Contient kplo (peau de bœuf), poisson fumé, crabes, crevettes.",
+      "prompt_core": "Authentic Ivorian Placali Sauce Kopé: a pale off-white stretchy dome of fermented cassava paste (placali, slightly translucent greyish) on one side of a flat plate. On the other side, a bowl of vivid dark-green slimy okra sauce (sauce kopé) topped with a bright orange-red slick of palm oil, extremely viscous with characteristic mucilaginous stringy texture dripping from a spoon, containing chunks of smoked beef skin (kplo), smoked fish, a whole crab claw, and dried shrimp. Strong contrast between pale placali and glossy green-orange sauce, rich textured homestyle presentation."
+    },
+    {
+      "id": 22,
+      "name": "Atiessou",
+      "slug": "atiessou",
+      "research_notes": "Attention : Atiessou n'est pas un gâteau sucré. C'est un plat traditionnel à base de farine de maïs cuite en petits dômes/boules, parfois mélangée avec arachides pilées, accompagnée de sauce de poisson ou sauce claire. Peu documenté en ligne, repose sur connaissances régionales. Couleur jaune doré.",
+      "prompt_core": "Traditional Ivorian Atiessou: small golden-yellow cornmeal dumplings or patties, slightly coarse grainy texture, arranged on a flat clay plate next to a small bowl of light orange-brown tomato-fish sauce with pieces of smoked fish. Occasionally has crushed roasted peanuts sprinkled on top, giving a light brown fleck appearance. Served on a banana leaf or rustic enamel plate, homestyle village presentation, warm yellow-brown tones, no rice, no greens."
+    },
+    {
+      "id": 23,
+      "name": "Sauce Aubergine",
+      "slug": "sauce-aubergine",
+      "research_notes": "Sauce à base d'aubergines africaines (petites, vert-blanc, parfois jaunes, très différentes des aubergines européennes violettes), écrasées avec tomates, oignons, akpi/djansang (petites graines jaune-orangé qui épaississent). Couleur brun-verdâtre à ocre légèrement rosé. Contient poisson ou viande. Servie avec foutou, riz ou attiéké.",
+      "prompt_core": "Authentic Ivorian Sauce Aubergine (with akpi): a thick smooth pale ochre-to-beige sauce with greenish undertones, made from mashed small green African eggplants (not European purple eggplant), tomatoes, onions and akpi seeds that give it a nutty thickness and speckled appearance, glossy surface with a thin layer of oil, containing chunks of fresh fish or chicken. Served in a round ceramic bowl on a plate next to a small mound of foutou. Homestyle warm earthy tones, slight chunky texture visible, rustic appetizing presentation."
+    },
+    {
+      "id": 24,
+      "name": "Kedjenou Escargot",
+      "slug": "kedjenou-escargot",
+      "research_notes": "Spécialité Attié du sud-est. Gros escargots terrestres africains (Achatina, coquille brune-beige) dans un kedjenou : sauce tomate concentrée mijotée au canari avec aubergines, oignons, piment entier, ail, gingembre. Les escargots sont décortiqués avant ou servis dans coquille. Sauce rouge-brun foncé intense.",
+      "prompt_core": "Authentic Ivorian Kedjenou d'Escargot: a dark terracotta clay canari pot filled with large African land snails (Achatina, extracted grey-brown foot flesh visible with dark edges, sometimes still in their spiral tan-brown shells), braised in a concentrated dark red-brown tomato-based reduction sauce with small green African eggplants, sliced onions, whole scotch bonnet chili pepper, thyme sprigs, and a bay leaf. Aromatic steam rising. Served in the sealed clay pot with banana leaf fragments at the rim. Rustic Attié south-eastern regional dish, warm earthy tones, exotic presentation."
+    },
+    {
+      "id": 25,
+      "name": "Tchep Ivoirien",
+      "slug": "tchep-ivoirien",
+      "research_notes": "Version ivoirienne du thiéboudienne sénégalais (riz au poisson, appelé aussi tchep). Riz rouge-orangé cuit dans sauce tomate, avec poisson entier (capitaine, thiof) farci aux herbes (rof), légumes : carotte, chou, manioc, aubergine, navet, patate douce. Plat festif servi dans grand plat commun.",
+      "prompt_core": "Authentic Ivorian Tchep (thiéboudienne style): a generous bed of red-orange tomato-cooked rice (tchep rouge, each grain coated in tomato sauce, deep rust color), topped center-stage with a whole stuffed fish (grouper or carp) with crispy grilled skin, surrounded by large chunks of stewed vegetables: orange carrot rounds, cabbage wedges, white cassava chunks, green African eggplant, and a piece of sweet potato. Served on a large flat round communal platter for sharing. Festive abundant presentation, rich warm colors, traditional celebratory dish."
+    },
+    {
+      "id": 26,
+      "name": "Toh Odienné",
+      "slug": "toh-odienne",
+      "research_notes": "Variante Malinké d'Odienné (nord-ouest). Tô de mil ou sorgho, couleur plus grise-brunâtre que le tô de maïs jaune. Servi avec sauce gombo frais visqueuse ou sauce arachide épaisse. Présentation traditionnelle Malinké.",
+      "prompt_core": "Northern Ivorian Toh from Odienné (Malinké style): a firm dense dome of cooked millet or sorghum paste, darker greyish-brown color (distinct from yellow corn tô), smooth slightly matte surface, placed on a rustic clay plate. Accompanied by a separate bowl of slimy green okra sauce (sauce gombo) with tender pieces of braised mutton and a slick of red palm oil, stringy viscous texture visible. Contrast between earth-grey tô and vivid green sauce, rustic north-western Malinké presentation, warm homestyle lighting."
+    },
+    {
+      "id": 27,
+      "name": "Kabato Boundiali",
+      "slug": "kabato-boundiali",
+      "research_notes": "Kabato de Boundiali (pays Sénoufo). Pâte de maïs jaune dorée, servi avec sauce tchonron ou sauce arachide épicée aux oignons caramélisés. Présentation rustique Sénoufo, parfois sur feuille de teck ou dans calebasse.",
+      "prompt_core": "Kabato from Boundiali (Senoufo style): a rounded dome of deep golden-yellow cornmeal paste (kabato), dense firm texture with a smooth glossy top, placed in a half calabash or on a simple plate. Served with a side bowl of thick spiced peanut sauce with deep-caramelized sliced onions (brown-red edges) and chunks of smoked guinea fowl or beef, with red palm oil sheen. Rustic Senoufo village presentation, earthy rustic wooden surface, warm golden tones, no utensils."
+    },
+    {
+      "id": 28,
+      "name": "Sauce Arachide Nord",
+      "slug": "sauce-arachide-nord",
+      "research_notes": "Variante nord plus épaisse, plus concentrée en pâte d'arachide, couleur plus foncée (brun chocolat terne). Contient viande fumée (bœuf séché, agouti ou pintade), souvent plus relevée. Servie avec tô ou riz.",
+      "prompt_core": "Northern Ivorian Sauce Arachide: an extra-thick deep warm-brown peanut sauce (darker than southern version, chocolate-brown tint), ultra-creamy and concentrated with a strong oily sheen of red palm oil on top, containing large pieces of smoked beef or guinea fowl (pintade). Served in a dark ceramic bowl. Denser richer appearance than standard sauce arachide, with a whole scotch bonnet pepper floating on top and a few flakes of smoked fish. Accompanied by a small dome of yellow tô on the side, northern rustic presentation."
+    },
+    {
+      "id": 29,
+      "name": "Riz Gras du Nord",
+      "slug": "riz-gras-nord",
+      "research_notes": "Variante nord : moins tomate, plus d'oignons caramélisés, parfois ajout de chou, graines de néré. Couleur plus brun-doré qu'orange-rouge. Servi avec morceaux de bœuf ou mouton.",
+      "prompt_core": "Northern Ivorian Riz Gras: a mound of fragrant golden-brown rice cooked with caramelized onions and less tomato than the southern version (warm copper-brown color rather than rust-red), each grain separate and oily, mixed with tender chunks of braised mutton or beef, wedges of cabbage and slices of caramelized onion on top. Served on a large round platter for sharing, generous northern family-style portion, warm amber tones, slight sprinkle of néré seeds visible."
+    },
+    {
+      "id": 30,
+      "name": "Dégué",
+      "slug": "degue",
+      "research_notes": "Dessert / goûter frais. Perles/granules de mil cuit (couleur beige-jaune clair), mélangées avec yaourt sucré ou lait caillé, parfois avec fleur d'oranger, raisins secs, noix de coco râpée. Servi très froid en verre transparent ou bol, texture crémeuse et grumeleuse.",
+      "prompt_core": "Authentic Ivorian Dégué (Thiakry): a creamy cold dessert served in a clear tall glass or ceramic bowl, showing layers of small pale-beige cooked millet pearls suspended in thick white-cream yogurt (or fermented milk), visible granular couscous-like texture, slightly sweetened. Topped with a sprinkle of raisins, a few pieces of shredded coconut, and optionally crushed roasted peanuts. Cool refreshing tones, white and cream colors, condensation on the glass, eaten with a spoon, dessert-style presentation."
+    },
+    {
+      "id": 31,
+      "name": "Foufou Igname Bondoukou",
+      "slug": "foufou-igname-bondoukou",
+      "research_notes": "Variante Koulango/Abron de Bondoukou (est). Foufou d'igname blanc pur, très ferme, servi avec sauce gombo frais ou sauce feuille locale. Présentation traditionnelle de l'est ivoirien.",
+      "prompt_core": "Foufou Igname from Bondoukou (Koulango/Abron style): a large pristine white dome of pounded yam, denser and firmer than standard foutou, smooth glossy elastic surface pure ivory-white, placed on a rustic clay plate. Served with a separate bowl of bright slimy green fresh-okra sauce (sauce gombo frais) with smoked fish chunks and a sheen of palm oil. Strong visual contrast between pure white foufou and vivid green sauce, eastern Ivorian Koulango homestyle presentation, warm daylight tones."
+    },
+    {
+      "id": 32,
+      "name": "Soupe Claire du Nord",
+      "slug": "soupe-claire-nord",
+      "search_not_depth": true,
+      "research_notes": "Bouillon léger et très épicé du nord, à base de poulet fermier ou pintade, tomates, oignons, gingembre, piments entiers, graines de néré ou soumbala parfois. Couleur dorée à orange clair, liquide plus transparent que la sauce claire du sud.",
+      "prompt_core": "Northern Ivorian Soupe Claire: a steaming hot broth-style soup in a deep dark bowl, bright golden-amber transparent to slightly cloudy liquid (more fluid and lighter than southern sauce claire), with floating chunks of free-range chicken or guinea fowl with bone, slices of fresh tomato, thin rings of onion, one whole red scotch bonnet pepper, a few bay leaves, and visible small globules of oil on the surface. Steam rising, fiery spicy look, northern rustic deep-bowl presentation with a spoon on the side."
+    },
+    {
+      "id": 33,
+      "name": "Brochettes Suya",
+      "slug": "brochettes-suya",
+      "research_notes": "Origine Haoussa (Niger/Nigeria), adopté en Côte d'Ivoire. Fines tranches de bœuf enfilées en brochettes plates sur pique en bois, enrobées de poudre yaji (arachide pilée + piment + gingembre + épices), grillées à la braise. Couleur brun-rouge foncé avec poudre beige-orangée. Servies sur papier avec oignons crus et tomate en dés.",
+      "prompt_core": "Authentic West African Suya Brochettes (Ivorian street style): thin strips of beef threaded on long wooden skewers in a flat arrangement, grilled over charcoal with charred blackened edges, coated generously in a dusty reddish-orange peanut-chili yaji spice powder that clings to the meat surface. Arranged on brown paper or a wooden board, garnished with raw finely chopped red onion, diced fresh tomato, and a sprinkle of extra spice powder. Smoky haze, intense warm earthy colors dominated by brown-red-orange, street-food hawker vibe."
+    },
+    {
+      "id": 34,
+      "name": "Riz Sauce Feuilles",
+      "slug": "riz-sauce-feuilles",
+      "research_notes": "Sauce feuille ivoirienne = mélange feuilles de patate douce + épinards (parfois oseille), pas feuille de manioc comme au Congo. Couleur vert foncé. Contient poisson fumé (maquereau), viande, gombos, huile rouge. Servie avec riz blanc.",
+      "prompt_core": "Authentic Ivorian Riz Sauce Feuilles: a mound of fluffy white steamed rice on one side of a plate, next to a bowl of dark forest-green leafy sauce made from chopped sweet potato leaves and spinach (Ivorian style, not cassava leaves), thick textured with visible small leaf pieces, topped with a slick of orange-red palm oil, containing chunks of smoked mackerel (maquereau fumé, dark brown flaky fish), braised beef pieces, and a few fresh okra pods. Strong white-rice/green-sauce contrast, homestyle warm comforting presentation."
+    },
+    {
+      "id": 35,
+      "name": "Ragoût Pommes de Terre",
+      "slug": "ragout-pommes-de-terre",
+      "research_notes": "Pommes de terre en gros cubes dans sauce tomate concentrée au bœuf, avec oignons, ail, piment, laurier. Couleur rouge-orangé chaud. Plat familial de tous les jours.",
+      "prompt_core": "Authentic Ivorian Ragoût de Pommes de Terre: large chunks of golden-yellow potato (cooked tender but still holding their shape) simmered in a thick deep red-orange tomato-based stew with pieces of dark braised beef, sliced onion, crushed garlic, a bay leaf, and a floating green chili. Served in a round deep plate, the thick glossy tomato sauce coating each potato piece. Homestyle comforting family dish, steam rising, warm appetizing lighting, no greenery other than chili."
+    },
+    {
+      "id": 36,
+      "name": "Ragoût Igname",
+      "slug": "ragout-igname",
+      "research_notes": "Igname kponan en gros cubes blancs, mijotée dans sauce tomate-viande similaire au ragoût de pomme de terre. Plus féculent, couleur chair blanche contraste avec sauce rouge.",
+      "prompt_core": "Authentic Ivorian Ragoût d'Igname: large cubes of white yam (pure white starchy flesh, firm but tender) simmered in a thick rust-red tomato-based stew with chunks of braised beef, sliced onions, parsley, and a whole red scotch bonnet pepper. The glossy red sauce coats each yam cube, served in a deep wide plate. Strong contrast between white yam pieces and rust-red sauce, hearty homestyle family dish, steam rising, generous warm portion."
+    },
+    {
+      "id": 37,
+      "name": "Poulet Bicyclette",
+      "slug": "poulet-bicyclette",
+      "research_notes": "Poulet fermier (dit 'bicyclette' car il court partout), marinateurs ail-gingembre-citron-persil, braisé à la braise. Peau dorée marquée de grill, chair ferme. Servi entier ou coupé en morceaux avec attiéké ou alloco, oignons crus, citron. Ambiance maquis.",
+      "prompt_core": "Authentic Ivorian Poulet Bicyclette: a whole free-range chicken charcoal-grilled to a deep golden-mahogany brown, crispy lacquered skin with visible grill marks and blackened crispy edges, firm flesh (leaner than industrial chicken), marinated with ginger-garlic-parsley-lemon seen in green flecks stuck to the skin, brushed with oil for gloss. Served whole on a wooden board with a pile of raw red onion rings, halved lemon, and a small mound of coarse attiéké on the side. Smoky maquis street-food atmosphere, rustic appetizing look."
+    },
+    {
+      "id": 38,
+      "name": "Soupe de Poisson",
+      "slug": "soupe-de-poisson",
+      "research_notes": "Soupe claire de poisson frais, bouillon légèrement orangé par la tomate, contient morceaux de poisson, oignons, tomate, piment, akpi, gombos. Souvent servie en entrée ou repas léger.",
+      "prompt_core": "Authentic Ivorian Soupe de Poisson: a deep bowl of steaming hot spicy fish soup with a translucent amber-orange broth, containing large chunks of fresh tilapia or machoiron fish (skin-on pieces, white flaky flesh visible), slices of fresh tomato, onion rings, whole small green okra pods, a whole red scotch bonnet pepper, and floating oil droplets. Rich aromatic appearance, spicy look, served in a dark ceramic bowl on a simple surface, steam rising, warm coastal presentation."
+    },
+    {
+      "id": 39,
+      "name": "Garba Spécial",
+      "slug": "garba-special",
+      "research_notes": "Version premium/XXL du garba. Portion plus grosse d'attiéké, morceaux de thon frits abondants, parfois ajout d'œuf dur ou de morceaux extra, crudités plus généreuses, piment extra. Toujours sur papier ou aluminium.",
+      "prompt_core": "Ivorian Garba Spécial (premium street version): an extra-generous mound of coarse-grained attiéké piled high on a small aluminum tray, crowned with abundant thick crispy fried tuna chunks (dark golden-brown crust, visible pink-grey flaky interior), a halved hard-boiled egg, generous heaps of raw diced tomato, chopped red onion, thinly sliced chili, and a drizzle of fiery red-orange chili oil dripping down. Street-food luxury portion, deliberately abundant and messy, eaten with hands, strong oil glisten, bold warm colors."
+    },
+    {
+      "id": 40,
+      "name": "Riz Couché",
+      "slug": "riz-couche",
+      "research_notes": "Riz de la veille reconditionné dans une poêle avec sauce tomate concentrée et oignons, caramélisé sur les bords. Plat économique populaire du matin, dit 'couché' car préparé la veille puis réchauffé. Couleur orange-brun avec bords grillés.",
+      "prompt_core": "Ivorian Riz Couché (street breakfast rice): a scoop of leftover rice pan-fried with tomato concentrate and onions until slightly crispy and caramelized, warm orange-brown color with darker caramelized crispy edges visible, served simply on a small enamel plate or in a small plastic bowl. Topped with a few fried onion rings, a boiled egg halved on top, and a small drizzle of chili sauce. Humble affordable street-food appearance, no garnish greenery, warm amber tones, matte slightly oily texture."
+    },
+    {
+      "id": 41,
+      "name": "Sauce Kplala",
+      "slug": "sauce-kplala",
+      "research_notes": "Feuilles de kplala (Corchorus olitorius, même plante que le kpiin/crincrin/lalo, famille Jute mallow), écrasées avec potasse. Sauce très verte foncée, visqueuse/filante naturellement. Contient poisson fumé, crabes, crevettes, huile rouge. Servie avec placali ou foutou.",
+      "prompt_core": "Authentic Ivorian Sauce Kplala: a thick viscous dark emerald-green sauce made from crushed kplala leaves (corchorus/jute mallow), characteristic slimy stringy mucilaginous texture visible with filaments dripping, topped with a bright orange-red slick of palm oil. Contains chunks of smoked fish, a whole crab claw, dried shrimp, and a floating whole scotch bonnet pepper. Served in a dark ceramic bowl next to a pale placali dome. Strong bold vivid green color contrasting with red oil, rustic authentic village cuisine presentation."
+    },
+    {
+      "id": 42,
+      "name": "Foutou Sauce Kopé",
+      "slug": "foutou-sauce-kope",
+      "research_notes": "Foutou de plantain et manioc (jaune-beige) accompagné de sauce kopé (gombo frais râpé, vert foncé avec huile rouge). Préparation Baoulé ou Abidji classique.",
+      "prompt_core": "Authentic Ivorian Foutou Sauce Kopé: a glossy smooth yellow-beige dome of pounded plantain-cassava foutou on one side of a plate, next to a bowl of vivid dark-green slimy okra sauce (sauce kopé) with a prominent orange-red slick of palm oil on top, stringy viscous texture visible, containing chunks of smoked beef skin (kplo), smoked fish, and dried shrimp. Bold color contrast between warm yellow foutou and green-orange sauce, rustic Baoulé homestyle presentation on an enamel plate."
+    },
+    {
+      "id": 43,
+      "name": "Poisson Fumé Grillé",
+      "slug": "poisson-fume-grille",
+      "research_notes": "Poisson déjà fumé (souvent maquereau ou machoiron), re-grillé rapidement pour raffermir et chauffer. Couleur brun-cuivré très foncé, texture sèche et feuilletée. Servi avec attiéké, oignons, tomate, citron.",
+      "prompt_core": "Ivorian Poisson Fumé Grillé: a whole smoked mackerel or machoiron fish, very dark copper-brown to nearly-black skin from heavy smoking, re-grilled briefly for a crispy exterior with visible grill marks, dry flaky brownish-pink flesh showing inside through the slit. Placed on a green banana leaf on a flat enamel plate, garnished with fresh raw red onion rings and diced tomato, a lemon wedge. Intensely smoky dark appearance, rustic coastal village presentation, warm earthy colors."
+    },
+    {
+      "id": 44,
+      "name": "Alloco Grand Modèle",
+      "slug": "alloco-grand-modele",
+      "research_notes": "Version copieuse de l'alloco : grande assiette d'alloco doré + poisson frit ou œuf dur + sauce pimentée + crudités. Plat complet du maquis.",
+      "prompt_core": "Ivorian Alloco Grand Modèle (full meal version): an extra-generous plate of deep golden-brown caramelized fried ripe plantain slices piled high (thick diagonal rounds, crispy edges, soft yellow interior), accompanied by a whole fried fish with crispy skin, two halved hard-boiled eggs, a bowl of red-orange cooked tomato-onion-chili sauce (sauce piment), and a small side salad of raw diced tomato, onion and chili. Complete meal composition on a large enamel plate, abundant warm yellow-brown-red tones, appetizing maquis street food."
+    },
+    {
+      "id": 45,
+      "name": "Kedjenou Royal",
+      "slug": "kedjenou-royal",
+      "research_notes": "Version festive du kedjenou : poulet fermier entier premium, canari décoré, accompagnement généreux d'attiéké ou riz, présentation de fête.",
+      "prompt_core": "Kedjenou Royal (festive premium version): a large decorated terracotta clay canari pot brimming with slow-braised whole pieces of free-range chicken (tender pieces visibly falling off the bone) in a concentrated deep red-orange tomato reduction with small green African eggplants, onions, whole red and yellow scotch bonnet peppers, fresh thyme sprigs, and a bay leaf. Aromatic steam rising. The canari sits on a woven raffia mat next to a generous mound of fluffy white attiéké and a lemon wedge. Celebratory abundant warm presentation, rich vibrant colors, festive vibe."
+    },
+    {
+      "id": 46,
+      "name": "Placali Festival",
+      "slug": "placali-festival",
+      "research_notes": "Version festive du placali sauce graine, avec abondance de fruits de mer : crabes entiers, crevettes, poisson fumé, viande fumée. Plat de cérémonie.",
+      "prompt_core": "Placali Festival (celebratory version): a large smooth off-white stretchy dome of fermented cassava paste (placali, glossy supple elastic surface) on one side of an oversized platter, next to an abundant pool of deep rust-orange palm nut sauce (sauce graine) loaded with premium seafood: two whole fresh crabs with red shells, several large prawns, chunks of smoked fish, and a piece of smoked beef. Bright palm oil sheen, festive celebratory composition, generous portion, vivid warm orange and white color contrast."
+    },
+    {
+      "id": 47,
+      "name": "Atiessou Deluxe",
+      "slug": "atiessou-deluxe",
+      "research_notes": "Version raffinée de l'atiessou (cornmeal), présentation plus soignée, parfois sucrée avec lait et sucre ou accompagnée de sauce riche.",
+      "prompt_core": "Atiessou Deluxe (refined version): neatly shaped small golden-yellow cornmeal domes or patties (slightly grainy texture), arranged elegantly on a decorative plate, topped with a drizzle of sweetened condensed milk or a sprinkle of crushed roasted peanuts and coconut flakes, optionally served next to a small bowl of rich tomato-fish sauce. Refined rustic plating with warm golden-cream colors, appetizing elevated traditional presentation, no greenery."
+    },
+    {
+      "id": 48,
+      "name": "Sauce Légumes Spéciale",
+      "slug": "sauce-legumes-speciale",
+      "research_notes": "Plat moderne combinant plusieurs légumes : chou, carottes, haricots verts, aubergines, avec viande ou poisson dans sauce tomate. Plus coloré, cuisine urbaine moderne.",
+      "prompt_core": "Ivorian Sauce Légumes Spéciale (modern vegetable stew): a colorful mixed vegetable stew in a medium red-orange tomato-based sauce, containing visible cabbage wedges, orange carrot rounds, green beans, small green African eggplants, chunks of tender braised beef, and onion slices, all coated in glossy tomato sauce. Served in a wide deep plate next to a mound of fluffy white rice. Vibrant mix of green-orange-red-white, modern homestyle Ivorian cuisine, hearty nourishing presentation."
+    },
+    {
+      "id": 49,
+      "name": "Riz Festival",
+      "slug": "riz-festival",
+      "research_notes": "Riz festif ivoirien : riz gras orange coloré, garni de poulet rôti doré, crevettes, légumes colorés, plat de réception.",
+      "prompt_core": "Ivorian Riz Festival (celebratory rice platter): a generous bed of seasoned red-orange tomato rice (riz gras) on a large round platter, abundantly topped with golden roasted chicken pieces, grilled prawns, slices of hard-boiled egg, chunks of carrot and cabbage, and a scatter of fried plantain slices around the edge. Festive celebratory abundant composition, rich warm orange-yellow-brown tones, party-style sharing platter, appetizing and generous."
+    },
+    {
+      "id": 50,
+      "name": "APF Attieké Poisson Fumé",
+      "slug": "apf-attieke-poisson-fume",
+      "research_notes": "APF = Attiéké Poisson Fumé, déjeuner classique d'Abidjan. Attiéké blanc + gros morceau de poisson fumé (maquereau ou machoiron fumé brun foncé), crudités fraîches simples (tomate, oignon, piment).",
+      "prompt_core": "Authentic Ivorian APF (Attiéké Poisson Fumé): a fluffy mound of off-white fermented cassava semolina attiéké on one side of a flat plate, next to a large piece of dark brown smoked mackerel or machoiron fish (heavily smoked, matte dark copper skin, dry flaky flesh visible), and a small heap of raw diced tomato, chopped red onion, thinly sliced fresh green chili and a lemon wedge. Classic Abidjan lunch plate, simple unpretentious presentation, warm earthy tones dominated by off-white attiéké and dark smoked fish, no green leaves."
+    }
+  ]
+}

@@ -34,6 +34,10 @@ namespace MamieCuisine.UI
         [Header("Level & Dish Info")]
         [SerializeField] private TextMeshProUGUI _dishNameText;
         [SerializeField] private TextMeshProUGUI _cityNameText;
+        [SerializeField] private TextMeshProUGUI _levelBadgeText;
+        [SerializeField] private TextMeshProUGUI _bestScoreText;
+        [SerializeField] private TextMeshProUGUI _mamieCommentText;
+        [SerializeField] private Image _mamieAvatar;
 
         [Header("Ingredients (3)")]
         [SerializeField] private Image[] _ingredientIcons = new Image[3];
@@ -131,6 +135,41 @@ namespace MamieCuisine.UI
                 _cityNameText.text = config != null && config.dish != null
                     ? config.dish.cityName
                     : cityName;
+
+            // -- Level badge --
+            if (_levelBadgeText != null)
+                _levelBadgeText.text = $"Niveau {levelNumber}";
+
+            // -- Best score --
+            if (_bestScoreText != null)
+            {
+                if (bestScore > 0)
+                {
+                    _bestScoreText.gameObject.SetActive(true);
+                    _bestScoreText.text = $"Record : {bestScore:N0}";
+                }
+                else
+                {
+                    _bestScoreText.gameObject.SetActive(false);
+                }
+            }
+
+            // -- Mamie comment --
+            if (_mamieCommentText != null)
+            {
+                string comment = GetMamieComment(config);
+                if (!string.IsNullOrEmpty(comment))
+                {
+                    _mamieCommentText.gameObject.SetActive(true);
+                    _mamieCommentText.text = $"\"{comment}\"";
+                }
+                else
+                {
+                    _mamieCommentText.gameObject.SetActive(false);
+                }
+                if (_mamieAvatar != null)
+                    _mamieAvatar.gameObject.SetActive(!string.IsNullOrEmpty(comment));
+            }
 
             // -- Ingredients --
             PopulateIngredients(config);
@@ -346,6 +385,29 @@ namespace MamieCuisine.UI
                     }
                 }
             }
+        }
+
+        private string GetMamieComment(SO_LevelConfig config)
+        {
+            if (config == null || config.dish == null) return null;
+            string dish = config.dish.dishName;
+            if (string.IsNullOrEmpty(dish)) return null;
+
+            // Short encouraging comments from Mamie about the dish
+            return dish.ToLower() switch
+            {
+                "alloco" => "Faut bien dorer les plantains, mon enfant !",
+                "attieke poisson" or "attieke" => "L'attieke de Mamie, personne ne refuse !",
+                "garba" => "Le garba du bord de route, c'est ca la vraie Cote d'Ivoire !",
+                "kedjenou" => "On fait le kedjenou avec amour, doucement doucement...",
+                "riz gras" => "Le riz gras de Mamie, meme les voisins viennent manger !",
+                "sauce graine" => "La sauce graine, c'est le gout de chez nous !",
+                "foutou banane" => "Foutou banane bien tape, c'est la base !",
+                "placali" => "Le placali, faut tourner tourner sans s'arreter !",
+                "sauce arachide" => "Ma sauce arachide fait danser tout le quartier !",
+                "poisson braise" => "Le poisson braise d'Abidjan, y'a pas deux !",
+                _ => "Mamie va t'apprendre les secrets de ce plat !"
+            };
         }
 
         private void OnPlayButtonClicked()

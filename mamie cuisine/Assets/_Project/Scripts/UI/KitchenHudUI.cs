@@ -411,7 +411,7 @@ namespace MamieCuisine.UI
 
             if (_caurisText != null) return; // found in scene
 
-            var containerGO = new GameObject("CaurisCounter");
+            var containerGO = new GameObject("CaurisContainer");
             containerGO.transform.SetParent(transform, false);
 
             var cRect = containerGO.AddComponent<RectTransform>();
@@ -419,40 +419,53 @@ namespace MamieCuisine.UI
             cRect.anchorMax        = new Vector2(0f, 1f);
             cRect.pivot            = new Vector2(0f, 1f);
             cRect.anchoredPosition = new Vector2(12f, -12f);
-            cRect.sizeDelta        = new Vector2(120f, 56f);
+            cRect.sizeDelta        = new Vector2(160f, 48f);
 
             var bgImage = containerGO.AddComponent<Image>();
             bgImage.color = new Color(0f, 0f, 0f, 0.45f);
             bgImage.raycastTarget = false;
 
-            var vlg = containerGO.AddComponent<VerticalLayoutGroup>();
-            vlg.childAlignment       = TextAnchor.UpperCenter;
-            vlg.spacing              = 0f;
-            vlg.childControlWidth    = true;
-            vlg.childControlHeight   = false;
-            vlg.childForceExpandWidth = true;
-            vlg.padding              = new RectOffset(8, 8, 4, 4);
+            var hlg = containerGO.AddComponent<HorizontalLayoutGroup>();
+            hlg.childAlignment       = TextAnchor.MiddleLeft;
+            hlg.spacing              = 8f;
+            hlg.childControlWidth    = false;
+            hlg.childControlHeight   = false;
+            hlg.childForceExpandWidth = false;
+            hlg.padding              = new RectOffset(8, 8, 4, 4);
 
-            var numGO = new GameObject("CaurisNumber");
+            // Cauris icon
+            var iconGO = new GameObject("CaurisIcon");
+            iconGO.transform.SetParent(containerGO.transform, false);
+            var iconRect = iconGO.AddComponent<RectTransform>();
+            iconRect.sizeDelta = new Vector2(40f, 40f);
+            var iconLE = iconGO.AddComponent<LayoutElement>();
+            iconLE.preferredWidth = 40f;
+            iconLE.preferredHeight = 40f;
+            var iconImg = iconGO.AddComponent<Image>();
+            iconImg.preserveAspect = true;
+            iconImg.raycastTarget = false;
+            var caurisSprite = Resources.Load<Sprite>("MarketTheme/Icon_Cauris_Gold");
+            if (caurisSprite != null)
+            {
+                iconImg.sprite = caurisSprite;
+                iconImg.color = Color.white;
+            }
+            else
+            {
+                iconImg.color = new Color(1f, 0.85f, 0.3f);
+            }
+
+            // Cauris text
+            var numGO = new GameObject("CaurisText");
             numGO.transform.SetParent(containerGO.transform, false);
-            numGO.AddComponent<LayoutElement>().preferredHeight = 32f;
+            numGO.AddComponent<LayoutElement>().preferredHeight = 40f;
             _caurisText = numGO.AddComponent<TextMeshProUGUI>();
             _caurisText.text          = CaurisManager.Balance.ToString();
-            _caurisText.alignment     = TextAlignmentOptions.Center;
+            _caurisText.alignment     = TextAlignmentOptions.MidlineLeft;
             UITypography.ApplyImpact(_caurisText, UITypography.Size.Body);
             _caurisText.fontStyle     = FontStyles.Bold;
             _caurisText.color         = new Color(1f, 0.85f, 0.3f);
             _caurisText.raycastTarget = false;
-
-            var lblGO = new GameObject("CaurisLabel");
-            lblGO.transform.SetParent(containerGO.transform, false);
-            lblGO.AddComponent<LayoutElement>().preferredHeight = 16f;
-            _caurisLabel = lblGO.AddComponent<TextMeshProUGUI>();
-            _caurisLabel.text          = "CAURIS";
-            _caurisLabel.alignment     = TextAlignmentOptions.Center;
-            UITypography.ApplyPrimary(_caurisLabel, UITypography.Size.CaptionSmall);
-            _caurisLabel.color         = new Color(1f, 1f, 1f, 0.7f);
-            _caurisLabel.raycastTarget = false;
         }
 
         private void UpdateCaurisDisplay(int balance)

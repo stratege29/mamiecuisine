@@ -337,15 +337,17 @@ namespace MamieCuisine.UI
                 int levelNumber = i + 1;
                 string dishName = "";
                 string cityName = "";
+                Sprite dishSprite = null;
 
                 SO_LevelConfig config = LevelManager.Instance.GetLevelConfig(levelNumber);
                 if (config != null && config.dish != null)
                 {
                     dishName = config.dish.dishName;
                     cityName = config.dish.cityName;
+                    dishSprite = config.dish.dishSprite;
                 }
 
-                _levelNodes[i].Configure(levelNumber, dishName, cityName);
+                _levelNodes[i].Configure(levelNumber, dishName, cityName, dishSprite);
 
                 bool isUnlocked = LevelManager.Instance.IsLevelUnlocked(levelNumber);
                 int bestStars = LevelManager.Instance.GetBestStars(levelNumber);

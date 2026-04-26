@@ -117,7 +117,7 @@ namespace MamieCuisine.UI
 
         #region Public API
 
-        public void Configure(int levelNumber, string dishName, string cityName)
+        public void Configure(int levelNumber, string dishName, string cityName, Sprite dishSprite = null)
         {
             _levelNumber = levelNumber;
             _dishName = dishName;
@@ -131,25 +131,23 @@ namespace MamieCuisine.UI
             if (_levelNumberText != null)
                 _levelNumberText.text = $"#{levelNumber}";
 
-            // Set dish photo from level config (if available)
-            if (_dishPhoto != null && LevelManager.HasInstance)
+            // Set dish photo from the sprite passed by the caller
+            if (_dishPhoto != null)
             {
-                var config = LevelManager.Instance.GetLevelConfig(levelNumber);
-                if (config != null && config.dish != null && config.dish.dishSprite != null)
+                if (dishSprite != null)
                 {
-                    _dishPhoto.sprite = config.dish.dishSprite;
+                    _dishPhoto.sprite = dishSprite;
                     _dishPhoto.color = Color.white;
                     _dishPhoto.gameObject.SetActive(true);
                 }
                 else
                 {
-                    // No dish sprite available yet — hide the photo
                     _dishPhoto.gameObject.SetActive(false);
                 }
             }
 
             if (_enableDebugLogs)
-                Debug.Log($"[MapNodeUI] Configured node {levelNumber}: {dishName} ({cityName})");
+                Debug.Log($"[MapNodeUI] Configured node {levelNumber}: {dishName} ({cityName}), sprite={dishSprite != null}");
         }
 
         public void UpdateState(bool isUnlocked, int bestStars, int bestScore)
@@ -353,7 +351,11 @@ namespace MamieCuisine.UI
             if (_nodeIcon != null)        _nodeIcon.color = _availableColor;
             if (_nodeButton != null)      _nodeButton.interactable = true;
             if (_stampOverlay != null)    _stampOverlay.gameObject.SetActive(false);
-            if (_dishPhoto != null)       _dishPhoto.gameObject.SetActive(true);
+            if (_dishPhoto != null)
+            {
+                _dishPhoto.gameObject.SetActive(_dishPhoto.sprite != null);
+                if (_dishPhoto.sprite != null) _dishPhoto.color = Color.white;
+            }
 
             if (_cardBackground != null && _spriteConfig != null && _spriteConfig.nodeCardUnlocked != null)
                 _cardBackground.sprite = _spriteConfig.nodeCardUnlocked;
@@ -368,7 +370,11 @@ namespace MamieCuisine.UI
             if (_levelNumberText != null) _levelNumberText.gameObject.SetActive(true);
             if (_nodeIcon != null)        _nodeIcon.color = _completedColor;
             if (_nodeButton != null)      _nodeButton.interactable = true;
-            if (_dishPhoto != null)       _dishPhoto.gameObject.SetActive(true);
+            if (_dishPhoto != null)
+            {
+                _dishPhoto.gameObject.SetActive(_dishPhoto.sprite != null);
+                if (_dishPhoto.sprite != null) _dishPhoto.color = Color.white;
+            }
 
             if (_cardBackground != null && _spriteConfig != null && _spriteConfig.nodeCardUnlocked != null)
                 _cardBackground.sprite = _spriteConfig.nodeCardUnlocked;

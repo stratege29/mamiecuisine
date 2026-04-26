@@ -23,50 +23,69 @@ namespace MamieCuisine.UI
 
     /// <summary>
     /// Premium popup shown during kitchen when a recipe deadlock is detected.
-    /// Displays missing ingredients with their icons and offers purchase/ad/decline.
-    /// Enhances whatever prefab layout exists at runtime for a world-class look.
+    /// Displays missing ingredients with icons and offers purchase/ad/decline.
+    /// All UI elements are prefab-based — no runtime creation.
+    /// Styled to match the map LevelInfoPopup aesthetic.
     /// </summary>
     public class IngredientPurchasePopupUI : MonoBehaviour
     {
         #region Serialized Fields
 
-        [Header("UI Elements")]
+        [Header("Popup Structure")]
+        [SerializeField] private CanvasGroup _popupCanvasGroup;
+        [SerializeField] private RectTransform _panelRT;
+        [SerializeField] private Image _backdropImage;
+        [SerializeField] private Image _panelBackground;
+
+        [Header("Title")]
         [SerializeField] private TextMeshProUGUI _titleText;
+        [SerializeField] private Image _titleDivider;
+
+        [Header("Ingredient Slots (up to 3)")]
+        [SerializeField] private GameObject[] _ingredientSlots = new GameObject[3];
+        [SerializeField] private Image[] _ingredientIcons = new Image[3];
+        [SerializeField] private Image[] _ingredientBgs = new Image[3];
+        [SerializeField] private TextMeshProUGUI[] _ingredientNames = new TextMeshProUGUI[3];
+        [SerializeField] private Image[] _ingredientBorders = new Image[3];
+
+        [Header("Description & Balance")]
         [SerializeField] private TextMeshProUGUI _descriptionText;
         [SerializeField] private TextMeshProUGUI _balanceText;
+        [SerializeField] private Image _caurisIcon;
 
         [Header("Buttons")]
         [SerializeField] private Button _watchAdButton;
         [SerializeField] private TextMeshProUGUI _watchAdButtonText;
+        [SerializeField] private Image _watchAdButtonImage;
         [SerializeField] private Button _buyButton;
         [SerializeField] private TextMeshProUGUI _buyButtonText;
+        [SerializeField] private Image _buyButtonImage;
         [SerializeField] private Button _declineButton;
+        [SerializeField] private TextMeshProUGUI _declineButtonText;
+        [SerializeField] private Image _declineButtonImage;
 
-        [Header("Sprite Config (for ingredient icons)")]
+        [Header("Theme")]
+        [SerializeField] private MapSpriteConfig _spriteConfig;
+
+        [Header("Sprite Config")]
         [SerializeField] private SO_TileSpriteConfig _tileSpriteConfig;
+
+        [Header("Animation Durations")]
+        [SerializeField] private float _backdropFadeDuration = 0.2f;
+        [SerializeField] private float _panelScaleDuration = 0.3f;
+        [SerializeField] private float _cardStaggerDelay = 0.08f;
+        [SerializeField] private float _cardScaleDuration = 0.3f;
+        [SerializeField] private float _buttonSlideDelay = 0.15f;
+        [SerializeField] private float _hideDuration = 0.15f;
 
         #endregion
 
         #region Private State
 
         private Action<int> _onResult;
-        private List<GameObject> _spawnedIcons = new List<GameObject>();
-        private bool _styled;
+        private Sequence _showSequence;
 
         #endregion
-
-        // ── Premium Colors ──
-        static readonly Color COL_PANEL = new Color(0.10f, 0.07f, 0.03f, 0.97f);
-        static readonly Color COL_TITLE = new Color(1f, 0.35f, 0.15f);
-        static readonly Color COL_DESC = new Color(0.85f, 0.80f, 0.70f);
-        static readonly Color COL_BALANCE = new Color(1f, 0.85f, 0f);
-        static readonly Color COL_BALANCE_LOW = new Color(0.8f, 0.3f, 0.2f);
-        static readonly Color COL_BUY = new Color(0.18f, 0.62f, 0.12f, 1f);
-        static readonly Color COL_BUY_DISABLED = new Color(0.30f, 0.25f, 0.18f, 1f);
-        static readonly Color COL_AD = new Color(0.15f, 0.45f, 0.70f, 1f);
-        static readonly Color COL_DECLINE = new Color(0.50f, 0.18f, 0.12f, 1f);
-        static readonly Color COL_ICON_BG = new Color(0.25f, 0.18f, 0.10f, 0.9f);
-        static readonly Color COL_DIVIDER = new Color(1f, 0.85f, 0.3f, 0.12f);
 
         #region Unity Lifecycle
 
@@ -78,10 +97,14 @@ namespace MamieCuisine.UI
                 _buyButton.onClick.AddListener(OnBuyClicked);
             if (_declineButton != null)
                 _declineButton.onClick.AddListener(OnDeclineClicked);
+
+            ApplyThemeSprites();
         }
 
         private void OnDestroy()
         {
+            KillAnimations();
+
             if (_watchAdButton != null)
                 _watchAdButton.onClick.RemoveListener(OnWatchAdClicked);
             if (_buyButton != null)
@@ -108,50 +131,31 @@ namespace MamieCuisine.UI
             bool canWatchAd = (bool)args[2];
             bool canAfford = CaurisManager.CanAfford(cost);
 
-            // Try to find sprite config if not assigned
             if (_tileSpriteConfig == null)
                 _tileSpriteConfig = Resources.Load<SO_TileSpriteConfig>("TileSpriteConfig");
 
-            // ── Style the panel once ──
-            StylePopup();
-
             // ── Title ──
             if (_titleText != null)
-            {
                 _titleText.text = "Ingredients manquants !";
-                _titleText.color = COL_TITLE;
-                _titleText.fontSize = Mathf.Max(_titleText.fontSize, 32);
-                _titleText.fontStyle = FontStyles.Bold;
-            }
 
-            // ── Build ingredient icon strip ──
-            ClearIcons();
-            if (missingTypes != null && missingTypes.Count > 0)
-                BuildIngredientStrip(missingTypes);
+            // ── Populate ingredient slots ──
+            PopulateIngredientSlots(missingTypes);
 
             // ── Description ──
-            if (_descriptionText != null && missingTypes != null)
+            if (_descriptionText != null)
             {
-                string names = "";
-                for (int i = 0; i < missingTypes.Count; i++)
-                {
-                    if (i > 0) names += ", ";
-                    names += TileTypeHelper.ToDisplayName(missingTypes[i]);
-                }
                 _descriptionText.text =
                     $"Achete {GameConstants.KITCHEN_INGREDIENT_PURCHASE_COUNT} de chaque\npour continuer a cuisiner !";
-                _descriptionText.color = COL_DESC;
-                _descriptionText.fontSize = Mathf.Max(_descriptionText.fontSize, 22);
             }
 
             // ── Balance ──
             if (_balanceText != null)
             {
                 int balance = CaurisManager.Balance;
-                _balanceText.text = $"Solde : {balance} cauris";
-                _balanceText.color = canAfford ? COL_BALANCE : COL_BALANCE_LOW;
-                _balanceText.fontSize = Mathf.Max(_balanceText.fontSize, 24);
-                _balanceText.fontStyle = FontStyles.Bold;
+                _balanceText.text = $"{balance} cauris";
+                _balanceText.color = canAfford
+                    ? new Color(1f, 0.85f, 0f)
+                    : new Color(0.9f, 0.3f, 0.2f);
             }
 
             // ── Watch Ad button ──
@@ -159,303 +163,227 @@ namespace MamieCuisine.UI
             {
                 _watchAdButton.gameObject.SetActive(canWatchAd);
                 _watchAdButton.interactable = canWatchAd;
-                StyleButton(_watchAdButton, COL_AD);
             }
             if (_watchAdButtonText != null)
-            {
-                _watchAdButtonText.text = $"Pub gratuite ({GameConstants.KITCHEN_AD_INGREDIENT_COUNT} ingredients)";
-                _watchAdButtonText.fontSize = Mathf.Max(_watchAdButtonText.fontSize, 22);
-                _watchAdButtonText.fontStyle = FontStyles.Bold;
-            }
+                _watchAdButtonText.text = $"Pub gratuite ({GameConstants.KITCHEN_AD_INGREDIENT_COUNT})";
 
             // ── Buy button ──
             if (_buyButton != null)
-            {
                 _buyButton.interactable = canAfford;
-                StyleButton(_buyButton, canAfford ? COL_BUY : COL_BUY_DISABLED);
-            }
             if (_buyButtonText != null)
             {
                 _buyButtonText.text = canAfford
                     ? $"Acheter ({cost} cauris)"
                     : $"Pas assez ({cost} cauris)";
-                _buyButtonText.fontSize = Mathf.Max(_buyButtonText.fontSize, 22);
-                _buyButtonText.fontStyle = FontStyles.Bold;
-                _buyButtonText.color = canAfford ? Color.white : new Color(0.6f, 0.6f, 0.6f);
+                _buyButtonText.color = canAfford ? Color.white : new Color(0.6f, 0.55f, 0.5f);
+            }
+            if (_buyButtonImage != null)
+            {
+                _buyButtonImage.color = canAfford
+                    ? new Color(0.18f, 0.62f, 0.12f)
+                    : new Color(0.30f, 0.25f, 0.18f);
             }
 
             // ── Decline button ──
-            if (_declineButton != null)
-            {
-                StyleButton(_declineButton, COL_DECLINE);
-                var declineText = _declineButton.GetComponentInChildren<TextMeshProUGUI>();
-                if (declineText == null)
-                {
-                    var legacyText = _declineButton.GetComponentInChildren<Text>();
-                    if (legacyText != null)
-                    {
-                        legacyText.fontSize = Mathf.Max(legacyText.fontSize, 20);
-                        legacyText.fontStyle = FontStyle.Bold;
-                    }
-                }
-                else
-                {
-                    declineText.fontSize = Mathf.Max(declineText.fontSize, 22);
-                    declineText.fontStyle = FontStyles.Bold;
-                }
-            }
+            if (_declineButtonText != null)
+                _declineButtonText.text = "Continuer sans";
 
             // ── Entrance animation ──
-            AnimateEntrance();
+            AnimateShow();
         }
 
         public void Hide()
         {
-            // Scale-out animation
-            transform.DOScale(Vector3.one * 0.85f, 0.15f)
-                .SetEase(Ease.InBack)
-                .SetUpdate(true)
-                .OnComplete(() =>
-                {
-                    ClearIcons();
-                    gameObject.SetActive(false);
-                    transform.localScale = Vector3.one;
-                });
+            KillAnimations();
+
+            Sequence seq = DOTween.Sequence().SetId("ingredient_popup");
+
+            if (_panelRT != null)
+                seq.Join(_panelRT.DOScale(0.85f, _hideDuration).SetEase(Ease.InBack));
+
+            if (_popupCanvasGroup != null)
+                seq.Join(_popupCanvasGroup.DOFade(0f, _hideDuration));
+
+            if (_backdropImage != null)
+                seq.Join(_backdropImage.DOFade(0f, _hideDuration));
+
+            seq.SetUpdate(true).OnComplete(() =>
+            {
+                gameObject.SetActive(false);
+                // Reset for next show
+                if (_panelRT != null) _panelRT.localScale = Vector3.one;
+                if (_popupCanvasGroup != null) _popupCanvasGroup.alpha = 1f;
+            });
         }
 
         #endregion
 
-        #region Visual Enhancement
+        #region Theme
 
-        private void StylePopup()
+        private void ApplyThemeSprites()
         {
-            if (_styled) return;
+            if (_spriteConfig == null) return;
 
-            // Style the panel background
-            var panelImg = GetComponent<Image>();
-            if (panelImg != null)
-                panelImg.color = COL_PANEL;
+            if (_panelBackground != null && _spriteConfig.popupBg != null)
+                _panelBackground.sprite = _spriteConfig.popupBg;
 
-            // Check children for the actual panel
-            for (int i = 0; i < transform.childCount; i++)
+            if (_backdropImage != null && _spriteConfig.backdrop != null)
+                _backdropImage.sprite = _spriteConfig.backdrop;
+
+            if (_caurisIcon != null && _spriteConfig.iconCauris != null)
+                _caurisIcon.sprite = _spriteConfig.iconCauris;
+        }
+
+        #endregion
+
+        #region Ingredient Slots
+
+        private void PopulateIngredientSlots(List<TileType> missingTypes)
+        {
+            int count = missingTypes != null ? missingTypes.Count : 0;
+
+            for (int i = 0; i < _ingredientSlots.Length; i++)
             {
-                var child = transform.GetChild(i);
-                var childImg = child.GetComponent<Image>();
-                if (childImg != null && childImg.raycastTarget)
+                if (_ingredientSlots[i] == null) continue;
+
+                bool active = i < count;
+                _ingredientSlots[i].SetActive(active);
+
+                if (!active) continue;
+
+                TileType type = missingTypes[i];
+
+                // Icon sprite
+                if (_ingredientIcons[i] != null)
                 {
-                    childImg.color = COL_PANEL;
+                    Sprite sprite = GetIngredientSprite(type);
+                    if (sprite != null)
+                    {
+                        _ingredientIcons[i].sprite = sprite;
+                        _ingredientIcons[i].color = Color.white;
+                    }
+                    else
+                    {
+                        _ingredientIcons[i].color = TileTypeHelper.GetColorForType(type);
+                    }
                 }
-            }
 
-            _styled = true;
-        }
+                // Name label
+                if (_ingredientNames[i] != null)
+                    _ingredientNames[i].text = TileTypeHelper.ToDisplayName(type);
 
-        private void StyleButton(Button btn, Color bgColor)
-        {
-            if (btn == null) return;
-            var img = btn.GetComponent<Image>();
-            if (img != null) img.color = bgColor;
-
-            // Increase button height
-            var rect = btn.GetComponent<RectTransform>();
-            if (rect != null)
-            {
-                var size = rect.sizeDelta;
-                if (size.y < 65) rect.sizeDelta = new Vector2(size.x, 65);
-            }
-            var le = btn.GetComponent<LayoutElement>();
-            if (le != null && le.preferredHeight < 65) le.preferredHeight = 65;
-        }
-
-        /// <summary>
-        /// Builds a horizontal row of ingredient icons with names below each.
-        /// Inserted above the description text.
-        /// </summary>
-        private void BuildIngredientStrip(List<TileType> missingTypes)
-        {
-            // Find where to parent the strip (above description, inside the panel)
-            Transform parent = null;
-            if (_descriptionText != null)
-                parent = _descriptionText.transform.parent;
-            else if (_titleText != null)
-                parent = _titleText.transform.parent;
-            if (parent == null) parent = transform;
-
-            // Create strip container
-            var stripGO = new GameObject("IngredientStrip");
-            stripGO.transform.SetParent(parent, false);
-            _spawnedIcons.Add(stripGO);
-
-            // Position after title (sibling index)
-            if (_titleText != null)
-                stripGO.transform.SetSiblingIndex(_titleText.transform.GetSiblingIndex() + 1);
-
-            var stripRect = stripGO.AddComponent<RectTransform>();
-            stripRect.sizeDelta = new Vector2(0, 110);
-            var stripLE = stripGO.AddComponent<LayoutElement>();
-            stripLE.preferredHeight = 110;
-
-            var stripLayout = stripGO.AddComponent<HorizontalLayoutGroup>();
-            stripLayout.spacing = 16;
-            stripLayout.childAlignment = TextAnchor.MiddleCenter;
-            stripLayout.childControlWidth = false;
-            stripLayout.childControlHeight = false;
-            stripLayout.childForceExpandWidth = false;
-            stripLayout.childForceExpandHeight = false;
-
-            foreach (var type in missingTypes)
-            {
-                BuildIngredientCard(stripGO.transform, type);
-            }
-        }
-
-        /// <summary>
-        /// Builds a single ingredient card: icon circle (80px) + name below.
-        /// </summary>
-        private void BuildIngredientCard(Transform parent, TileType type)
-        {
-            var cardGO = new GameObject($"Ingredient_{type}");
-            cardGO.transform.SetParent(parent, false);
-
-            var cardRect = cardGO.AddComponent<RectTransform>();
-            cardRect.sizeDelta = new Vector2(100, 110);
-
-            // Icon background circle
-            var iconBgGO = new GameObject("IconBg");
-            iconBgGO.transform.SetParent(cardGO.transform, false);
-            var iconBgRect = iconBgGO.AddComponent<RectTransform>();
-            iconBgRect.anchorMin = new Vector2(0.5f, 1f);
-            iconBgRect.anchorMax = new Vector2(0.5f, 1f);
-            iconBgRect.pivot = new Vector2(0.5f, 1f);
-            iconBgRect.sizeDelta = new Vector2(80, 80);
-            iconBgRect.anchoredPosition = Vector2.zero;
-            var iconBgImg = iconBgGO.AddComponent<Image>();
-            iconBgImg.color = COL_ICON_BG;
-            iconBgImg.raycastTarget = false;
-
-            // Icon sprite
-            var iconGO = new GameObject("Icon");
-            iconGO.transform.SetParent(iconBgGO.transform, false);
-            var iconRect = iconGO.AddComponent<RectTransform>();
-            iconRect.anchorMin = new Vector2(0.08f, 0.08f);
-            iconRect.anchorMax = new Vector2(0.92f, 0.92f);
-            iconRect.offsetMin = Vector2.zero;
-            iconRect.offsetMax = Vector2.zero;
-            var iconImg = iconGO.AddComponent<Image>();
-            iconImg.preserveAspect = true;
-            iconImg.raycastTarget = false;
-
-            // Try to load sprite
-            if (_tileSpriteConfig != null)
-            {
-                // Kitchen mode uses cooked sprites
-                string key = TileTypeHelper.GetSpriteKey(type, true);
-                Sprite sprite = key != null ? _tileSpriteConfig.GetSprite(key) : null;
-                // Fallback to raw
-                if (sprite == null)
+                // Red pulsing border for "missing" emphasis
+                if (_ingredientBorders[i] != null)
                 {
-                    key = TileTypeHelper.GetSpriteKey(type, false);
-                    sprite = key != null ? _tileSpriteConfig.GetSprite(key) : null;
-                }
-                if (sprite != null) iconImg.sprite = sprite;
-            }
-
-            // Ingredient name below
-            var nameGO = new GameObject("Name");
-            nameGO.transform.SetParent(cardGO.transform, false);
-            var nameRect = nameGO.AddComponent<RectTransform>();
-            nameRect.anchorMin = new Vector2(0, 0);
-            nameRect.anchorMax = new Vector2(1, 0);
-            nameRect.pivot = new Vector2(0.5f, 0);
-            nameRect.sizeDelta = new Vector2(0, 25);
-            nameRect.anchoredPosition = Vector2.zero;
-            var nameTMP = nameGO.AddComponent<TextMeshProUGUI>();
-            nameTMP.text = TileTypeHelper.ToDisplayName(type);
-            UITypography.ApplyPrimary(nameTMP, UITypography.Size.CaptionSmall);
-            nameTMP.fontStyle = FontStyles.Bold;
-            nameTMP.color = Color.white;
-            nameTMP.alignment = TextAlignmentOptions.Center;
-            nameTMP.enableWordWrapping = false;
-            nameTMP.overflowMode = TextOverflowModes.Ellipsis;
-            nameTMP.raycastTarget = false;
-
-            // Red "missing" border glow
-            var borderGO = new GameObject("Border");
-            borderGO.transform.SetParent(iconBgGO.transform, false);
-            borderGO.transform.SetAsFirstSibling();
-            var borderRect = borderGO.AddComponent<RectTransform>();
-            borderRect.anchorMin = Vector2.zero;
-            borderRect.anchorMax = Vector2.one;
-            borderRect.offsetMin = new Vector2(-3, -3);
-            borderRect.offsetMax = new Vector2(3, 3);
-            var borderImg = borderGO.AddComponent<Image>();
-            borderImg.color = new Color(0.9f, 0.2f, 0.1f, 0.7f);
-            borderImg.raycastTarget = false;
-
-            // Pulse animation on the border
-            borderImg.DOFade(0.3f, 0.8f)
-                .SetLoops(-1, LoopType.Yoyo)
-                .SetEase(Ease.InOutSine)
-                .SetUpdate(true);
-        }
-
-        private void AnimateEntrance()
-        {
-            transform.localScale = Vector3.one * 0.85f;
-            transform.DOScale(Vector3.one, 0.3f)
-                .SetEase(Ease.OutBack, 1.2f)
-                .SetUpdate(true);
-
-            // Stagger animate ingredient icons
-            foreach (var iconGO in _spawnedIcons)
-            {
-                if (iconGO == null) continue;
-                // Find ingredient cards inside strip
-                for (int i = 0; i < iconGO.transform.childCount; i++)
-                {
-                    var card = iconGO.transform.GetChild(i);
-                    var cg = card.GetComponent<CanvasGroup>();
-                    if (cg == null) cg = card.gameObject.AddComponent<CanvasGroup>();
-                    cg.alpha = 0f;
-                    card.localScale = Vector3.one * 0.7f;
-
-                    float delay = 0.1f + i * 0.08f;
-                    cg.DOFade(1f, 0.25f).SetDelay(delay).SetUpdate(true);
-                    card.DOScale(Vector3.one, 0.3f)
-                        .SetDelay(delay)
-                        .SetEase(Ease.OutBack, 1.3f)
+                    DOTween.Kill(_ingredientBorders[i]);
+                    _ingredientBorders[i].color = new Color(0.9f, 0.2f, 0.1f, 0.7f);
+                    _ingredientBorders[i].DOFade(0.25f, 0.8f)
+                        .SetLoops(-1, LoopType.Yoyo)
+                        .SetEase(Ease.InOutSine)
                         .SetUpdate(true);
                 }
             }
         }
 
-        #endregion
-
-        #region Cleanup
-
-        private void ClearIcons()
+        private Sprite GetIngredientSprite(TileType type)
         {
-            foreach (var go in _spawnedIcons)
+            if (_tileSpriteConfig == null) return null;
+
+            // Try cooked sprite first (kitchen mode)
+            string key = TileTypeHelper.GetSpriteKey(type, true);
+            Sprite sprite = key != null ? _tileSpriteConfig.GetSprite(key) : null;
+
+            // Fallback to raw
+            if (sprite == null)
             {
-                if (go != null)
-                {
-                    // Kill ALL tweens on every child/grandchild (border pulse, fade, scale)
-                    KillAllTweensRecursive(go.transform);
-                    Destroy(go);
-                }
+                key = TileTypeHelper.GetSpriteKey(type, false);
+                sprite = key != null ? _tileSpriteConfig.GetSprite(key) : null;
             }
-            _spawnedIcons.Clear();
+
+            return sprite;
         }
 
-        private static void KillAllTweensRecursive(Transform root)
+        #endregion
+
+        #region Animation
+
+        private void AnimateShow()
         {
-            DOTween.Kill(root);
-            var cg = root.GetComponent<CanvasGroup>();
-            if (cg != null) DOTween.Kill(cg);
-            var img = root.GetComponent<Image>();
-            if (img != null) DOTween.Kill(img);
-            for (int i = 0; i < root.childCount; i++)
-                KillAllTweensRecursive(root.GetChild(i));
+            KillAnimations();
+
+            _showSequence = DOTween.Sequence().SetId("ingredient_popup").SetUpdate(true);
+
+            // Backdrop fade in
+            if (_backdropImage != null)
+            {
+                Color c = _backdropImage.color;
+                c.a = 0f;
+                _backdropImage.color = c;
+                _showSequence.Join(_backdropImage.DOFade(0.7f, _backdropFadeDuration));
+            }
+
+            // Panel scale from small with OutBack overshoot
+            if (_panelRT != null)
+            {
+                _panelRT.localScale = Vector3.one * 0.8f;
+                _showSequence.Join(_panelRT.DOScale(1f, _panelScaleDuration)
+                    .SetEase(Ease.OutBack, 1.4f));
+            }
+
+            // CanvasGroup fade in
+            if (_popupCanvasGroup != null)
+            {
+                _popupCanvasGroup.alpha = 0f;
+                _showSequence.Join(_popupCanvasGroup.DOFade(1f, _backdropFadeDuration));
+            }
+
+            // Stagger ingredient cards with OutElastic
+            for (int i = 0; i < _ingredientSlots.Length; i++)
+            {
+                if (_ingredientSlots[i] == null || !_ingredientSlots[i].activeSelf)
+                    continue;
+
+                Transform card = _ingredientSlots[i].transform;
+                card.localScale = Vector3.zero;
+                float delay = 0.12f + i * _cardStaggerDelay;
+
+                _showSequence.Insert(delay, card.DOScale(1f, _cardScaleDuration)
+                    .SetEase(Ease.OutElastic));
+            }
+
+            // Buttons fade + scale (no anchoredPosition — VLG controls position)
+            float btnDelay = 0.2f + _buttonSlideDelay;
+            AnimateButtonEntrance(_watchAdButton, btnDelay);
+            AnimateButtonEntrance(_buyButton, btnDelay + 0.05f);
+            AnimateButtonEntrance(_declineButton, btnDelay + 0.1f);
+        }
+
+        private void AnimateButtonEntrance(Button btn, float delay)
+        {
+            if (btn == null || !btn.gameObject.activeSelf) return;
+
+            var cg = btn.GetComponent<CanvasGroup>();
+            if (cg == null) cg = btn.gameObject.AddComponent<CanvasGroup>();
+
+            cg.alpha = 0f;
+            btn.transform.localScale = Vector3.one * 0.85f;
+
+            _showSequence.Insert(delay, cg.DOFade(1f, 0.2f));
+            _showSequence.Insert(delay, btn.transform.DOScale(1f, 0.25f)
+                .SetEase(Ease.OutBack));
+        }
+
+        private void KillAnimations()
+        {
+            DOTween.Kill("ingredient_popup");
+            _showSequence = null;
+
+            // Kill border pulses
+            for (int i = 0; i < _ingredientBorders.Length; i++)
+            {
+                if (_ingredientBorders[i] != null)
+                    DOTween.Kill(_ingredientBorders[i]);
+            }
         }
 
         #endregion
@@ -464,21 +392,21 @@ namespace MamieCuisine.UI
 
         private void OnWatchAdClicked()
         {
-            ClearIcons();
+            KillAnimations();
             gameObject.SetActive(false);
             _onResult?.Invoke((int)IngredientPopupResult.WatchAd);
         }
 
         private void OnBuyClicked()
         {
-            ClearIcons();
+            KillAnimations();
             gameObject.SetActive(false);
             _onResult?.Invoke((int)IngredientPopupResult.Buy);
         }
 
         private void OnDeclineClicked()
         {
-            ClearIcons();
+            KillAnimations();
             gameObject.SetActive(false);
             _onResult?.Invoke((int)IngredientPopupResult.Decline);
         }

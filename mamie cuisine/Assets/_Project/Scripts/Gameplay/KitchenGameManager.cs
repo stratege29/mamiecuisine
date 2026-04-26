@@ -49,6 +49,7 @@ namespace MamieCuisine.Gameplay
         [Header("Dish Settings")]
         [SerializeField] private string _dishName = "Garba";
         [SerializeField] private int _dishTargetCount = 5;
+        private Sprite _dishSprite;
 
         [Header("Fire Settings")]
         [SerializeField] private float _fireStartValue = 50f;
@@ -454,7 +455,7 @@ namespace MamieCuisine.Gameplay
             if (_recipeTrackerUIObject != null)
             {
                 _recipeTrackerUIObject.SendMessage("InitializeFromManager",
-                    new object[] { _recipeIngredients, _dishName, _dishTargetCount },
+                    new object[] { _recipeIngredients, _dishName, _dishTargetCount, _dishSprite },
                     SendMessageOptions.DontRequireReceiver);
             }
 
@@ -464,7 +465,7 @@ namespace MamieCuisine.Gameplay
             if (kitchenHudCanvas != null)
             {
                 kitchenHudCanvas.BroadcastMessage("InitializeFromManager",
-                    new object[] { _recipeIngredients, _dishName, _dishTargetCount },
+                    new object[] { _recipeIngredients, _dishName, _dishTargetCount, _dishSprite },
                     SendMessageOptions.DontRequireReceiver);
 
                 // Update header objective text: "GARBA 0/5"
@@ -1734,13 +1735,14 @@ namespace MamieCuisine.Gameplay
         /// Configures kitchen parameters from an external LevelFlowManager before initialization.
         /// Call this before InitializeKitchen().
         /// </summary>
-        public void ConfigureFromLevel(string dishName, int targetDishes, float fireStart, float fireDecayMult, TileType[] recipe, TileType[] activeFillers = null, float ingredientRarity = 0f, string[] tutorialKitchenLayout = null)
+        public void ConfigureFromLevel(string dishName, int targetDishes, float fireStart, float fireDecayMult, TileType[] recipe, TileType[] activeFillers = null, float ingredientRarity = 0f, string[] tutorialKitchenLayout = null, Sprite dishSprite = null)
         {
             // Disable auto-initialize so Start() doesn't run InitializeKitchen()
             // before LevelFlowManager has finished configuring everything.
             _autoInitialize = false;
 
             _dishName = dishName;
+            _dishSprite = dishSprite;
             _dishTargetCount = targetDishes;
             _fireStartValue = fireStart;
             _fireDecayMultiplier = fireDecayMult;

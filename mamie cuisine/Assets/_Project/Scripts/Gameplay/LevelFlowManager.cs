@@ -28,6 +28,7 @@ namespace MamieCuisine.Gameplay
         public string DishName;
         public int LevelNumber;
         public string LegendaryIngredient;
+        public Sprite DishSprite;
 
         // Per-stage breakdown
         public int KitchenScore;
@@ -905,7 +906,8 @@ namespace MamieCuisine.Gameplay
                     recipeTiles,
                     activeFillers,
                     _levelConfig.ingredientRarity,
-                    _levelConfig.tutorialKitchenLayout
+                    _levelConfig.tutorialKitchenLayout,
+                    _levelConfig.dish.dishSprite
                 );
 
                 // Apply grid size override if configured
@@ -1103,7 +1105,10 @@ namespace MamieCuisine.Gameplay
 
                 // Power-up rewards
                 MilestoneUnlockName = milestoneUnlockName,
-                BonusPowerUpName = bonusPowerUpName
+                BonusPowerUpName = bonusPowerUpName,
+
+                // Dish sprite for victory screen display
+                DishSprite = _levelConfig.dish != null ? _levelConfig.dish.dishSprite : null
             };
 
             // Sprint 17: Show interstitial ad before results (non-blocking)

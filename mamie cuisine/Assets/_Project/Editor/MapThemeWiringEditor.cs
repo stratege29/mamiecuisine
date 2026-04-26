@@ -342,13 +342,25 @@ namespace MamieCuisine.Editor
                                         }
                                     }
 
-                                    // Enlarge label text (12 → 14)
+                                    // Enlarge label text (12 → 16, bold)
                                     var labelGO = FindChild(tab.transform, "Label");
                                     if (labelGO != null)
                                     {
                                         var labelTMP = labelGO.GetComponent<TextMeshProUGUI>();
                                         if (labelTMP != null)
-                                            labelTMP.fontSize = 14;
+                                        {
+                                            labelTMP.fontSize = 16;
+                                            labelTMP.fontStyle = FontStyles.Bold;
+                                        }
+                                        // Give label more vertical room
+                                        var labelRT = labelGO.GetComponent<RectTransform>();
+                                        if (labelRT != null)
+                                        {
+                                            labelRT.anchorMin = new Vector2(0f, -0.05f);
+                                            labelRT.anchorMax = new Vector2(1f, 0.42f);
+                                            labelRT.offsetMin = Vector2.zero;
+                                            labelRT.offsetMax = Vector2.zero;
+                                        }
                                     }
 
                                     // Assign sprite immediately
@@ -492,11 +504,16 @@ namespace MamieCuisine.Editor
                     }
                     WireField(so, "_badgeBackground", badgeBg.GetComponent<Image>());
 
-                    // -- Photo frame (overlay on dish area) --
+                    // -- Photo frame & Dish photo (children of DishArea) --
                     var dishArea = FindChild(nodeGO.transform, "DishArea");
                     if (dishArea != null)
                     {
-                        var photoFrame = FindChild(nodeGO.transform, "PhotoFrame");
+                        // Clean up duplicate children from previous wiring runs
+                        CleanDuplicateChildren(dishArea.transform, "PhotoFrame");
+                        CleanDuplicateChildren(dishArea.transform, "DishPhoto");
+
+                        // Search inside dishArea (not nodeGO) for existing children
+                        var photoFrame = FindChild(dishArea.transform, "PhotoFrame");
                         if (photoFrame == null)
                         {
                             photoFrame = CreateImageChild(dishArea.transform, "PhotoFrame",
@@ -506,10 +523,11 @@ namespace MamieCuisine.Editor
                             photoFrame.GetComponent<Image>().preserveAspect = false;
                             elementsCreated++;
                         }
+                        // Make PhotoFrame transparent so it doesn't cover DishPhoto
+                        photoFrame.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0f);
                         WireField(so, "_photoFrame", photoFrame.GetComponent<Image>());
 
-                        // -- Dish photo (inside photo frame) --
-                        var dishPhoto = FindChild(nodeGO.transform, "DishPhoto");
+                        var dishPhoto = FindChild(dishArea.transform, "DishPhoto");
                         if (dishPhoto == null)
                         {
                             dishPhoto = CreateImageChild(dishArea.transform, "DishPhoto",
@@ -517,12 +535,15 @@ namespace MamieCuisine.Editor
                                 Vector2.zero, Vector2.zero);
                             dishPhoto.GetComponent<Image>().raycastTarget = false;
                             dishPhoto.GetComponent<Image>().preserveAspect = true;
-                            dishPhoto.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0f);
-                            // Photo behind frame
-                            dishPhoto.transform.SetAsFirstSibling();
                             elementsCreated++;
                         }
-                        WireField(so, "_dishPhoto", dishPhoto.GetComponent<Image>());
+                        // Ensure DishPhoto is visible and renders behind PhotoFrame
+                        var dpImg = dishPhoto.GetComponent<Image>();
+                        if (dpImg != null) dpImg.color = Color.white;
+                        dishPhoto.transform.SetAsFirstSibling();
+                        photoFrame.transform.SetAsLastSibling();
+
+                        WireField(so, "_dishPhoto", dpImg);
                     }
 
                     // -- Stamp overlay (small badge, bottom-right of card) --
@@ -573,7 +594,7 @@ namespace MamieCuisine.Editor
                 Debug.Log($"[MapThemeWiring] {nodesWired} MapNodeUI wired.");
             }
 
-            // === Wire LevelInfoPopupUI ===
+            // === Wire + Redesign LevelInfoPopupUI ===
             var popupType = FindType("LevelInfoPopupUI");
             if (popupType != null)
             {
@@ -584,29 +605,322 @@ namespace MamieCuisine.Editor
                     WireField(so, "_spriteConfig", config);
 
                     var popupGO = (popup as Component).gameObject;
-
-                    // Find the actual popup panel (child named "LevelInfoPopup")
                     var popupPanel = FindChild(popupGO.transform, "LevelInfoPopup");
-                    if (popupPanel != null)
+                    if (popupPanel == null) continue;
+
+                    // -- Wire existing fields --
+                    WireField(so, "_popupBackground", popupPanel.GetComponent<Image>());
+
+                    var playBtn = FindChild(popupPanel.transform, "PlayBtn");
+                    if (playBtn != null)
+                        WireField(so, "_playButtonImage", playBtn.GetComponent<Image>());
+
+                    var closeBtn = FindChild(popupPanel.transform, "CloseBtn");
+                    if (closeBtn != null)
+                        WireField(so, "_closeButtonImage", closeBtn.GetComponent<Image>());
+
+                    // =============================================
+                    // LAYOUT REDESIGN v3 — clean, tight, stylish
+                    // =============================================
+                    var panelRT = popupPanel.GetComponent<RectTransform>();
+                    panelRT.anchorMin = new Vector2(0.06f, 0.12f);
+                    panelRT.anchorMax = new Vector2(0.94f, 0.88f);
+                    panelRT.offsetMin = Vector2.zero;
+                    panelRT.offsetMax = Vector2.zero;
+
+                    // -- Close button: small circle, overlapping top-right corner --
+                    if (closeBtn != null)
                     {
-                        // Popup background
-                        WireField(so, "_popupBackground", popupPanel.GetComponent<Image>());
+                        var closeRT = closeBtn.GetComponent<RectTransform>();
+                        closeRT.anchorMin = new Vector2(1f, 1f);
+                        closeRT.anchorMax = new Vector2(1f, 1f);
+                        closeRT.pivot = new Vector2(0.5f, 0.5f);
+                        closeRT.anchoredPosition = new Vector2(8f, 8f);
+                        closeRT.sizeDelta = new Vector2(44f, 44f);
+                        var oldX = FindChild(closeBtn.transform, "X");
+                        if (oldX != null) UnityEngine.Object.DestroyImmediate(oldX);
+                    }
 
-                        // Play button image
-                        var playBtn = FindChild(popupPanel.transform, "PlayBtn");
-                        if (playBtn != null)
-                            WireField(so, "_playButtonImage", playBtn.GetComponent<Image>());
+                    // -- Level badge "Niveau X" --
+                    var levelBadge = FindChild(popupPanel.transform, "LevelBadge");
+                    if (levelBadge == null)
+                    {
+                        levelBadge = new GameObject("LevelBadge");
+                        levelBadge.transform.SetParent(popupPanel.transform, false);
+                        var badgeRT = levelBadge.AddComponent<RectTransform>();
+                        badgeRT.anchorMin = new Vector2(0.03f, 0.94f);
+                        badgeRT.anchorMax = new Vector2(0.40f, 0.99f);
+                        badgeRT.offsetMin = Vector2.zero;
+                        badgeRT.offsetMax = Vector2.zero;
+                        var badgeTMP = levelBadge.AddComponent<TextMeshProUGUI>();
+                        badgeTMP.text = "Niveau 1";
+                        badgeTMP.fontSize = 25;
+                        badgeTMP.color = new Color(0.88f, 0.48f, 0.23f, 0.9f); // warm orange
+                        badgeTMP.fontStyle = FontStyles.Bold;
+                        badgeTMP.alignment = TextAlignmentOptions.TopLeft;
+                        badgeTMP.raycastTarget = false;
+                        elementsCreated++;
+                    }
+                    else
+                    {
+                        var tmp = levelBadge.GetComponent<TextMeshProUGUI>();
+                        if (tmp != null) { tmp.fontSize = 25; tmp.fontStyle = FontStyles.Bold; tmp.color = new Color(0.88f, 0.48f, 0.23f, 0.9f); }
+                    }
+                    WireField(so, "_levelBadgeText", levelBadge.GetComponent<TextMeshProUGUI>());
 
-                        // Close button image
-                        var closeBtn = FindChild(popupPanel.transform, "CloseBtn");
-                        if (closeBtn != null)
-                            WireField(so, "_closeButtonImage", closeBtn.GetComponent<Image>());
+                    // -- Dish name banner: stylish font --
+                    var dishBanner = FindChild(popupPanel.transform, "DishBanner");
+                    if (dishBanner != null)
+                    {
+                        var bannerRT = dishBanner.GetComponent<RectTransform>();
+                        bannerRT.anchorMin = new Vector2(0.05f, 0.84f);
+                        bannerRT.anchorMax = new Vector2(0.95f, 0.95f);
+                        bannerRT.offsetMin = Vector2.zero;
+                        bannerRT.offsetMax = Vector2.zero;
+                        var bannerImg = dishBanner.GetComponent<Image>();
+                        if (bannerImg != null && config.zoneDividerModern != null)
+                        {
+                            bannerImg.sprite = config.zoneDividerModern;
+                            bannerImg.type = Image.Type.Sliced;
+                            bannerImg.color = new Color(0.36f, 0.23f, 0.10f, 1f);
+                        }
+                        var dishNameTMP = FindDeep(dishBanner.transform, "DishName");
+                        if (dishNameTMP != null)
+                        {
+                            var tmp = dishNameTMP.GetComponent<TextMeshProUGUI>();
+                            if (tmp != null)
+                            {
+                                tmp.fontSize = 50;
+                                tmp.fontStyle = FontStyles.Bold;
+                                // Use FredokaOne for a stylish rounded look
+                                var fredoka = Resources.Load<TMP_FontAsset>("Fonts/FredokaOne-Regular SDF");
+                                if (fredoka != null) tmp.font = fredoka;
+                            }
+                        }
+                    }
+
+                    // -- Remove city pill to simplify --
+                    var cityBg = FindChild(popupPanel.transform, "CityBg");
+                    if (cityBg != null)
+                        UnityEngine.Object.DestroyImmediate(cityBg);
+
+                    // -- Dish image: centered, square, rounded placeholder --
+                    var dishImg = FindChild(popupPanel.transform, "DishImage");
+                    if (dishImg != null)
+                    {
+                        // Use fixed size anchored center for perfect square
+                        var dishRT = dishImg.GetComponent<RectTransform>();
+                        dishRT.anchorMin = new Vector2(0.5f, 0.69f);
+                        dishRT.anchorMax = new Vector2(0.5f, 0.69f);
+                        dishRT.pivot = new Vector2(0.5f, 0.5f);
+                        dishRT.sizeDelta = new Vector2(380f, 380f);
+                        dishRT.anchoredPosition = Vector2.zero;
+
+                        var dImg = dishImg.GetComponent<Image>();
+                        if (dImg != null)
+                        {
+                            dImg.preserveAspect = true;
+                            dImg.color = new Color(0.96f, 0.93f, 0.87f, 1f); // warm cream
+                            dImg.sprite = null; // clear any dark sprite
+                            dImg.type = Image.Type.Simple;
+                        }
+                        // Remove mask if was added previously
+                        var oldMask = dishImg.GetComponent<Mask>();
+                        if (oldMask != null) UnityEngine.Object.DestroyImmediate(oldMask);
+                    }
+
+                    // -- Ingredients label --
+                    var ingredLabel = FindChild(popupPanel.transform, "IngredientsLabel");
+                    if (ingredLabel != null)
+                    {
+                        var rt = ingredLabel.GetComponent<RectTransform>();
+                        rt.anchorMin = new Vector2(0.05f, 0.51f);
+                        rt.anchorMax = new Vector2(0.95f, 0.57f);
+                        rt.offsetMin = Vector2.zero;
+                        rt.offsetMax = Vector2.zero;
+                        var tmp = ingredLabel.GetComponent<TextMeshProUGUI>();
+                        if (tmp != null)
+                        {
+                            tmp.fontSize = 16;
+                            tmp.fontStyle = FontStyles.Bold;
+                            tmp.color = new Color(0.36f, 0.23f, 0.10f, 0.5f);
+                            tmp.characterSpacing = 3f; // spaced-out tracking
+                        }
+                    }
+
+                    // -- Ingredients container: transparent bg, individual colored circles --
+                    var ingredContainer = FindChild(popupPanel.transform, "IngredientsContainer");
+                    if (ingredContainer != null)
+                    {
+                        var rt = ingredContainer.GetComponent<RectTransform>();
+                        rt.anchorMin = new Vector2(0.03f, 0.33f);
+                        rt.anchorMax = new Vector2(0.97f, 0.52f);
+                        rt.offsetMin = Vector2.zero;
+                        rt.offsetMax = Vector2.zero;
+
+                        // Remove bg color — fully transparent
+                        var containerImg = ingredContainer.GetComponent<Image>();
+                        if (containerImg != null)
+                            containerImg.color = new Color(1f, 1f, 1f, 0f);
+
+                        // Style each ingredient: pastel circle bg behind icon, bold label
+                        Color[] ingredColors = {
+                            new Color(0.96f, 0.91f, 0.82f, 1f), // warm cream
+                            new Color(0.89f, 0.95f, 0.87f, 1f), // soft green
+                            new Color(0.95f, 0.89f, 0.87f, 1f), // soft peach
+                        };
+
+                        for (int ig = 0; ig < 3; ig++)
+                        {
+                            float xStart = 0.02f + ig * 0.33f;
+                            float xEnd = xStart + 0.30f;
+
+                            var iconGO = FindChild(ingredContainer.transform, $"IngredientIcon{ig}");
+                            if (iconGO != null)
+                            {
+                                // Fixed square icon centered on column, inside the circle bg
+                                var iconRT = iconGO.GetComponent<RectTransform>();
+                                float centerX = (xStart + xEnd) * 0.5f;
+                                iconRT.anchorMin = new Vector2(centerX, 0.5f);
+                                iconRT.anchorMax = new Vector2(centerX, 0.5f);
+                                iconRT.pivot = new Vector2(0.5f, 0.5f);
+                                iconRT.sizeDelta = new Vector2(90f, 90f);
+                                iconRT.anchoredPosition = new Vector2(0f, 10f);
+
+                                // Remove any old CircleBg child
+                                var oldCircle = FindChild(iconGO.transform, "CircleBg");
+                                if (oldCircle != null)
+                                    UnityEngine.Object.DestroyImmediate(oldCircle);
+                            }
+
+                            // Create a sibling circle bg BEHIND the icon — fixed square for true circle
+                            var circleBgName = $"IngredCircle{ig}";
+                            var circleBg = FindChild(ingredContainer.transform, circleBgName);
+                            if (circleBg == null)
+                            {
+                                circleBg = new GameObject(circleBgName);
+                                circleBg.transform.SetParent(ingredContainer.transform, false);
+                                var cbRT = circleBg.AddComponent<RectTransform>();
+                                circleBg.AddComponent<Image>();
+                                circleBg.GetComponent<Image>().raycastTarget = false;
+                                // Place behind icons
+                                circleBg.transform.SetSiblingIndex(ig);
+                                elementsCreated++;
+                            }
+                            // Position as fixed square centered on each column
+                            {
+                                var cbRT = circleBg.GetComponent<RectTransform>();
+                                float centerX = (xStart + xEnd) * 0.5f;
+                                cbRT.anchorMin = new Vector2(centerX, 0.5f);
+                                cbRT.anchorMax = new Vector2(centerX, 0.5f);
+                                cbRT.pivot = new Vector2(0.5f, 0.5f);
+                                cbRT.sizeDelta = new Vector2(130f, 130f);
+                                cbRT.anchoredPosition = new Vector2(0f, 10f);
+                            }
+                            var cbImg = circleBg.GetComponent<Image>();
+                            if (cbImg != null)
+                            {
+                                cbImg.color = ingredColors[ig];
+                                // Use badge_level_number (clean circle shape) tinted with pastel
+                                if (config.badgeLevelNumber != null)
+                                    cbImg.sprite = config.badgeLevelNumber;
+                            }
+
+                            // Bold label below — bigger, clearly visible
+                            var labelGO = FindChild(ingredContainer.transform, $"IngredientLabel{ig}");
+                            if (labelGO != null)
+                            {
+                                var labelRT = labelGO.GetComponent<RectTransform>();
+                                labelRT.anchorMin = new Vector2(xStart - 0.02f, -0.20f);
+                                labelRT.anchorMax = new Vector2(xEnd + 0.02f, 0.30f);
+                                labelRT.offsetMin = Vector2.zero;
+                                labelRT.offsetMax = Vector2.zero;
+
+                                var labelTMP = labelGO.GetComponent<TextMeshProUGUI>();
+                                if (labelTMP != null)
+                                {
+                                    labelTMP.fontSize = 35;
+                                    labelTMP.fontStyle = FontStyles.Bold;
+                                    labelTMP.color = new Color(0.30f, 0.18f, 0.08f, 1f);
+                                    labelTMP.alignment = TextAlignmentOptions.Center;
+                                    labelTMP.enableAutoSizing = false;
+                                    labelTMP.overflowMode = TextOverflowModes.Ellipsis;
+                                }
+                            }
+                        }
+                    }
+
+                    // -- Stars: big, centered --
+                    for (int s = 0; s < 3; s++)
+                    {
+                        var star = FindChild(popupPanel.transform, $"Star{s}");
+                        if (star != null)
+                        {
+                            var starRT = star.GetComponent<RectTransform>();
+                            starRT.anchorMin = new Vector2(0.22f + s * 0.16f, 0.21f);
+                            starRT.anchorMax = new Vector2(0.38f + s * 0.16f, 0.33f);
+                            starRT.offsetMin = Vector2.zero;
+                            starRT.offsetMax = Vector2.zero;
+                        }
+                    }
+
+                    // -- Best score --
+                    var bestScoreGO = FindChild(popupPanel.transform, "BestScore");
+                    if (bestScoreGO == null)
+                    {
+                        bestScoreGO = new GameObject("BestScore");
+                        bestScoreGO.transform.SetParent(popupPanel.transform, false);
+                        var bsRT = bestScoreGO.AddComponent<RectTransform>();
+                        bsRT.anchorMin = new Vector2(0.10f, 0.16f);
+                        bsRT.anchorMax = new Vector2(0.90f, 0.22f);
+                        bsRT.offsetMin = Vector2.zero;
+                        bsRT.offsetMax = Vector2.zero;
+                        var bsTMP = bestScoreGO.AddComponent<TextMeshProUGUI>();
+                        bsTMP.text = "";
+                        bsTMP.fontSize = 16;
+                        bsTMP.color = new Color(0.88f, 0.48f, 0.23f, 0.9f); // orange accent
+                        bsTMP.alignment = TextAlignmentOptions.Center;
+                        bsTMP.fontStyle = FontStyles.Bold;
+                        bsTMP.raycastTarget = false;
+                        elementsCreated++;
+                    }
+                    else
+                    {
+                        var bsTMP = bestScoreGO.GetComponent<TextMeshProUGUI>();
+                        if (bsTMP != null) { bsTMP.fontSize = 16; bsTMP.fontStyle = FontStyles.Bold; bsTMP.color = new Color(0.88f, 0.48f, 0.23f, 0.9f); }
+                    }
+                    WireField(so, "_bestScoreText", bestScoreGO.GetComponent<TextMeshProUGUI>());
+
+                    // -- Remove Mamie section if it exists --
+                    var mamieSection = FindChild(popupPanel.transform, "MamieSection");
+                    if (mamieSection != null)
+                        UnityEngine.Object.DestroyImmediate(mamieSection);
+
+                    // -- Play button: full width, bottom --
+                    if (playBtn != null)
+                    {
+                        var playRT = playBtn.GetComponent<RectTransform>();
+                        playRT.anchorMin = new Vector2(0.08f, 0.02f);
+                        playRT.anchorMax = new Vector2(0.92f, 0.12f);
+                        playRT.offsetMin = Vector2.zero;
+                        playRT.offsetMax = Vector2.zero;
+
+                        var oldText = FindChild(playBtn.transform, "Text");
+                        if (oldText != null)
+                        {
+                            var legacyText = oldText.GetComponent<UnityEngine.UI.Text>();
+                            if (legacyText != null)
+                            {
+                                legacyText.fontSize = 30;
+                                legacyText.fontStyle = FontStyle.Bold;
+                            }
+                        }
                     }
 
                     so.ApplyModifiedProperties();
                     EditorUtility.SetDirty(popup);
                 }
-                Debug.Log("[MapThemeWiring] LevelInfoPopupUI wired.");
+                Debug.Log("[MapThemeWiring] LevelInfoPopupUI redesigned & wired.");
             }
 
             // === Apply sprite images to created elements ===
@@ -616,13 +930,7 @@ namespace MamieCuisine.Editor
             EditorSceneManager.MarkSceneDirty(
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene());
 
-            EditorUtility.DisplayDialog("Map Theme Wired",
-                $"Theme applique avec succes!\n\n" +
-                $"- {nodesWired} nodes wires\n" +
-                $"- {elementsCreated} elements crees\n" +
-                $"- MapSpriteConfig assigne partout\n\n" +
-                "Sauvegardez la scene (Ctrl+S).",
-                "OK");
+            Debug.Log($"[MapThemeWiring] Theme applique: {nodesWired} nodes, {elementsCreated} elements crees. Sauvegardez la scene (Ctrl+S).");
         }
 
         /// <summary>
@@ -826,11 +1134,13 @@ namespace MamieCuisine.Editor
                         if (img != null) { img.sprite = config.pathDot; img.color = Color.white; }
                     }
 
+                    // PhotoFrame: hide it so it doesn't cover the DishPhoto
+                    // (the node_photo_mask sprite is opaque white and blocks the dish image)
                     var photoFrame = FindDeep(nodeGO.transform, "PhotoFrame");
-                    if (photoFrame != null && config.nodePhotoMask != null)
+                    if (photoFrame != null)
                     {
                         var img = photoFrame.GetComponent<Image>();
-                        if (img != null) { img.sprite = config.nodePhotoMask; img.color = Color.white; }
+                        if (img != null) img.color = new Color(1f, 1f, 1f, 0f);
                     }
 
                     // Apply card sprites
@@ -911,6 +1221,31 @@ namespace MamieCuisine.Editor
         // ================================================================
         //  HELPERS
         // ================================================================
+
+        /// <summary>
+        /// Removes duplicate children with the given name, keeping only the first one found.
+        /// Fixes accumulation from multiple wiring runs.
+        /// </summary>
+        private static void CleanDuplicateChildren(Transform parent, string childName)
+        {
+            if (parent == null) return;
+            bool foundFirst = false;
+            // Collect duplicates first, then destroy (can't modify during iteration)
+            var toDestroy = new System.Collections.Generic.List<GameObject>();
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                var child = parent.GetChild(i);
+                if (child.name == childName)
+                {
+                    if (foundFirst)
+                        toDestroy.Add(child.gameObject);
+                    else
+                        foundFirst = true;
+                }
+            }
+            foreach (var go in toDestroy)
+                UnityEngine.Object.DestroyImmediate(go);
+        }
 
         private static int _dummy = 0;
 
