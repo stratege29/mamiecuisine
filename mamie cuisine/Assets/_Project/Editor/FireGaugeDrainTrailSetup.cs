@@ -14,7 +14,7 @@ namespace MamieCuisine.Editor
     /// </summary>
     public static class FireGaugeDrainTrailSetup
     {
-        private const string LEVEL_PLAY_SCENE = "Assets/Scenes/LevelPlay.unity";
+        private const string LEVEL_PLAY_SCENE = "Assets/Scenes/Gameplay.unity";
 
         [MenuItem("Mamie Cuisine/HUD/Patch: Add Fire Drain Trail")]
         public static void PatchDrainTrail()

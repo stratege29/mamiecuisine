@@ -59,7 +59,7 @@ namespace MamieCuisine.Core
             _currentState = GameState.Boot;
 
             // DOTween — pre-allocate capacity for budget phones (no GC spikes)
-            DOTween.Init(recycleAllByDefault: true, useSafeMode: false, logBehaviour: LogBehaviour.ErrorsOnly)
+            DOTween.Init(recycleAllByDefault: true, useSafeMode: true, logBehaviour: LogBehaviour.ErrorsOnly)
                    .SetCapacity(200, 50);
 
             LogDebug("GameManager initialized. State: Boot");
@@ -175,8 +175,20 @@ namespace MamieCuisine.Core
         public void ReturnToMainMenu()
         {
             ChangeState(GameState.Loading);
-            // SceneLoader will handle loading the main menu scene,
-            // then ChangeState(GameState.MainMenu) is called on scene load completion.
+
+            void DoLoad()
+            {
+                SceneLoader.Instance.LoadScene("MainMenu", () =>
+                {
+                    ChangeState(GameState.MainMenu);
+                });
+            }
+
+            // Ensure overlay is fully opaque before switching scene
+            if (LoadingOverlay.Instance != null && !LoadingOverlay.Instance.IsFullyVisible)
+                LoadingOverlay.Instance.Show(DoLoad);
+            else
+                DoLoad();
         }
 
         /// <summary>
@@ -201,7 +213,21 @@ namespace MamieCuisine.Core
                 ResumeGame();
 
             LogDebug("Returning to map");
-            ChangeState(GameState.Map);
+            ChangeState(GameState.Loading);
+
+            void DoLoad()
+            {
+                SceneLoader.Instance.LoadScene("Map", () =>
+                {
+                    ChangeState(GameState.Map);
+                });
+            }
+
+            // Ensure overlay is fully opaque before switching scene
+            if (LoadingOverlay.Instance != null && !LoadingOverlay.Instance.IsFullyVisible)
+                LoadingOverlay.Instance.Show(DoLoad);
+            else
+                DoLoad();
         }
 
         /// <summary>
@@ -247,10 +273,12 @@ namespace MamieCuisine.Core
 
                 case GameState.MainMenu:
                     return to == GameState.Loading ||
+                           to == GameState.Map ||
                            to == GameState.Market;
 
                 case GameState.Loading:
                     return to == GameState.MainMenu ||
+                           to == GameState.Map ||
                            to == GameState.Market ||
                            to == GameState.Kitchen ||
                            to == GameState.Results;
@@ -274,6 +302,7 @@ namespace MamieCuisine.Core
                 case GameState.Results:
                     return to == GameState.Loading ||
                            to == GameState.MainMenu ||
+                           to == GameState.Map ||
                            to == GameState.Market ||
                            to == GameState.Kitchen;
 

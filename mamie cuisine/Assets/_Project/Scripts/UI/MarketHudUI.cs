@@ -55,6 +55,7 @@ namespace MamieCuisine.UI
         private const int BASKET_TOTAL_CAP = 24;
         private bool _isVisible;
         private int _lastCaurisBalance = -1;
+        private GameObject _mamieHudDisplay;
 
         /// <summary>Top safe area inset in canvas units (notch, status bar).</summary>
         private float _safeAreaTopInset;
@@ -83,6 +84,7 @@ namespace MamieCuisine.UI
             GameEvents.Subscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
             GameEvents.Subscribe<GameEvents.IngredientCollectedEvent>(OnIngredientCollected);
             GameEvents.Subscribe<GameEvents.CaurisChangedEvent>(OnCaurisChanged);
+            GameEvents.Subscribe<GameEvents.TutorialStepChangedEvent>(OnTutorialStepChanged);
         }
 
         private void OnDisable()
@@ -90,6 +92,7 @@ namespace MamieCuisine.UI
             GameEvents.Unsubscribe<GameEvents.GameStateChangedEvent>(OnGameStateChanged);
             GameEvents.Unsubscribe<GameEvents.IngredientCollectedEvent>(OnIngredientCollected);
             GameEvents.Unsubscribe<GameEvents.CaurisChangedEvent>(OnCaurisChanged);
+            GameEvents.Unsubscribe<GameEvents.TutorialStepChangedEvent>(OnTutorialStepChanged);
         }
 
         private void Start()
@@ -199,6 +202,15 @@ namespace MamieCuisine.UI
         private void OnPauseButtonClicked()
         {
             GameEvents.Publish(new GameEvents.PauseStateChangedEvent { IsPaused = true });
+        }
+
+        private void OnTutorialStepChanged(GameEvents.TutorialStepChangedEvent evt)
+        {
+            if (_mamieHudDisplay == null) return;
+
+            // Hide Live2D Mamie during tutorial (TutorialOverlayUI has its own portrait)
+            bool tutorialActive = evt.StepIndex >= 0;
+            _mamieHudDisplay.SetActive(!tutorialActive);
         }
 
         #endregion
@@ -525,6 +537,7 @@ namespace MamieCuisine.UI
 
             // Build the display next to power-ups (bottom-left)
             var mamieGO = new GameObject("MamieHudDisplay");
+            _mamieHudDisplay = mamieGO;
             mamieGO.transform.SetParent(transform, false);
 
             var rect = mamieGO.AddComponent<RectTransform>();

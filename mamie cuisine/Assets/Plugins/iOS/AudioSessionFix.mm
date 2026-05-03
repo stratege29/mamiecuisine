@@ -12,12 +12,12 @@
 @implementation AudioSessionFix
 
 + (void)load {
-    [[AVAudioSession sharedInstance]
-        setCategory:AVAudioSessionCategoryPlayback
-        withOptions:AVAudioSessionCategoryOptionMixWithOthers
-        error:nil];
-    [[AVAudioSession sharedInstance] setActive:YES error:nil];
-    NSLog(@"[AudioSessionFix] AVAudioSession configured: Playback + MixWithOthers");
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    [session setCategory:AVAudioSessionCategoryPlayback
+             withOptions:AVAudioSessionCategoryOptionMixWithOthers
+                   error:nil];
+    [session setPreferredSampleRate:48000 error:nil];
+    NSLog(@"[AudioSessionFix] AVAudioSession configured: Playback + MixWithOthers (48kHz preferred)");
 }
 
 @end

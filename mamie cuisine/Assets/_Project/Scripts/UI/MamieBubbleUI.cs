@@ -64,14 +64,27 @@ namespace MamieCuisine.UI
             HideBubble();
         }
 
+        private bool _tutorialActive;
+
         private void OnEnable()
         {
             GameEvents.Subscribe<GameEvents.VoiceCommentEvent>(OnVoiceComment);
+            GameEvents.Subscribe<GameEvents.TutorialStepChangedEvent>(OnTutorialStepChanged);
         }
 
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.VoiceCommentEvent>(OnVoiceComment);
+            GameEvents.Unsubscribe<GameEvents.TutorialStepChangedEvent>(OnTutorialStepChanged);
+        }
+
+        private void OnTutorialStepChanged(GameEvents.TutorialStepChangedEvent evt)
+        {
+            _tutorialActive = evt.StepIndex >= 0;
+
+            // Dismiss any active bubble immediately when tutorial starts
+            if (_tutorialActive)
+                DismissBubble();
         }
 
         private void OnDestroy()
@@ -96,6 +109,9 @@ namespace MamieCuisine.UI
         private void OnVoiceComment(GameEvents.VoiceCommentEvent evt)
         {
             if (string.IsNullOrEmpty(evt.PhraseText)) return;
+
+            // Suppress voice bubbles while tutorial is active
+            if (_tutorialActive) return;
 
             // Force-ensure the canvas is fully visible before showing bubble
             EnsureCanvasVisible();

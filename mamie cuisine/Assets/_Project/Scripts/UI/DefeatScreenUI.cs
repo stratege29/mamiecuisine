@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using TMPro;
 using MamieCuisine.Gameplay;
 
@@ -30,10 +31,49 @@ namespace MamieCuisine.UI
         #region Private State
 
         private DefeatData _currentData;
+        private bool _defeatVisible;
 
         #endregion
 
         #region Unity Lifecycle
+
+        private void Update()
+        {
+            if (!_defeatVisible) return;
+
+            var mouse = Mouse.current;
+            bool clicked = mouse != null && mouse.leftButton.wasPressedThisFrame;
+            if (!clicked)
+            {
+                var touch = Touchscreen.current;
+                if (touch != null && touch.primaryTouch.press.wasPressedThisFrame)
+                    clicked = true;
+            }
+            if (!clicked) return;
+
+            Vector2 pos = mouse != null ? mouse.position.ReadValue()
+                : Touchscreen.current.primaryTouch.position.ReadValue();
+
+            // 3 buttons stacked vertically in the lower half of the screen
+            float normY = pos.y / Screen.height;
+            float normX = pos.x / Screen.width;
+
+            // Only respond to clicks in the button column (roughly centered)
+            if (normX < 0.1f || normX > 0.9f) return;
+
+            if (normY < 0.22f && _returnToMapButton != null)
+            {
+                OnReturnToMapClicked();
+            }
+            else if (normY < 0.38f && _retryMarketButton != null)
+            {
+                OnRetryMarketClicked();
+            }
+            else if (normY < 0.54f && _retryKitchenButton != null && _retryKitchenButton.gameObject.activeSelf)
+            {
+                OnRetryKitchenClicked();
+            }
+        }
 
         private void Awake()
         {
@@ -76,6 +116,7 @@ namespace MamieCuisine.UI
             }
 
             _currentData = data;
+            _defeatVisible = true;
 
             // Message
             if (_messageText != null)
@@ -122,6 +163,7 @@ namespace MamieCuisine.UI
 
         private void SendToFlow(string method)
         {
+            _defeatVisible = false;
             var flowManager = FindFirstObjectByType<LevelFlowManager>();
             if (flowManager != null)
                 flowManager.SendMessage(method, SendMessageOptions.DontRequireReceiver);

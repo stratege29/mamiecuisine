@@ -40,39 +40,48 @@ namespace MamieCuisine.Gameplay
             return new List<TutorialStep>
             {
                 // === MARKET PHASE ===
+
+                // Step 0: Welcome — tap to continue (no block, just overlay)
                 new TutorialStep
                 {
-                    message = "Bienvenue mon petit ! Ici c'est le marché. Tu vas acheter tes ingrédients pour cuisiner !",
+                    message = "Bienvenue mon petit ! Ici c'est le marché de Mamie.",
                     phase = "Market",
                     requiredAction = TutorialActionType.None,
-                    textPosition = TutorialTextPosition.Top,
+                    textPosition = TutorialTextPosition.Center,
                     showPointer = false,
                     autoAdvance = false
                 },
+
+                // Step 1: Explain swipe — tap to continue, spotlight on grid (no block!)
                 new TutorialStep
                 {
-                    message = "Glisse ton doigt pour échanger deux ingrédients. Aligne 3 ingrédients identiques pour les acheter !",
+                    message = "Glisse ton doigt pour échanger deux ingrédients. Aligne 3 pareils pour les acheter !",
                     phase = "Market",
                     requiredAction = TutorialActionType.None,
                     targetId = "MarketGrid",
                     textPosition = TutorialTextPosition.Top,
                     showPointer = true,
-                    blockInputOutsideTarget = true,
+                    blockInputOutsideTarget = false,
                     autoAdvance = false
                 },
+
+                // Step 2: Player must perform a match — block input outside grid
                 new TutorialStep
                 {
-                    message = "Vas-y, essaie ! Fais un swap sur la grille.",
+                    message = "À toi ! Fais glisser un ingrédient pour créer un alignement.",
                     phase = "Market",
                     requiredAction = TutorialActionType.WaitForMatch,
                     targetId = "MarketGrid",
                     textPosition = TutorialTextPosition.Top,
                     showPointer = true,
-                    blockInputOutsideTarget = true
+                    blockInputOutsideTarget = true,
+                    keepPausedDuringAction = false
                 },
+
+                // Step 3: Congrats — spotlight on basket, auto-advance
                 new TutorialStep
                 {
-                    message = "Bravo ! Tes ingrédients vont dans le panier. Continue jusqu'à avoir tout ce qu'il faut !",
+                    message = "Bravo ! Tes ingrédients vont dans le panier en haut. Remplis-le pour passer en cuisine !",
                     phase = "Market",
                     requiredAction = TutorialActionType.None,
                     targetId = "Basket",

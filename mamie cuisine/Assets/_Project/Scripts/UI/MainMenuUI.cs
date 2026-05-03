@@ -319,7 +319,13 @@ namespace MamieCuisine.UI
         {
             if (evt.NewState == GameState.MainMenu)
             {
-                Show();
+                // Don't show the main menu when transitioning from Boot.
+                // The boot flow goes Boot → splash → Map, so MainMenu should
+                // stay hidden to avoid flashing the Play button behind the splash.
+                if (evt.PreviousState != GameState.Boot)
+                {
+                    Show();
+                }
             }
             else
             {
@@ -348,7 +354,16 @@ namespace MamieCuisine.UI
                 Debug.Log("[MainMenuUI] Play button clicked");
             }
 
-            // Open the map screen for level selection
+            // Multi-scene mode: use MainMenuSceneController to navigate to Map scene
+            var sceneController = FindFirstObjectByType<MainMenuSceneController>();
+            if (sceneController != null)
+            {
+                Hide();
+                sceneController.NavigateToMap();
+                return;
+            }
+
+            // Legacy single-scene mode: open map sub-screen
             if (_mapScreen != null)
             {
                 _mapScreen.Show();

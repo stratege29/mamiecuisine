@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 using DG.Tweening;
+using UnityEngine.InputSystem;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
 using MamieCuisine.Utils;
@@ -100,6 +101,7 @@ namespace MamieCuisine.UI
         private string _currentMessage;
         private Canvas _parentCanvas;
         private Button _tapButton;
+        private bool _tapToContinueActive;
 
         #endregion
 
@@ -123,6 +125,13 @@ namespace MamieCuisine.UI
 
             EnsureDialogueBuilt();
 
+            // TapCatcher must be on top of the dialogue CanvasGroup (which has blocksRaycasts=true)
+            // so it can receive taps. SkipButton goes above TapCatcher so it stays clickable.
+            if (_tapButton != null)
+                _tapButton.transform.SetAsLastSibling();
+            if (_skipButton != null)
+                _skipButton.transform.SetAsLastSibling();
+
             // Start hidden but stay active so OnEnable fires and events are subscribed
             HideImmediate();
         }
@@ -139,6 +148,30 @@ namespace MamieCuisine.UI
             _pointerBounceTween?.Kill();
             _pointerBounceTween = null;
             StopTyping();
+        }
+
+        private void Update()
+        {
+            // Detect tap/click via new Input System — bypasses UI raycasting issues
+            bool tapped = false;
+
+            var mouse = Mouse.current;
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+                tapped = true;
+
+            if (!tapped)
+            {
+                var touch = Touchscreen.current;
+                if (touch != null && touch.primaryTouch.press.wasPressedThisFrame)
+                    tapped = true;
+            }
+
+            if (!tapped) return;
+
+            if (!_isVisible || !_tapToContinueActive)
+                return;
+
+            OnTapClicked();
         }
 
         #endregion
@@ -180,12 +213,12 @@ namespace MamieCuisine.UI
             // Make all children visible
             SetVisible(true);
 
-            // TapCatcher is active when the step has no specific required action
+            // Tap-to-continue is active when the step has no specific required action
             // (RequiredAction = None → tap anywhere to continue).
             // When a swipe/match/tap-target is required, let taps pass through to the game.
-            bool tapToContinue = evt.RequiredAction == 0; // TutorialActionType.None
+            _tapToContinueActive = evt.RequiredAction == 0; // TutorialActionType.None
             if (_tapButton != null)
-                _tapButton.gameObject.SetActive(tapToContinue);
+                _tapButton.gameObject.SetActive(_tapToContinueActive);
 
             // Skip button visible from step 2+
             if (_skipButton != null)
@@ -242,6 +275,7 @@ namespace MamieCuisine.UI
             StopTyping();
             SetPointerActive(false);
             _isVisible = false;
+            _tapToContinueActive = false;
 
             // Restore other Mamie displays
             SetMamieDisplaysVisible(true);
@@ -273,6 +307,7 @@ namespace MamieCuisine.UI
         private void HideImmediate()
         {
             _isVisible = false;
+            _tapToContinueActive = false;
             if (_dialogueGroup != null)
             {
                 _dialogueGroup.alpha = 0f;
@@ -579,7 +614,6 @@ namespace MamieCuisine.UI
             {
                 var tapGO = new GameObject("TapCatcher");
                 tapGO.transform.SetParent(transform, false);
-                tapGO.transform.SetAsFirstSibling();
 
                 var tapRect = tapGO.AddComponent<RectTransform>();
                 tapRect.anchorMin = Vector2.zero;
@@ -769,6 +803,13 @@ namespace MamieCuisine.UI
             skipText.raycastTarget = false;
 
             _skipButton.gameObject.SetActive(false);
+
+            // TapCatcher must be on top of the dialogue CanvasGroup (which has blocksRaycasts=true)
+            // so it can receive taps. SkipButton goes above TapCatcher so it stays clickable.
+            if (_tapButton != null)
+                _tapButton.transform.SetAsLastSibling();
+            if (_skipButton != null)
+                _skipButton.transform.SetAsLastSibling();
         }
 
         #endregion

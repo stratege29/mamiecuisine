@@ -297,6 +297,8 @@ namespace MamieCuisine.Core
                 for (int i = 0; i < _allLevels.Length; i++)
                     if (_allLevels[i] != null)
                         _levelConfigIndex[_allLevels[i].levelNumber] = _allLevels[i];
+
+            Debug.Log($"[LevelManager] Initialized: {_levelConfigIndex.Count} levels indexed, _allLevels={(_allLevels != null ? _allLevels.Length : 0)}");
         }
 
         #endregion

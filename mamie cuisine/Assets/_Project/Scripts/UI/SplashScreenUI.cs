@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using DG.Tweening;
+using MamieCuisine.Core;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.UI
@@ -101,6 +102,9 @@ namespace MamieCuisine.UI
         [SerializeField] [Tooltip("Right decorative icon Image (spoon/fork placeholder)")]
         private Image _decoRightImage;
 
+        [SerializeField] [Tooltip("Ingredient icons scattered around the title (assigned by editor tool)")]
+        private Image[] _ingredientImages;
+
         [Header("Phase 2 — Timing")]
         [SerializeField] [Tooltip("Duration of the title scale-punch entrance (s)")]
         private float _titlePunchDuration = 0.45f;
@@ -122,6 +126,18 @@ namespace MamieCuisine.UI
 
         [SerializeField] [Tooltip("Stagger delay between left and right deco icon pop-ins (s)")]
         private float _decoStaggerDelay = 0.08f;
+
+        [SerializeField] [Tooltip("Duration of each ingredient icon pop-in (s)")]
+        private float _ingredientPopDuration = 0.35f;
+
+        [SerializeField] [Tooltip("Stagger delay between ingredient icon pop-ins (s)")]
+        private float _ingredientStaggerDelay = 0.06f;
+
+        [SerializeField] [Tooltip("Amplitude of the ambient floating animation on ingredients (px)")]
+        private float _ingredientFloatAmount = 12f;
+
+        [SerializeField] [Tooltip("Duration of one float cycle per ingredient (s)")]
+        private float _ingredientFloatDuration = 2.0f;
 
         [SerializeField] [Tooltip("Scale amount added on top of 1.0 for the ambient title pulse")]
         private float _titlePulseAmount = 0.04f;
@@ -187,6 +203,10 @@ namespace MamieCuisine.UI
         private const string ID_INTRO = "splash_intro";
         private const string ID_BLINK = "splash_blink";
         private const string ID_PULSE = "splash_pulse";
+        private const string ID_INGREDIENT_FLOAT = "splash_ingredient_float";
+
+        // Cached rest positions for ingredient ambient float.
+        private Vector2[] _ingredientRestPositions;
 
         // -----------------------------------------------------------------------
         // Unity Lifecycle
@@ -198,6 +218,20 @@ namespace MamieCuisine.UI
             if (_subtitleRT != null)
             {
                 _subtitleRestPos = _subtitleRT.anchoredPosition;
+            }
+
+            // Cache ingredient rest positions for floating animation.
+            if (_ingredientImages != null && _ingredientImages.Length > 0)
+            {
+                _ingredientRestPositions = new Vector2[_ingredientImages.Length];
+                for (int i = 0; i < _ingredientImages.Length; i++)
+                {
+                    if (_ingredientImages[i] != null)
+                    {
+                        var rt = _ingredientImages[i].GetComponent<RectTransform>();
+                        if (rt != null) _ingredientRestPositions[i] = rt.anchoredPosition;
+                    }
+                }
             }
 
             // Master canvas group starts OPAQUE to cover the scene from the very
@@ -329,6 +363,12 @@ namespace MamieCuisine.UI
             SetPhaseActive(true, false, false);
             ResetPhase1();
 
+            // The LoadingOverlay has been covering the screen since boot.
+            // Now that Phase 1 is set up, fade the overlay out — the logo
+            // will fade in simultaneously, creating a smooth crossfade.
+            if (LoadingOverlay.Instance != null)
+                LoadingOverlay.Instance.HideAfterFrames();
+
             if (_studioLogoCG != null)
             {
                 yield return _studioLogoCG
@@ -369,58 +409,16 @@ namespace MamieCuisine.UI
 
             yield return BuildTitleSequence().WaitForCompletion();
 
-            // Begin looping ambient pulse on the title (killed on exit).
+            // Begin looping ambient animations (killed on exit).
             StartTitlePulse();
+            StartIngredientFloat();
 
             yield return new WaitForSeconds(_titleHoldDuration);
 
             // ------------------------------------------------------------------
-            // Phase 3 — Touch to continue
+            // Skip Phase 3 (touch to continue) — go directly to map.
             // ------------------------------------------------------------------
-            if (_enableDebugLogs) Debug.Log("[SplashScreenUI] Phase 3 — Touch to continue");
-
-            SetPhaseActive(false, true, true);  // keep title visible, add continue prompt
-            ResetPhase3();
-            StartContinueBlink();
-
-            // Enable raycasts so touches register through the canvas group.
-            if (_masterCG != null)
-            {
-                _masterCG.blocksRaycasts = true;
-                _masterCG.interactable   = true;
-            }
-
-            // Poll for tap or auto-timeout.
-            float elapsed = 0f;
-            bool  tapped  = false;
-
-            while (elapsed < _autoTimeoutDuration && !tapped)
-            {
-                elapsed += Time.unscaledDeltaTime;
-
-                var touchscreen = Touchscreen.current;
-                if (touchscreen != null && touchscreen.primaryTouch.press.wasPressedThisFrame)
-                {
-                    tapped = true;
-                }
-                else
-                {
-                    var mouse = Mouse.current;
-                    if (mouse != null && mouse.leftButton.wasPressedThisFrame)
-                    {
-                        tapped = true;
-                    }
-                }
-
-                yield return null;
-            }
-
-            if (_enableDebugLogs)
-            {
-                Debug.Log(tapped
-                    ? "[SplashScreenUI] Tap detected — starting exit"
-                    : "[SplashScreenUI] Auto-timeout reached — starting exit");
-            }
+            if (_enableDebugLogs) Debug.Log("[SplashScreenUI] Skipping Phase 3 — exiting to Map");
 
             yield return ExitSplash();
         }
@@ -470,6 +468,23 @@ namespace MamieCuisine.UI
             if (_decoRightImage != null)
             {
                 _decoRightImage.transform.localScale = Vector3.zero;
+            }
+
+            // Ingredients start at zero scale.
+            if (_ingredientImages != null)
+            {
+                for (int i = 0; i < _ingredientImages.Length; i++)
+                {
+                    if (_ingredientImages[i] != null)
+                    {
+                        _ingredientImages[i].transform.localScale = Vector3.zero;
+                        if (_ingredientRestPositions != null && i < _ingredientRestPositions.Length)
+                        {
+                            var rt = _ingredientImages[i].GetComponent<RectTransform>();
+                            if (rt != null) rt.anchoredPosition = _ingredientRestPositions[i];
+                        }
+                    }
+                }
             }
         }
 
@@ -556,6 +571,21 @@ namespace MamieCuisine.UI
                     .SetEase(Ease.OutBack));
             }
 
+            // Ingredient icons: staggered OutBack pop-in scattered around the title.
+            if (_ingredientImages != null)
+            {
+                for (int i = 0; i < _ingredientImages.Length; i++)
+                {
+                    if (_ingredientImages[i] != null)
+                    {
+                        float startTime = 0.35f + i * _ingredientStaggerDelay;
+                        seq.Insert(startTime, _ingredientImages[i].transform
+                            .DOScale(1f, _ingredientPopDuration)
+                            .SetEase(Ease.OutBack, 1.8f));
+                    }
+                }
+            }
+
             // Secondary flourish punch on the title after the initial scale settles.
             if (_titleRT != null)
             {
@@ -592,6 +622,39 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
+        /// Starts infinite ambient floating animations on ingredient icons.
+        /// Each icon floats vertically with a staggered phase offset.
+        /// </summary>
+        private void StartIngredientFloat()
+        {
+            if (_ingredientImages == null || _ingredientRestPositions == null) return;
+
+            DOTween.Kill(ID_INGREDIENT_FLOAT);
+
+            for (int i = 0; i < _ingredientImages.Length; i++)
+            {
+                if (_ingredientImages[i] == null) continue;
+                var rt = _ingredientImages[i].GetComponent<RectTransform>();
+                if (rt == null) continue;
+
+                // Alternate float direction for visual variety.
+                float direction = (i % 2 == 0) ? 1f : -1f;
+                Vector2 target = _ingredientRestPositions[i] +
+                    new Vector2(0f, _ingredientFloatAmount * direction);
+
+                // Stagger the start so they don't all bob in sync.
+                float delay = i * 0.15f;
+
+                rt.DOAnchorPos(target, _ingredientFloatDuration)
+                    .SetEase(Ease.InOutSine)
+                    .SetLoops(-1, LoopType.Yoyo)
+                    .SetId(ID_INGREDIENT_FLOAT)
+                    .SetDelay(delay)
+                    .SetAutoKill(false);
+            }
+        }
+
+        /// <summary>
         /// Starts an infinite alpha yoyo blink on the continue prompt.
         /// Must be killed before ExitSplash runs.
         /// </summary>
@@ -625,28 +688,23 @@ namespace MamieCuisine.UI
             if (_isExiting) yield break;
             _isExiting = true;
 
-            // Stop looping animations first so they do not fight the exit fade.
+            // Stop looping animations.
             DOTween.Kill(ID_BLINK);
             DOTween.Kill(ID_PULSE);
+            DOTween.Kill(ID_INGREDIENT_FLOAT);
 
-            // Disable input during the fade-out.
+            // Disable input.
             if (_masterCG != null)
             {
                 _masterCG.blocksRaycasts = false;
                 _masterCG.interactable   = false;
-
-                yield return DOTween
-                    .To(() => _masterCG.alpha, a => _masterCG.alpha = a, 0f, _exitFadeDuration)
-                    .SetEase(Ease.Linear)
-                    .SetAutoKill(true)
-                    .WaitForCompletion();
-            }
-            else
-            {
-                yield return new WaitForSeconds(_exitFadeDuration);
             }
 
-            SetPhaseActive(false, false, false);
+            // Do NOT fade masterCG to transparent here. The splash stays visible
+            // while the LoadingOverlay fades in during the Map scene load.
+            // When SceneLoader activates the Map scene (Single mode), MainMenu
+            // unloads and the splash is destroyed naturally — always behind
+            // the fully-opaque overlay, so the player never sees a flash.
 
             if (_enableDebugLogs)
             {
@@ -665,7 +723,8 @@ namespace MamieCuisine.UI
                     SendMessageOptions.DontRequireReceiver);
             }
 
-            gameObject.SetActive(false);
+            // Don't deactivate or hide — scene unload handles cleanup.
+            yield break;
         }
 
         // -----------------------------------------------------------------------
@@ -692,6 +751,8 @@ namespace MamieCuisine.UI
             DOTween.Kill(ID_INTRO);
             DOTween.Kill(ID_BLINK);
             DOTween.Kill(ID_PULSE);
+            DOTween.Kill(ID_INGREDIENT_FLOAT);
+            DOTween.Kill("splash_exit");
 
             if (_titleRT            != null) _titleRT.DOKill();
             if (_subtitleRT         != null) _subtitleRT.DOKill();
@@ -702,6 +763,14 @@ namespace MamieCuisine.UI
             if (_mamiePortraitImage != null) _mamiePortraitImage.transform.DOKill();
             if (_decoLeftImage      != null) _decoLeftImage.transform.DOKill();
             if (_decoRightImage     != null) _decoRightImage.transform.DOKill();
+
+            if (_ingredientImages != null)
+            {
+                foreach (var img in _ingredientImages)
+                {
+                    if (img != null) img.transform.DOKill();
+                }
+            }
         }
     }
 }

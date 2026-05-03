@@ -2,7 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.SceneManagement;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
 using MamieCuisine.Economy;
@@ -191,50 +190,33 @@ namespace MamieCuisine.Gameplay
 
             // Sections already hidden in Awake() to prevent first-frame flash.
 
-            // If GameManager exists, check if a level was pre-selected from the map.
-            // If so, start that level directly (scene was reloaded for a clean slate).
-            // Otherwise, show the map and wait for the player to pick a level.
-            if (GameManager.Instance != null)
+            // A level should be pre-selected via LevelManager before this scene loads.
+            // In multi-scene flow: Map → MapSceneController.NavigateToGameplay() → here.
+            if (LevelManager.HasInstance && LevelManager.SelectedLevelNumber > 0)
             {
-                if (LevelManager.HasInstance && LevelManager.SelectedLevelNumber > 0)
+                LogDebug($"Pre-selected level {LevelManager.SelectedLevelNumber}. Starting directly.");
+                if (GameManager.Instance != null &&
+                    GameManager.Instance.CurrentState != GameState.Loading)
                 {
-                    LogDebug($"Pre-selected level {LevelManager.SelectedLevelNumber}. Starting directly.");
                     GameManager.Instance.ChangeState(GameState.Loading);
-                    ResolveAndStartLevel();
-                    return;
                 }
-
-                // Auto-find Canvas_Splash if not wired in inspector.
-                if (_splashScreenObject == null)
-                {
-                    var found = GameObject.Find("Canvas_Splash");
-                    if (found != null)
-                    {
-                        _splashScreenObject = found;
-                        LogDebug("Auto-found Canvas_Splash in scene.");
-                    }
-                }
-
-                // Show splash screen before transitioning to MainMenu.
-                // If no splash screen is found, proceed immediately.
-                if (_splashScreenObject != null)
-                {
-                    LogDebug("Showing splash screen before boot complete...");
-                    _splashScreenObject.SetActive(true);
-                    _splashScreenObject.SendMessage("Show",
-                        SendMessageOptions.DontRequireReceiver);
-                }
-                else
-                {
-                    GameManager.Instance.OnBootComplete();
-                    LogDebug("Boot complete -> MainMenu. Waiting for level selection.");
-                }
+                ResolveAndStartLevel();
                 return;
             }
 
-            // Fallback: no GameManager, start level directly (editor testing)
-            LogDebug("No GameManager found. Auto-starting level for testing.");
-            ResolveAndStartLevel();
+            // Fallback: no level selected (editor testing or direct scene open)
+            // In Editor, start the level from inspector config for quick testing.
+            // In a build, return to map since we should never reach here without a selection.
+            if (Application.isEditor)
+            {
+                LogDebug("No level selected (Editor). Auto-starting level from inspector config.");
+                ResolveAndStartLevel();
+            }
+            else if (GameManager.Instance != null)
+            {
+                LogDebug("No level selected. Returning to map.");
+                GameManager.Instance.ReturnToMap();
+            }
         }
 
         private void OnEnable()
@@ -280,11 +262,12 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         private void OnGameStateChanged(GameEvents.GameStateChangedEvent evt)
         {
-            if (evt.NewState == GameState.Loading && evt.PreviousState == GameState.MainMenu)
+            if (evt.NewState == GameState.Loading &&
+                (evt.PreviousState == GameState.MainMenu || evt.PreviousState == GameState.Map))
             {
                 // Clean up any stale sections from a previous level session
                 UnsubscribeAll();
-    
+
                 SetSectionActive(_powerUpSelectionSection, false);
                 SetSectionActive(_marketSection, false);
                 SetSectionActive(_kitchenSection, false);
@@ -698,7 +681,7 @@ namespace MamieCuisine.Gameplay
             else
             {
                 LogDebug("Credit Mamie declined. Returning to map.");
-                GameManager.Instance.ChangeState(GameState.MainMenu);
+                GameManager.Instance.ReturnToMap();
             }
         }
 
@@ -788,6 +771,10 @@ namespace MamieCuisine.Gameplay
         {
             _currentFlowState = FlowState.MarketRecap;
             LogDebug($"Market ended: {reason}. Entering recap...");
+
+            // Deactivate tutorial overlay so it doesn't block recap UI
+            if (_tutorialOverlay != null && _tutorialOverlay.activeSelf)
+                _tutorialOverlay.SetActive(false);
 
             // Capture basket data for kitchen use
             if (_marketManager != null && _marketManager.BasketManager != null)
@@ -1249,39 +1236,15 @@ namespace MamieCuisine.Gameplay
         /// Called when SplashScreenUI finishes (via Action callback).
         /// Completes the boot sequence and transitions to MainMenu.
         /// </summary>
+        /// <summary>
+        /// Legacy callback kept for backward compatibility with SendMessage.
+        /// In multi-scene flow, splash is handled by MainMenuSceneController.
+        /// </summary>
         private void OnSplashComplete()
         {
-            LogDebug("Splash complete -> Boot complete -> MainMenu.");
+            LogDebug("OnSplashComplete called (legacy path).");
             if (_splashScreenObject != null)
                 _splashScreenObject.SetActive(false);
-
-            // Activate CoteIvoireMap_Canvas — it is the main hub and may start inactive.
-            // GetRootGameObjects() returns ALL root objects including inactive ones.
-            var rootObjects = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
-            bool found = false;
-            foreach (var go in rootObjects)
-            {
-                if (go.name == "CoteIvoireMap_Canvas")
-                {
-                    found = true;
-                    Debug.Log($"[LevelFlowManager] Found CoteIvoireMap_Canvas: active={go.activeSelf}, scale={go.transform.localScale}");
-
-                    if (!go.activeSelf)
-                        go.SetActive(true);
-
-                    if (go.transform.localScale == Vector3.zero)
-                        go.transform.localScale = Vector3.one;
-
-                    break;
-                }
-            }
-
-            if (!found)
-            {
-                Debug.LogWarning($"[LevelFlowManager] CoteIvoireMap_Canvas NOT found among {rootObjects.Length} root objects. Names:");
-                foreach (var go in rootObjects)
-                    Debug.LogWarning($"  - {go.name} (active={go.activeSelf})");
-            }
 
             if (GameManager.Instance != null)
                 GameManager.Instance.OnBootComplete();
@@ -1308,7 +1271,7 @@ namespace MamieCuisine.Gameplay
 
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.ChangeState(GameState.MainMenu);
+                GameManager.Instance.ReturnToMap();
             }
         }
 
@@ -1356,7 +1319,7 @@ namespace MamieCuisine.Gameplay
 
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.ChangeState(GameState.MainMenu);
+                GameManager.Instance.ReturnToMap();
             }
         }
 
@@ -1397,7 +1360,7 @@ namespace MamieCuisine.Gameplay
 
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.ChangeState(GameState.MainMenu);
+                GameManager.Instance.ReturnToMap();
             }
         }
 
@@ -1581,7 +1544,13 @@ namespace MamieCuisine.Gameplay
         {
             UnsubscribeAll();
             _currentFlowState = FlowState.Idle;
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+
+            void DoReload() => SceneLoader.Instance.ReloadCurrentScene();
+
+            if (LoadingOverlay.Instance != null && !LoadingOverlay.Instance.IsFullyVisible)
+                LoadingOverlay.Instance.Show(DoReload);
+            else
+                DoReload();
         }
 
         /// <summary>
@@ -1687,7 +1656,7 @@ namespace MamieCuisine.Gameplay
                 {
                     if (canvas.gameObject.name == name)
                     {
-                        // Ensure GameObject is active
+                        // Ensure GameObject is active so OnEnable subscribes to events
                         if (!canvas.gameObject.activeSelf)
                         {
                             canvas.gameObject.SetActive(true);
@@ -1708,13 +1677,17 @@ namespace MamieCuisine.Gameplay
                             LogDebug($"Rescaled HUD canvas from (0,0,0) to (1,1,1): {name}");
                         }
 
-                        // Reset CanvasGroup alpha if it was zeroed by menu screens
-                        var cg = canvas.GetComponent<CanvasGroup>();
-                        if (cg != null && cg.alpha < 0.01f)
+                        // Only reset CanvasGroup alpha for MarketHud (the first phase).
+                        // KitchenHud manages its own visibility via GameStateChangedEvent.
+                        if (name == "MarketHud_Canvas")
                         {
-                            cg.alpha = 1f;
-                            cg.blocksRaycasts = true;
-                            LogDebug($"Reset CanvasGroup alpha to 1: {name}");
+                            var cg = canvas.GetComponent<CanvasGroup>();
+                            if (cg != null && cg.alpha < 0.01f)
+                            {
+                                cg.alpha = 1f;
+                                cg.blocksRaycasts = true;
+                                LogDebug($"Reset CanvasGroup alpha to 1: {name}");
+                            }
                         }
                     }
                 }

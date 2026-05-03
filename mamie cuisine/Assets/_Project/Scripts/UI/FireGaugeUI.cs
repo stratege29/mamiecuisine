@@ -134,12 +134,25 @@ namespace MamieCuisine.UI
         // Sprint 11: Flame animation
         private Vector3 _flameBasePos;
 
+        // Marmite reparenting: cached bottom Y of BarArea relative to panel root
+        private float _barAreaBottomOffset;
+
         // Phase 1 UI/UX: DOTween state
         private Tween _glowTween;
         private bool _isHotGlowing;
         private bool _isDangerShaking;
         private float _nextShakeTime;
         private RectTransform _rectTransform;
+
+        #endregion
+
+        #region Public Properties
+
+        /// <summary>
+        /// Exposes the marmite RectTransform so other systems (e.g. DishFlyToMarmiteAnimator)
+        /// can target it for fly-in animations.
+        /// </summary>
+        public RectTransform MarmiteTarget => _marmiteImage != null ? _marmiteImage.rectTransform : null;
 
         #endregion
 
@@ -163,6 +176,29 @@ namespace MamieCuisine.UI
 
             if (_zoneLabelText != null)
                 _zoneLabelText.gameObject.SetActive(false);
+
+            // Fix marmite visibility: reparent MarmiteGroup from BarArea to the
+            // panel root (FireGaugeUI transform) so it renders ABOVE the Frame,
+            // FillBar, DrainTrail, and all overlays. Position is recalculated in
+            // Update() using _barAreaRect as reference.
+            if (_marmiteGroup != null)
+            {
+                // Cache bar area bottom offset before reparenting
+                if (_barAreaRect != null)
+                    _barAreaBottomOffset = _barAreaRect.anchoredPosition.y
+                        + _barAreaRect.rect.yMin;
+
+                _marmiteGroup.SetParent(transform, false);
+                _marmiteGroup.anchorMin = new Vector2(0.5f, 0f);
+                _marmiteGroup.anchorMax = new Vector2(0.5f, 0f);
+                _marmiteGroup.SetAsLastSibling();
+
+                // Clean up any stale Canvas override from previous version
+                var staleCanvas = _marmiteGroup.GetComponent<Canvas>();
+                if (staleCanvas != null) Destroy(staleCanvas);
+                var staleRaycaster = _marmiteGroup.GetComponent<UnityEngine.UI.GraphicRaycaster>();
+                if (staleRaycaster != null) Destroy(staleRaycaster);
+            }
 
             // Cache flame base position
             if (_flameSprite != null)
@@ -308,11 +344,17 @@ namespace MamieCuisine.UI
                 }
             }
 
-            // Marmite + flames: move group vertically with fill level
+            // Marmite + flames: move group vertically with fill level.
+            // MarmiteGroup is reparented to the panel root for visibility,
+            // so we offset by the BarArea's position within the panel.
             if (_marmiteGroup != null && _barAreaRect != null)
             {
-                float barHeight = _barAreaRect.rect.height;
-                float targetY = Mathf.Lerp(0f, barHeight, _currentFillAmount);
+                // Convert BarArea-local Y to panel-local Y
+                Vector3 barBottom = _barAreaRect.TransformPoint(Vector3.zero);
+                Vector3 barTop = _barAreaRect.TransformPoint(new Vector3(0, _barAreaRect.rect.height, 0));
+                Vector3 localBottom = transform.InverseTransformPoint(barBottom);
+                Vector3 localTop = transform.InverseTransformPoint(barTop);
+                float targetY = Mathf.Lerp(localBottom.y, localTop.y, _currentFillAmount);
                 Vector2 pos = _marmiteGroup.anchoredPosition;
                 pos.y = targetY;
                 _marmiteGroup.anchoredPosition = pos;
@@ -332,14 +374,19 @@ namespace MamieCuisine.UI
                 _flameSprite.color = flameCol;
             }
 
-            // Marmite scale + opacity matches fire level
+            // Marmite: always fully visible, 50% larger than original base size
             if (_marmiteImage != null)
             {
-                float marmiteScale = Mathf.Lerp(0.6f, 1f, _currentFillAmount);
-                _marmiteImage.rectTransform.localScale = Vector3.one * marmiteScale;
+                // Only update base scale when no DOTween punch is active
+                if (!DOTween.IsTweening(_marmiteImage.rectTransform))
+                {
+                    // 1.5x base size (50% larger), no fire-level scaling
+                    _marmiteImage.rectTransform.localScale = Vector3.one * 1.5f;
+                }
 
+                // Always fully opaque
                 Color mc = _marmiteImage.color;
-                mc.a = Mathf.Lerp(0.5f, 1f, _currentFillAmount);
+                mc.a = 1f;
                 _marmiteImage.color = mc;
             }
         }

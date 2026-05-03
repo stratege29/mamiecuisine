@@ -417,6 +417,15 @@ namespace MamieCuisine.UI
             LevelManager.SelectedLevelNumber = _currentLevelNumber;
             Hide();
 
+            // Multi-scene mode: use MapSceneController to load Gameplay scene
+            var mapController = FindFirstObjectByType<MapSceneController>();
+            if (mapController != null)
+            {
+                mapController.NavigateToGameplay();
+                return;
+            }
+
+            // Legacy single-scene fallback
             if (GameManager.Instance != null)
                 GameManager.Instance.ChangeState(GameState.Loading);
             else

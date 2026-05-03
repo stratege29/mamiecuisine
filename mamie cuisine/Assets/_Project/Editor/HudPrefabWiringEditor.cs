@@ -563,6 +563,9 @@ namespace MamieCuisine.Editor
             // ── Power-Up Slots Bar (bottom) ─────────────
             var powerUpBar = BuildPowerUpSlotsBar(safeArea.transform);
 
+            // ── Dish Fly-To-Marmite Animator ────────────
+            var dishFlyAnimator = BuildDishFlyToMarmiteAnimator(canvas, fireGaugePanel);
+
             // ── Wire KitchenHudUI ───────────────────────
             if (hudUI != null)
             {
@@ -2047,6 +2050,53 @@ namespace MamieCuisine.Editor
 
             PrefabUtility.SaveAsPrefabAsset(child.gameObject, savePath);
             Debug.Log($"[HudPrefabWiring] Saved prefab: {savePath}");
+        }
+
+        /// <summary>
+        /// Creates a DishFlyToMarmiteAnimator on the kitchen canvas with a pool container
+        /// and wires it to the marmite target from the fire gauge panel.
+        /// </summary>
+        private static Component BuildDishFlyToMarmiteAnimator(GameObject canvasGO, GameObject fireGaugePanel)
+        {
+            var animType = FindType("DishFlyToMarmiteAnimator");
+            if (animType == null)
+            {
+                Debug.LogWarning("[HudPrefabWiring] DishFlyToMarmiteAnimator type not found. Skipping.");
+                return null;
+            }
+
+            // Pool container for flying icons (stretches across canvas)
+            var container = MakeRect(canvasGO.transform, "DishFlyIconContainer",
+                Vector2.zero, Vector2.one,
+                Vector2.zero, Vector2.zero);
+            container.SetAsLastSibling();
+
+            var animComp = canvasGO.AddComponent(animType);
+            var so = new SerializedObject(animComp);
+            WireField(so, "_poolContainer", container);
+
+            // Reuse the same FlyingIngredientIcon prefab from the market fly system
+            var flyPrefab = FindPrefab("FlyingIngredientIcon");
+            if (flyPrefab != null)
+                WireField(so, "_flyingIconPrefab", flyPrefab);
+            else
+                Debug.LogWarning("[HudPrefabWiring] FlyingIngredientIcon prefab not found for DishFlyToMarmiteAnimator.");
+
+            // Wire marmite target from the fire gauge panel
+            if (fireGaugePanel != null)
+            {
+                var marmiteImg = fireGaugePanel.transform.Find("BarArea/MarmiteGroup/MarmiteImage");
+                if (marmiteImg != null)
+                    WireField(so, "_marmiteTarget", marmiteImg.GetComponent<RectTransform>());
+                else
+                    Debug.LogWarning("[HudPrefabWiring] MarmiteImage not found in fire gauge hierarchy.");
+            }
+
+            so.ApplyModifiedProperties();
+            EditorUtility.SetDirty(animComp);
+
+            Debug.Log("[HudPrefabWiring] DishFlyToMarmiteAnimator wired on KitchenHud_Canvas.");
+            return animComp;
         }
 
         private static Type FindType(string typeName) =>

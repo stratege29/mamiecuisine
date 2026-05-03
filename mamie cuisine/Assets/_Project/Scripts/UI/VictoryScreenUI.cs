@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using TMPro;
 using DG.Tweening;
 using MamieCuisine.Core;
@@ -131,6 +132,35 @@ namespace MamieCuisine.UI
             HideAllElements();
         }
 
+        private bool _victoryVisible;
+
+        private void Update()
+        {
+            if (!_victoryVisible) return;
+
+            var mouse = Mouse.current;
+            bool clicked = mouse != null && mouse.leftButton.wasPressedThisFrame;
+            if (!clicked)
+            {
+                var touch = Touchscreen.current;
+                if (touch != null && touch.primaryTouch.press.wasPressedThisFrame)
+                    clicked = true;
+            }
+            if (!clicked) return;
+
+            if (_continueButton != null && _continueButton.interactable)
+            {
+                Vector2 pos = mouse != null ? mouse.position.ReadValue()
+                    : Touchscreen.current.primaryTouch.position.ReadValue();
+
+                if (pos.y < Screen.height * 0.4f)
+                {
+                    OnContinueClicked();
+                    return;
+                }
+            }
+        }
+
         private void OnDestroy()
         {
             KillSequence();
@@ -159,6 +189,7 @@ namespace MamieCuisine.UI
             }
 
             _currentData = data;
+            _victoryVisible = true;
 
             // Activate the screen (elements hidden individually)
             gameObject.SetActive(true);
@@ -643,10 +674,11 @@ namespace MamieCuisine.UI
                            buttonEnd, 0.4f)
                        .SetEase(Ease.OutBack));
 
-            // Gentle attention pulse after landing
+            // Gentle attention pulse after landing + enable button
             seq.InsertCallback(time + 0.5f, () =>
             {
                 TweenPresets.StartPulse(rect, 0.03f, 0.8f);
+                if (button != null) button.interactable = true;
             });
         }
 
@@ -766,6 +798,10 @@ namespace MamieCuisine.UI
                 _masterSequence = null;
             }
 
+            // Kill fade tween on root canvas group (AnimateOut)
+            DOTween.Kill("victory_fadeout");
+            if (_rootCanvasGroup != null) _rootCanvasGroup.DOKill();
+
             // Kill any lingering tweens on child elements
             if (_panelRect != null) _panelRect.DOKill();
             if (_titleRect != null) _titleRect.DOKill();
@@ -832,6 +868,7 @@ namespace MamieCuisine.UI
 
         private void AnimateOut()
         {
+            _victoryVisible = false;
             KillSequence();
 
             // Disable buttons immediately to prevent double-tap
@@ -844,10 +881,12 @@ namespace MamieCuisine.UI
 
             if (_rootCanvasGroup != null)
             {
+                DOTween.Kill("victory_fadeout");
                 DOTween.To(() => _rootCanvasGroup.alpha, a => _rootCanvasGroup.alpha = a, 0f, 0.25f)
+                       .SetId("victory_fadeout")
                        .SetEase(Ease.InCubic)
                        .SetUpdate(true)
-                       .OnComplete(() => gameObject.SetActive(false));
+                       .OnComplete(() => { if (this != null) gameObject.SetActive(false); });
             }
             else
             {

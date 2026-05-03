@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using TMPro;
 using DG.Tweening;
 using MamieCuisine.Audio;
@@ -89,6 +90,34 @@ namespace MamieCuisine.UI
                 _continueButton.onClick.AddListener(OnContinueClicked);
         }
 
+        private bool _recapVisible;
+
+        private void Update()
+        {
+            if (!_recapVisible) return;
+
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            bool clicked = mouse != null && mouse.leftButton.wasPressedThisFrame;
+            if (!clicked)
+            {
+                var touch = UnityEngine.InputSystem.Touchscreen.current;
+                if (touch != null && touch.primaryTouch.press.wasPressedThisFrame)
+                    clicked = true;
+            }
+            if (!clicked) return;
+
+            if (_continueButton != null && _continueButton.interactable)
+            {
+                Vector2 pos = mouse != null ? mouse.position.ReadValue()
+                    : UnityEngine.InputSystem.Touchscreen.current.primaryTouch.position.ReadValue();
+
+                if (pos.y < Screen.height * 0.3f)
+                {
+                    OnContinueClicked();
+                }
+            }
+        }
+
         private void OnDestroy()
         {
             KillSequence();
@@ -106,6 +135,7 @@ namespace MamieCuisine.UI
         /// </summary>
         public void ShowRecap(MarketRecapData recapData)
         {
+            _recapVisible = true;
             Debug.Log($"[MarketRecapUI] ShowRecap called. reason={recapData.EndReason}, " +
                       $"basket={recapData.BasketManager?.GetTotalCount()}");
 
@@ -234,6 +264,14 @@ namespace MamieCuisine.UI
                 _rootCanvasGroup.blocksRaycasts = true;
                 _rootCanvasGroup.interactable = true;
             }
+
+            // DOTween sequence may never complete — force button interactable after safety delay
+            yield return new WaitForSecondsRealtime(1f);
+            if (_continueButton != null && !_continueButton.interactable)
+            {
+                Debug.LogWarning("[MarketRecapUI] DOTween OnComplete never fired — forcing button interactable.");
+                _continueButton.interactable = true;
+            }
         }
 
         /// <summary>
@@ -256,6 +294,8 @@ namespace MamieCuisine.UI
             if (_rootCanvasGroup != null)
             {
                 _rootCanvasGroup.alpha = 0f;
+                _rootCanvasGroup.blocksRaycasts = true;
+                _rootCanvasGroup.interactable = true;
                 seq.Insert(0f,
                     DOTween.To(() => _rootCanvasGroup.alpha, a => _rootCanvasGroup.alpha = a, 1f, _fadeInDuration)
                            .SetEase(Ease.OutCubic));
@@ -417,17 +457,38 @@ namespace MamieCuisine.UI
                                btnEnd, 0.4f)
                            .SetEase(Ease.OutBack));
 
-                // Pulse to attract attention
+                // Pulse to attract attention + enable button
                 seq.InsertCallback(itemTime + 0.5f, () =>
                 {
                     TweenPresets.StartPulse(_continueButtonRect, 0.03f, 0.8f);
+                    if (_continueButton != null)
+                    {
+                        _continueButton.interactable = true;
+                        Debug.Log("[MarketRecapUI] Button enabled via slide-in callback");
+                    }
                 });
             }
 
-            // Enable button at the end
+            // Enable button and CanvasGroup interaction at the end
             seq.OnComplete(() =>
             {
+                Debug.Log("[MarketRecapUI] Sequence OnComplete fired — enabling button");
+                if (_rootCanvasGroup != null)
+                {
+                    _rootCanvasGroup.blocksRaycasts = true;
+                    _rootCanvasGroup.interactable = true;
+                }
                 if (_continueButton != null) _continueButton.interactable = true;
+            });
+
+            // Safety: ensure button becomes interactable even if DOTween sequence stalls
+            seq.InsertCallback(itemTime + 1.5f, () =>
+            {
+                if (_continueButton != null && !_continueButton.interactable)
+                {
+                    Debug.LogWarning("[MarketRecapUI] Safety callback — forcing button interactable");
+                    _continueButton.interactable = true;
+                }
             });
 
             seq.SetAutoKill(true);
@@ -688,6 +749,7 @@ namespace MamieCuisine.UI
 
         private void AnimateOut()
         {
+            _recapVisible = false;
             KillSequence();
 
             if (_continueButton != null) _continueButton.interactable = false;
@@ -696,6 +758,10 @@ namespace MamieCuisine.UI
             var cg = _rootCanvasGroup != null ? _rootCanvasGroup : GetComponent<CanvasGroup>();
             if (cg != null)
             {
+                // Immediately stop blocking raycasts so screens underneath are clickable
+                cg.blocksRaycasts = false;
+                cg.interactable = false;
+
                 DOTween.To(() => cg.alpha, a => cg.alpha = a, 0f, 0.2f)
                        .SetEase(Ease.InCubic)
                        .SetUpdate(true)
@@ -704,8 +770,21 @@ namespace MamieCuisine.UI
                            ClearIngredientList();
                            gameObject.SetActive(false);
                        });
+
+                // Safety: deactivate even if DOTween OnComplete never fires
+                StartCoroutine(DeactivateAfterDelay(0.5f));
             }
             else
+            {
+                ClearIngredientList();
+                gameObject.SetActive(false);
+            }
+        }
+
+        private System.Collections.IEnumerator DeactivateAfterDelay(float delay)
+        {
+            yield return new WaitForSecondsRealtime(delay);
+            if (gameObject.activeSelf)
             {
                 ClearIngredientList();
                 gameObject.SetActive(false);
@@ -725,7 +804,7 @@ namespace MamieCuisine.UI
                 TweenPresets.PunchScale(_continueButtonRect, 0.15f);
             HapticsManager.Light();
 
-            var marketManager = FindFirstObjectByType<MarketGameManager>();
+            var marketManager = FindFirstObjectByType<MarketGameManager>(FindObjectsInactive.Include);
             if (marketManager != null)
             {
                 Debug.Log("[MarketRecapUI] Found MarketGameManager, invoking OnRecapContinueClicked...");

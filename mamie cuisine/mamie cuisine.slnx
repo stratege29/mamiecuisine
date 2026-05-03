@@ -4,9 +4,9 @@
   <Project Path="Assembly-CSharp.csproj" />
   <Project Path="MamieCuisine.Utils.csproj" />
   <Project Path="Live2D.Cubism.Editor.csproj" />
+  <Project Path="MamieCuisine.Core.csproj" />
   <Project Path="MamieCuisine.Gameplay.csproj" />
   <Project Path="MamieCuisine.Editor.csproj" />
-  <Project Path="MamieCuisine.Core.csproj" />
   <Project Path="MamieCuisine.Data.csproj" />
   <Project Path="MamieCuisine.Social.csproj" />
   <Project Path="MamieCuisine.Tests.EditMode.csproj" />

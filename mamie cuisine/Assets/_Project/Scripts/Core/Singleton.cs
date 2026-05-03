@@ -81,6 +81,9 @@ namespace MamieCuisine.Core
             if (_instance == null)
             {
                 _instance = this as T;
+                // DontDestroyOnLoad requires a root GameObject — reparent if nested
+                if (transform.parent != null)
+                    transform.SetParent(null);
                 DontDestroyOnLoad(gameObject);
                 OnSingletonInitialized();
             }

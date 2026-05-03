@@ -59,6 +59,10 @@ namespace MamieCuisine.Gameplay
         private bool _isMarketActive;
         private bool _isProcessingCascade;
 
+        // Deferred recap: when market ends mid-cascade, defer showing recap until cascade completes
+        private bool _pendingRecap;
+        private MarketEndReason _pendingRecapReason;
+
         // Per-move cauris spending
         private int _caurisBudget;
         private int _caurisSpentTotal;
@@ -86,18 +90,39 @@ namespace MamieCuisine.Gameplay
             if (_autoInitialize) InitializeMarket();
         }
 
+        private bool _tutorialPaused;
+
         private void OnEnable()
         {
             GameEvents.Subscribe<GameEvents.PauseStateChangedEvent>(OnPauseStateChanged);
+            GameEvents.Subscribe<GameEvents.TutorialPauseEvent>(OnTutorialPause);
         }
 
         private void OnDisable()
         {
             GameEvents.Unsubscribe<GameEvents.PauseStateChangedEvent>(OnPauseStateChanged);
+            GameEvents.Unsubscribe<GameEvents.TutorialPauseEvent>(OnTutorialPause);
         }
 
         private void OnPauseStateChanged(GameEvents.PauseStateChangedEvent evt)
         {
+            if (!_isMarketActive) return;
+
+            if (evt.IsPaused)
+            {
+                if (_gridController != null) _gridController.LockInput();
+            }
+            else
+            {
+                if (_gridController != null && !_isProcessingCascade && !_tutorialPaused)
+                    _gridController.UnlockInput();
+            }
+        }
+
+        private void OnTutorialPause(GameEvents.TutorialPauseEvent evt)
+        {
+            _tutorialPaused = evt.IsPaused;
+
             if (!_isMarketActive) return;
 
             if (evt.IsPaused)
@@ -376,6 +401,15 @@ namespace MamieCuisine.Gameplay
                 _isProcessingCascade = false;
             }
 
+            // If market ended mid-cascade (e.g. basket full), show the deferred recap now
+            if (_pendingRecap)
+            {
+                _pendingRecap = false;
+                Debug.Log("[MarketGameManager] Cascade finished — showing deferred recap screen.");
+                ShowRecapScreen(_pendingRecapReason);
+                yield break; // Don't unlock input or check deadlock — market is over
+            }
+
             // Deadlock detection after cascades
             if (_isMarketActive && _gridController != null &&
                 !MatchDetector.HasAnyValidMove(_gridController.GridData))
@@ -384,8 +418,9 @@ namespace MamieCuisine.Gameplay
                 yield return StartCoroutine(ResolveMarketDeadlock());
             }
 
-            // Unlock input and process any queued swipes
-            _gridController.UnlockInput();
+            // Unlock input unless tutorial is paused
+            if (!_tutorialPaused)
+                _gridController.UnlockInput();
         }
 
         /// <summary>
@@ -418,6 +453,15 @@ namespace MamieCuisine.Gameplay
             {
                 _isProcessingCascade = false;
                 _cascadeController.Gravity.CaisseSpawnRatio = savedCaisseRatio;
+            }
+
+            // If market ended mid-cascade (e.g. basket full), show the deferred recap now
+            if (_pendingRecap)
+            {
+                _pendingRecap = false;
+                Debug.Log("[MarketGameManager] Louche cascade finished — showing deferred recap screen.");
+                ShowRecapScreen(_pendingRecapReason);
+                yield break;
             }
 
             // Log post-cascade grid state
@@ -520,7 +564,8 @@ namespace MamieCuisine.Gameplay
 
 
 
-            _gridController.UnlockInput();
+            if (!_tutorialPaused)
+                _gridController.UnlockInput();
         }
 
         /// <summary>
@@ -1020,8 +1065,8 @@ namespace MamieCuisine.Gameplay
 
         private void OnMidGamePopupClosed()
         {
-            // Resume: unlock grid input
-            if (_gridController != null && _isMarketActive)
+            // Resume: unlock grid input (unless tutorial is paused)
+            if (_gridController != null && _isMarketActive && !_tutorialPaused)
                 _gridController.UnlockInput();
         }
 
@@ -1171,13 +1216,15 @@ namespace MamieCuisine.Gameplay
                 _gridController.OnValidSwapComplete -= OnSwapComplete;
             }
 
+            // Check if we're mid-cascade BEFORE resetting the flag
+            bool wasCascading = _isProcessingCascade;
             _isProcessingCascade = false;
 
             // Stop ongoing cascades so they don't continue over the recap screen
             if (_cascadeController != null)
                 _cascadeController.AbortCascades();
 
-            Debug.Log($"[MarketGameManager] Market ended: {reason}");
+            Debug.Log($"[MarketGameManager] Market ended: {reason}. wasCascading={wasCascading}");
             Debug.Log(_basketManager.GetSummary());
 
             GameEvents.Publish(new GameEvents.StageEndedEvent
@@ -1186,7 +1233,19 @@ namespace MamieCuisine.Gameplay
                 IsSuccess = reason == MarketEndReason.BasketFull
             });
 
-            ShowRecapScreen(reason);
+            // If a cascade coroutine is still running, defer showing the recap
+            // until the coroutine finishes. Otherwise the recap UI can be hidden
+            // by ongoing gravity/spawn visuals or UnlockInput() calls.
+            if (wasCascading)
+            {
+                Debug.Log("[MarketGameManager] Cascade in progress — deferring recap screen.");
+                _pendingRecap = true;
+                _pendingRecapReason = reason;
+            }
+            else
+            {
+                ShowRecapScreen(reason);
+            }
             OnMarketEnded?.Invoke(reason);
         }
 
@@ -1253,6 +1312,7 @@ namespace MamieCuisine.Gameplay
         {
             _isMarketActive = false;
             _isProcessingCascade = false;
+            _pendingRecap = false;
 
             if (_basketManager != null)
                 _basketManager.OnBasketFull -= OnBasketFull;

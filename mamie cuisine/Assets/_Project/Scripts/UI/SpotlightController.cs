@@ -160,6 +160,7 @@ namespace MamieCuisine.UI
             _isShowing = false;
 
             _canvasGroup.DOKill();
+            _canvasGroup.blocksRaycasts = false;
             _canvasGroup.DOFade(0f, _transitionDuration).SetEase(Ease.InQuad);
         }
 

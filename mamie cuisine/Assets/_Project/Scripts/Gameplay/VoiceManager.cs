@@ -48,6 +48,7 @@ namespace MamieCuisine.Gameplay
         private bool _inactivityTriggered;
         private bool _isActive;
         private bool _fireLowTriggered;
+        private bool _tutorialActive;
         // Market state
         private string _currentStageType;
         private bool _panierMiPleinTriggered;
@@ -71,6 +72,8 @@ namespace MamieCuisine.Gameplay
             // Power-up events
             GameEvents.Subscribe<GameEvents.PowerUpActivatedEvent>(OnPowerUpActivated);
             GameEvents.Subscribe<GameEvents.PowerUpActivationFailedEvent>(OnPowerUpFailed);
+            // Tutorial events — suppress voice during tutorial
+            GameEvents.Subscribe<GameEvents.TutorialPauseEvent>(OnTutorialPause);
         }
 
         private void OnDisable()
@@ -87,11 +90,27 @@ namespace MamieCuisine.Gameplay
             // Power-up events
             GameEvents.Unsubscribe<GameEvents.PowerUpActivatedEvent>(OnPowerUpActivated);
             GameEvents.Unsubscribe<GameEvents.PowerUpActivationFailedEvent>(OnPowerUpFailed);
+            GameEvents.Unsubscribe<GameEvents.TutorialPauseEvent>(OnTutorialPause);
+        }
+
+        private void OnTutorialPause(GameEvents.TutorialPauseEvent evt)
+        {
+            _tutorialActive = evt.IsPaused;
+            // Reset inactivity timer so we don't trigger immediately after tutorial ends
+            if (evt.IsPaused)
+            {
+                _inactivityTriggered = true;
+            }
+            else
+            {
+                _lastInputTime = Time.time;
+                _inactivityTriggered = false;
+            }
         }
 
         private void Update()
         {
-            if (!_isActive || _currentMamie == null) return;
+            if (!_isActive || _currentMamie == null || _tutorialActive) return;
 
             // Check for inactivity
             float timeSinceInput = Time.time - _lastInputTime;

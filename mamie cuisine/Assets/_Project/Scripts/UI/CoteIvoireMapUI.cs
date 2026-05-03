@@ -830,9 +830,15 @@ namespace MamieCuisine.UI
 
         private void OnBackButtonClicked()
         {
-            // The back button is only visible when the map was opened as a sub-screen
-            // (e.g. from a legacy flow). Simply hide and publish the closed event so
-            // any listener can react.
+            // Multi-scene mode: use MapSceneController to navigate back to MainMenu
+            var mapController = FindFirstObjectByType<MamieCuisine.Core.MapSceneController>();
+            if (mapController != null)
+            {
+                mapController.NavigateToMainMenu();
+                return;
+            }
+
+            // Legacy single-scene fallback: hide and notify listeners
             Hide();
             GameEvents.Publish(new GameEvents.MapScreenEvent { IsShowing = false });
         }

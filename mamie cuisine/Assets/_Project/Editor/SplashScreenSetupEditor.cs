@@ -83,7 +83,8 @@ namespace MamieCuisine.Editor
             var phaseTitleGO = BuildPhaseTitle(canvasGO.transform,
                 out var titleLabelGO, out var titleRT,
                 out var subtitleLabelGO, out var subtitleRT, out var subtitleCG,
-                out var portraitImg, out var decoLeftImg, out var decoRightImg);
+                out var portraitImg, out var decoLeftImg, out var decoRightImg,
+                out var ingredientImages);
 
             // Phase 3 — Continue Prompt
             var phaseContinueGO = BuildPhaseContinue(canvasGO.transform,
@@ -126,37 +127,66 @@ namespace MamieCuisine.Editor
             WireField(so, "_decoLeftImage", decoLeftImg);
             WireField(so, "_decoRightImage", decoRightImg);
 
+            // Ingredients array
+            var ingredientProp = so.FindProperty("_ingredientImages");
+            if (ingredientProp != null)
+            {
+                ingredientProp.arraySize = ingredientImages.Length;
+                for (int i = 0; i < ingredientImages.Length; i++)
+                {
+                    ingredientProp.GetArrayElementAtIndex(i).objectReferenceValue = ingredientImages[i];
+                }
+            }
+
             // Phase 3
             WireField(so, "_phaseContinueRoot", phaseContinueGO);
             WireField(so, "_continueLabel", GetTmpOrText(continueLabelGO));
             WireField(so, "_continueCG", continueCG);
 
-            // Callback — find LevelFlowManager in scene to wire as callback target
-            var lfm = UnityEngine.Object.FindAnyObjectByType<MonoBehaviour>(FindObjectsInactive.Include);
-            var lfmGO = FindInScene("LevelFlowManager");
-            if (lfmGO == null)
+            // Callback — find MainMenuSceneController (primary) or LevelFlowManager (fallback)
+            GameObject callbackGO = null;
+            foreach (var mb in UnityEngine.Object.FindObjectsByType<MonoBehaviour>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                // Try finding by component type name
-                foreach (var mb in UnityEngine.Object.FindObjectsByType<MonoBehaviour>(
-                    FindObjectsInactive.Include, FindObjectsSortMode.None))
+                string typeName = mb.GetType().Name;
+                if (typeName == "MainMenuSceneController")
                 {
-                    if (mb.GetType().Name == "LevelFlowManager")
-                    {
-                        lfmGO = mb.gameObject;
-                        break;
-                    }
+                    callbackGO = mb.gameObject;
+                    break;
+                }
+                if (typeName == "LevelFlowManager" && callbackGO == null)
+                {
+                    callbackGO = mb.gameObject;
                 }
             }
 
-            if (lfmGO != null)
+            if (callbackGO != null)
             {
-                WireField(so, "_callbackTarget", lfmGO);
-                Debug.Log("[SplashScreenSetup] Callback target wired to LevelFlowManager.");
+                WireField(so, "_callbackTarget", callbackGO);
+                Debug.Log($"[SplashScreenSetup] Callback target wired to {callbackGO.name}.");
+
+                // Also wire MainMenuSceneController._splashScreenObject → Canvas_Splash
+                var mmsType = FindType("MainMenuSceneController");
+                if (mmsType != null)
+                {
+                    var mmsComp = callbackGO.GetComponent(mmsType);
+                    if (mmsComp != null)
+                    {
+                        var mmsSO = new SerializedObject(mmsComp);
+                        var splashProp = mmsSO.FindProperty("_splashScreenObject");
+                        if (splashProp != null)
+                        {
+                            splashProp.objectReferenceValue = canvasGO;
+                            mmsSO.ApplyModifiedProperties();
+                            Debug.Log("[SplashScreenSetup] MainMenuSceneController._splashScreenObject wired.");
+                        }
+                    }
+                }
             }
             else
             {
-                Debug.LogWarning("[SplashScreenSetup] LevelFlowManager not found in scene. " +
-                    "Wire _callbackTarget manually on SplashScreenUI.");
+                Debug.LogWarning("[SplashScreenSetup] Neither MainMenuSceneController nor LevelFlowManager " +
+                    "found in scene. Wire _callbackTarget manually on SplashScreenUI.");
             }
 
             so.ApplyModifiedProperties();
@@ -178,6 +208,7 @@ namespace MamieCuisine.Editor
                 "  |   +-- SubtitleText\n" +
                 "  |   +-- DecoLeft\n" +
                 "  |   +-- DecoRight\n" +
+                "  |   +-- Ingredient_* (x8)\n" +
                 "  +-- PhaseContinue\n" +
                 "  |   +-- ContinueText\n" +
                 "  +-- VersionText\n\n" +
@@ -291,7 +322,8 @@ namespace MamieCuisine.Editor
         private static GameObject BuildPhaseTitle(Transform parent,
             out GameObject titleLabelGO, out RectTransform titleRT,
             out GameObject subtitleLabelGO, out RectTransform subtitleRT, out CanvasGroup subtitleCG,
-            out Image portraitImage, out Image decoLeftImage, out Image decoRightImage)
+            out Image portraitImage, out Image decoLeftImage, out Image decoRightImage,
+            out Image[] ingredientImages)
         {
             // Phase root
             var phaseGO = new GameObject("PhaseTitle");
@@ -299,7 +331,7 @@ namespace MamieCuisine.Editor
             var phaseRect = phaseGO.AddComponent<RectTransform>();
             StretchFull(phaseRect);
 
-            // Mamie portrait (circular placeholder, upper area)
+            // Mamie portrait (hidden — GameLogo already contains Mamie)
             var portraitGO = new GameObject("MamiePortrait");
             portraitGO.transform.SetParent(phaseGO.transform, false);
             var portraitRect = portraitGO.AddComponent<RectTransform>();
@@ -307,22 +339,44 @@ namespace MamieCuisine.Editor
             portraitRect.anchorMax = new Vector2(0.5f, 0.5f);
             portraitRect.pivot = new Vector2(0.5f, 0.5f);
             portraitRect.anchoredPosition = new Vector2(0f, 250f);
-            portraitRect.sizeDelta = new Vector2(250f, 250f);
+            portraitRect.sizeDelta = Vector2.zero;
             portraitImage = portraitGO.AddComponent<Image>();
-            portraitImage.color = COL_AMBER;
+            portraitImage.color = new Color(1f, 1f, 1f, 0f);
             portraitImage.raycastTarget = false;
-            portraitImage.preserveAspect = true;
 
-            // Title text
-            titleLabelGO = MakeTmpLabel("TitleText", phaseGO.transform,
-                "MAMIE CUISINE", 72, Color.white, TextAnchor.MiddleCenter);
-            titleRT = titleLabelGO.GetComponent<RectTransform>();
+            // Title — GameLogo image instead of text
+            titleLabelGO = new GameObject("TitleText");
+            titleLabelGO.transform.SetParent(phaseGO.transform, false);
+            titleRT = titleLabelGO.AddComponent<RectTransform>();
             titleRT.anchorMin = new Vector2(0.5f, 0.5f);
             titleRT.anchorMax = new Vector2(0.5f, 0.5f);
             titleRT.pivot = new Vector2(0.5f, 0.5f);
             titleRT.anchoredPosition = new Vector2(0f, 50f);
-            titleRT.sizeDelta = new Vector2(1000f, 120f);
-            SetTmpFontStyle(titleLabelGO, FontStyle.Bold);
+            titleRT.sizeDelta = new Vector2(900f, 500f);
+
+            var titleImg = titleLabelGO.AddComponent<Image>();
+            titleImg.raycastTarget = false;
+            titleImg.preserveAspect = true;
+
+            const string gameLogoPath = "Assets/_Project/Sprites/UI/GameLogo.png";
+            var gameLogoImporter = AssetImporter.GetAtPath(gameLogoPath) as TextureImporter;
+            if (gameLogoImporter != null && gameLogoImporter.textureType != TextureImporterType.Sprite)
+            {
+                gameLogoImporter.textureType = TextureImporterType.Sprite;
+                gameLogoImporter.spriteImportMode = SpriteImportMode.Single;
+                gameLogoImporter.alphaIsTransparency = true;
+                gameLogoImporter.SaveAndReimport();
+            }
+            var gameLogoSprite = AssetDatabase.LoadAssetAtPath<Sprite>(gameLogoPath);
+            if (gameLogoSprite != null)
+            {
+                titleImg.sprite = gameLogoSprite;
+                Debug.Log("[SplashScreenSetup] GameLogo sprite assigned to TitleText.");
+            }
+            else
+            {
+                Debug.LogWarning("[SplashScreenSetup] GameLogo.png not found at " + gameLogoPath);
+            }
 
             // Subtitle text (with CanvasGroup for fade)
             subtitleLabelGO = MakeTmpLabel("SubtitleText", phaseGO.transform,
@@ -336,7 +390,7 @@ namespace MamieCuisine.Editor
             subtitleCG = subtitleLabelGO.AddComponent<CanvasGroup>();
             subtitleCG.alpha = 0f;
 
-            // Left decorative icon (flanking the title)
+            // Left decorative icon (hidden — replaced by ingredient icons)
             var leftGO = new GameObject("DecoLeft");
             leftGO.transform.SetParent(phaseGO.transform, false);
             var leftRect = leftGO.AddComponent<RectTransform>();
@@ -344,13 +398,12 @@ namespace MamieCuisine.Editor
             leftRect.anchorMax = new Vector2(0.5f, 0.5f);
             leftRect.pivot = new Vector2(0.5f, 0.5f);
             leftRect.anchoredPosition = new Vector2(-420f, 50f);
-            leftRect.sizeDelta = new Vector2(60f, 60f);
+            leftRect.sizeDelta = Vector2.zero;
             decoLeftImage = leftGO.AddComponent<Image>();
-            decoLeftImage.color = COL_AMBER;
+            decoLeftImage.color = new Color(1f, 1f, 1f, 0f);
             decoLeftImage.raycastTarget = false;
-            decoLeftImage.preserveAspect = true;
 
-            // Right decorative icon (flanking the title)
+            // Right decorative icon (hidden — replaced by ingredient icons)
             var rightGO = new GameObject("DecoRight");
             rightGO.transform.SetParent(phaseGO.transform, false);
             var rightRect = rightGO.AddComponent<RectTransform>();
@@ -358,11 +411,83 @@ namespace MamieCuisine.Editor
             rightRect.anchorMax = new Vector2(0.5f, 0.5f);
             rightRect.pivot = new Vector2(0.5f, 0.5f);
             rightRect.anchoredPosition = new Vector2(420f, 50f);
-            rightRect.sizeDelta = new Vector2(60f, 60f);
+            rightRect.sizeDelta = Vector2.zero;
             decoRightImage = rightGO.AddComponent<Image>();
-            decoRightImage.color = COL_AMBER;
+            decoRightImage.color = new Color(1f, 1f, 1f, 0f);
             decoRightImage.raycastTarget = false;
-            decoRightImage.preserveAspect = true;
+
+            // ── Ingredient icons scattered around the title ──────────────
+            var ingredientNames = new[]
+            {
+                "Poisson", "Tomate", "BananePlantain", "Attieke",
+                "Poulet", "Aubergine", "Riz", "Gombo"
+            };
+
+            // Positions arranged in a rough ring around center, avoiding
+            // overlap with title text (~y=50) and subtitle (~y=-40).
+            var ingredientPositions = new Vector2[]
+            {
+                new(-380f,  350f),   // top-left
+                new(-150f,  420f),   // top center-left
+                new( 150f,  420f),   // top center-right
+                new( 380f,  350f),   // top-right
+                new(-400f, -200f),   // bottom-left
+                new(-160f, -300f),   // bottom center-left
+                new( 160f, -300f),   // bottom center-right
+                new( 400f, -200f),   // bottom-right
+            };
+
+            // Slight rotation per icon for visual dynamism (degrees).
+            var ingredientRotations = new float[]
+            {
+                -15f, 10f, -8f, 12f, 8f, -12f, 15f, -10f
+            };
+
+            ingredientImages = new Image[ingredientNames.Length];
+
+            for (int i = 0; i < ingredientNames.Length; i++)
+            {
+                string goName = $"Ingredient_{ingredientNames[i]}";
+                var ingGO = new GameObject(goName);
+                ingGO.transform.SetParent(phaseGO.transform, false);
+
+                var ingRect = ingGO.AddComponent<RectTransform>();
+                ingRect.anchorMin = new Vector2(0.5f, 0.5f);
+                ingRect.anchorMax = new Vector2(0.5f, 0.5f);
+                ingRect.pivot = new Vector2(0.5f, 0.5f);
+                ingRect.anchoredPosition = ingredientPositions[i];
+                ingRect.sizeDelta = new Vector2(100f, 100f);
+                ingRect.localRotation = Quaternion.Euler(0f, 0f, ingredientRotations[i]);
+
+                var ingImg = ingGO.AddComponent<Image>();
+                ingImg.color = Color.white;
+                ingImg.raycastTarget = false;
+                ingImg.preserveAspect = true;
+
+                // Try to load Raw sprite
+                string spritePath =
+                    $"Assets/_Project/Sprites/Tiles/Ingredients/Raw/Ingredient_{ingredientNames[i]}_Raw.png";
+                var importer = AssetImporter.GetAtPath(spritePath) as TextureImporter;
+                if (importer != null && importer.textureType != TextureImporterType.Sprite)
+                {
+                    importer.textureType = TextureImporterType.Sprite;
+                    importer.spriteImportMode = SpriteImportMode.Single;
+                    importer.alphaIsTransparency = true;
+                    importer.SaveAndReimport();
+                }
+
+                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(spritePath);
+                if (sprite != null)
+                {
+                    ingImg.sprite = sprite;
+                }
+                else
+                {
+                    Debug.LogWarning($"[SplashScreenSetup] Sprite not found: {spritePath}");
+                }
+
+                ingredientImages[i] = ingImg;
+            }
 
             return phaseGO;
         }

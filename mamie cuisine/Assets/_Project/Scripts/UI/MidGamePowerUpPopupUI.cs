@@ -117,7 +117,27 @@ namespace MamieCuisine.UI
                 AnimateCardsEntrance();
             }
 
-            Debug.Log($"[MidGamePowerUpPopupUI] Opened for {stageType}, slot {slotIndex}. {available.Length} power-ups.");
+            // Force layout rebuild
+            if (_panel != null)
+            {
+                Canvas.ForceUpdateCanvases();
+                UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(
+                    _panel.GetComponent<RectTransform>());
+            }
+
+            // Debug layout info
+            var panelRT = _panel != null ? _panel.GetComponent<RectTransform>() : null;
+            var scrollTr = _panel != null ? FindChild(_panel.transform, "ScrollView") : null;
+            var scrollRT = scrollTr != null ? scrollTr.GetComponent<RectTransform>() : null;
+            var vpTr = scrollTr != null ? FindChild(scrollTr, "Viewport") : null;
+            var vpRT = vpTr != null ? vpTr.GetComponent<RectTransform>() : null;
+            var contRT = _itemContainer != null ? _itemContainer.GetComponent<RectTransform>() : null;
+            Debug.Log($"[MidGamePowerUpPopupUI] Opened for {stageType}, slot {slotIndex}. {available.Length} power-ups.\n" +
+                $"  Panel rect: {panelRT?.rect}, anchors: {panelRT?.anchorMin}-{panelRT?.anchorMax}\n" +
+                $"  ScrollView rect: {scrollRT?.rect}, sizeDelta: {scrollRT?.sizeDelta}\n" +
+                $"  Viewport rect: {vpRT?.rect}\n" +
+                $"  Container rect: {contRT?.rect}, childCount: {_itemContainer?.childCount}\n" +
+                $"  SpawnedItems: {_spawnedItems.Count}");
         }
 
         // ═══════════════════════════════════════════════════════
@@ -127,16 +147,38 @@ namespace MamieCuisine.UI
         private void StylePanel()
         {
             if (_panel == null) return;
-            var panelImg = _panel.GetComponent<Image>();
-            if (panelImg != null) panelImg.color = COL_PANEL;
 
-            // Increase spacing in the VerticalLayoutGroup
+            // Fix ScrollView width: the VLG sets childControlWidth but the ScrollView
+            // has sizeDelta.x=0 and no minWidth, so it collapses to 0.
+            var scrollView = FindChild(_panel.transform, "ScrollView");
+            if (scrollView != null)
+            {
+                var scrollLE = scrollView.GetComponent<LayoutElement>();
+                if (scrollLE == null) scrollLE = scrollView.gameObject.AddComponent<LayoutElement>();
+                scrollLE.flexibleWidth = 1f;
+                scrollLE.flexibleHeight = 1f;
+                scrollLE.minHeight = 300f;
+
+                // Remove the Mask on ScrollView — its transparent Image (alpha=0)
+                // causes the stencil to reject all children. Keep only the Viewport Mask.
+                var scrollMask = scrollView.GetComponent<Mask>();
+                if (scrollMask != null) Destroy(scrollMask);
+
+                // Make ScrollView Image non-transparent so it doesn't interfere
+                var scrollImg = scrollView.GetComponent<Image>();
+                if (scrollImg != null) scrollImg.raycastTarget = false;
+            }
+
+            // Ensure the VLG controls height so flexibleHeight works
             var vlg = _panel.GetComponent<VerticalLayoutGroup>();
             if (vlg != null)
             {
-                vlg.spacing = 10;
-                vlg.padding = new RectOffset(16, 16, 14, 14);
+                vlg.childControlHeight = true;
+                vlg.childForceExpandHeight = false;
             }
+
+            var panelImg = _panel.GetComponent<Image>();
+            if (panelImg != null) panelImg.color = COL_PANEL;
 
             // Style title text
             var titleTr = FindChild(_panel.transform, "Title");

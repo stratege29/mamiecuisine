@@ -23,8 +23,8 @@ namespace MamieCuisine.Core
         private float _minimumLoadingTime = 0.5f;
 
         [SerializeField]
-        [Tooltip("Whether to activate the scene immediately or wait for manual activation.")]
-        private bool _autoActivateScene = true;
+        [Tooltip("Whether to activate the scene immediately or wait for the overlay to be fully visible first.")]
+        private bool _autoActivateScene = false;
 
         private bool _isLoading;
         private float _currentProgress;
@@ -175,6 +175,15 @@ namespace MamieCuisine.Core
                     if (elapsed < _minimumLoadingTime)
                     {
                         yield return new WaitForSecondsRealtime(_minimumLoadingTime - elapsed);
+                    }
+
+                    // Wait for the LoadingOverlay to be fully opaque before activating.
+                    // This prevents the "flash" where the new scene is briefly visible
+                    // behind a still-fading overlay.
+                    if (LoadingOverlay.Instance != null)
+                    {
+                        while (!LoadingOverlay.Instance.IsFullyVisible)
+                            yield return null;
                     }
 
                     // Now activate the scene

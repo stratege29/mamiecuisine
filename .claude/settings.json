@@ -115,7 +115,19 @@
       "Bash(xargs -I {} basename {})",
       "Bash(sort -t: -k2 -u)",
       "Bash(dotnet build:*)",
-      "Read(//^--- !u!1/{lastGO=$0} /component: \\\\{fileID: 602846628\\\\}/**)"
+      "Read(//^--- !u!1/{lastGO=$0} /component: \\\\{fileID: 602846628\\\\}/**)",
+      "Bash(perl -ne 'print \"$.\\\\n\" if /\\\\x00/' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Bash(sort -t/ -k1)",
+      "Bash(awk 'length > 1000' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Bash(awk 'length > 5000' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Bash(awk 'length > 10000' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Read(//^--- !u!/**)",
+      "Bash(gunzip -c \"/Users/arnaudkossea/Library/Developer/Xcode/DerivedData/Unity-iPhone-bkllbhtvrxknkggzlbkusvgrteki/Logs/Build/B091B8AF-5AF1-4879-AED4-5C8672B01385.xcactivitylog\")",
+      "Bash(gunzip -c \"/Users/arnaudkossea/Library/Developer/Xcode/DerivedData/Unity-iPhone-bkllbhtvrxknkggzlbkusvgrteki/Logs/Build/56301F9B-B076-4D6C-A110-D1C331DFDCB6.xcactivitylog\")",
+      "Bash(gunzip -c \"/Users/arnaudkossea/Library/Developer/Xcode/DerivedData/Unity-iPhone-bkllbhtvrxknkggzlbkusvgrteki/Logs/Build/738FF6AD-5C02-443A-8954-4F7ABE7A7EA3.xcactivitylog\")",
+      "Bash(gunzip -c \"/Users/arnaudkossea/Library/Developer/Xcode/DerivedData/Unity-iPhone-bkllbhtvrxknkggzlbkusvgrteki/Logs/Build/F85E420F-15BB-4F4E-A839-645C868780BB.xcactivitylog\")",
+      "Bash(gunzip -c \"/Users/arnaudkossea/Library/Developer/Xcode/DerivedData/Unity-iPhone-bkllbhtvrxknkggzlbkusvgrteki/Logs/Build/680B62CE-DBC2-408E-ADFC-B64F1799A2B2.xcactivitylog\")",
+      "Bash(xargs basename:*)"
     ],
     "additionalDirectories": [
       "/private/tmp",

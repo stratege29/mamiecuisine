@@ -606,18 +606,26 @@ namespace MamieCuisine.UI
             Debug.Log("[SettingsScreenUI] All progress has been reset");
 
             // Show confirmation then reload
+            void DoReboot()
+            {
+                if (LoadingOverlay.Instance != null && !LoadingOverlay.Instance.IsFullyVisible)
+                    LoadingOverlay.Instance.Show(() => SceneLoader.Instance.LoadScene("Boot"));
+                else
+                    SceneLoader.Instance.LoadScene("Boot");
+            }
+
             if (_genericPopup != null)
             {
                 _genericPopup.Show(
                     "Progres efface",
                     "Ton progres a ete reinitialise.\nLe jeu va redemarrer.",
                     "OK",
-                    () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex)
+                    DoReboot
                 );
             }
             else
             {
-                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                DoReboot();
             }
         }
 

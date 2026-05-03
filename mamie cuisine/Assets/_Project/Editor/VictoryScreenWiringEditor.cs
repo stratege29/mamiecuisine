@@ -16,10 +16,13 @@ namespace MamieCuisine.Editor
     /// Menu: Mamie Cuisine / Victory / Build Victory Screen
     ///       Mamie Cuisine / Victory / Wire Victory References Only
     ///
-    /// Assets you must provide before running:
-    ///   Sprites/UI/Star_Active.png   — gold star (earned)
-    ///   Sprites/UI/Star_Inactive.png — grey star (unearned)
-    ///   Sprites/UI/CauriCoin.png     — small cauris icon for fly-in
+    /// Uses existing project sprites:
+    ///   Art/UI/Map/Nodes/star_filled.png  — gold star (earned)
+    ///   Art/UI/Map/Nodes/star_empty.png   — grey star (unearned)
+    ///   Art/UI/Map/Header/icon_cauris.png — small cauris icon for fly-in
+    ///   Art/UI/Map/FX/confetti_circle.png — confetti particle sprite
+    ///   Art/UI/Map/FX/particle_spark.png  — spark particle sprite
+    /// Audio assets you must provide:
     ///   Audio/SFX/SFX_BravoSlam.wav  — impact sound for title slam
     ///   Audio/SFX/SFX_Perfect.wav    — fanfare for 3-star celebration
     /// Already present in project:
@@ -266,9 +269,9 @@ namespace MamieCuisine.Editor
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = false;
 
-            // Load star sprites
-            Sprite starActive = LoadSprite("Star_Active");
-            Sprite starInactive = LoadSprite("Star_Inactive");
+            // Load star sprites (using existing map sprites)
+            Sprite starActive = LoadSprite("star_filled");
+            Sprite starInactive = LoadSprite("star_empty");
 
             // 3 stars
             for (int i = 0; i < 3; i++)
@@ -309,7 +312,7 @@ namespace MamieCuisine.Editor
                 Vector2.zero, new Vector2(10f, 10f));
 
             // Cauris fly icons (pre-placed, hidden)
-            Sprite cauriSprite = LoadSprite("CauriCoin");
+            Sprite cauriSprite = LoadSprite("icon_cauris");
             var flyIcons = new GameObject[CAURIS_FLY_ICON_COUNT];
             for (int i = 0; i < CAURIS_FLY_ICON_COUNT; i++)
             {
@@ -358,9 +361,9 @@ namespace MamieCuisine.Editor
                 Vector2.zero, new Vector2(500f, 60f));
             SetTMPBold(nextTMP);
 
-            // ── Confetti particle systems ──
-            var confettiHeavy = BuildConfettiParticleSystem(root.transform, "ConfettiHeavy", 80, 3f);
-            var confettiLight = BuildConfettiParticleSystem(root.transform, "ConfettiLight", 30, 1.5f);
+            // ── Confetti particle systems (using real sprites) ──
+            var confettiHeavy = BuildConfettiParticleSystem(root.transform, "ConfettiHeavy", 80, 3f, "confetti_circle");
+            var confettiLight = BuildConfettiParticleSystem(root.transform, "ConfettiLight", 30, 1.5f, "particle_spark");
 
             Undo.RegisterCreatedObjectUndo(root, "Build Victory Screen");
             Debug.Log("[VictoryWiring] VictoryScreen hierarchy built.");
@@ -373,7 +376,7 @@ namespace MamieCuisine.Editor
         // =================================================================
 
         private static GameObject BuildConfettiParticleSystem(Transform parent, string name,
-            int burstCount, float lifetime)
+            int burstCount, float lifetime, string spriteName = "confetti_circle")
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -425,10 +428,26 @@ namespace MamieCuisine.Editor
             rotOverLifetime.enabled = true;
             rotOverLifetime.z = new ParticleSystem.MinMaxCurve(-180f * Mathf.Deg2Rad, 180f * Mathf.Deg2Rad);
 
-            // Use UI renderer
+            // Use UI renderer with real sprite material
             var renderer = go.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Billboard;
-            // Default material will be used; replace with UI particle material in inspector
+
+            // Try to load confetti sprite and create a material for particles
+            var confettiSprite = LoadSprite(spriteName);
+            if (confettiSprite != null && confettiSprite.texture != null)
+            {
+                // Look for an existing UI particle material, or use Particles/Standard Unlit
+                var mat = new Material(Shader.Find("Particles/Standard Unlit"));
+                if (mat != null)
+                {
+                    mat.mainTexture = confettiSprite.texture;
+                    mat.SetFloat("_Mode", 1f); // Cutout
+                    mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                    mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    mat.renderQueue = 3100;
+                    renderer.material = mat;
+                }
+            }
 
             return go;
         }
@@ -516,9 +535,9 @@ namespace MamieCuisine.Editor
                 WireStarImageArray(so, "_starImages", starContainer.transform, 3);
             }
 
-            // Star sprites
-            Sprite starActive = LoadSprite("Star_Active");
-            Sprite starInactive = LoadSprite("Star_Inactive");
+            // Star sprites (using existing map sprites)
+            Sprite starActive = LoadSprite("star_filled");
+            Sprite starInactive = LoadSprite("star_empty");
             if (starActive != null)
                 WireField(so, "_starActiveSprite", starActive);
             if (starInactive != null)
@@ -685,12 +704,16 @@ namespace MamieCuisine.Editor
         {
             var missing = new System.Text.StringBuilder();
 
-            if (LoadSprite("Star_Active") == null)
-                missing.AppendLine("MANQUANT: Sprites/UI/Star_Active.png (etoile doree)");
-            if (LoadSprite("Star_Inactive") == null)
-                missing.AppendLine("MANQUANT: Sprites/UI/Star_Inactive.png (etoile grise)");
-            if (LoadSprite("CauriCoin") == null)
-                missing.AppendLine("MANQUANT: Sprites/UI/CauriCoin.png (petite piece cauris)");
+            if (LoadSprite("star_filled") == null)
+                missing.AppendLine("MANQUANT: Art/UI/Map/Nodes/star_filled.png (etoile doree)");
+            if (LoadSprite("star_empty") == null)
+                missing.AppendLine("MANQUANT: Art/UI/Map/Nodes/star_empty.png (etoile grise)");
+            if (LoadSprite("icon_cauris") == null)
+                missing.AppendLine("MANQUANT: Art/UI/Map/Header/icon_cauris.png (icone cauris)");
+            if (LoadSprite("confetti_circle") == null)
+                missing.AppendLine("MANQUANT: Art/UI/Map/FX/confetti_circle.png (sprite confetti)");
+            if (LoadSprite("particle_spark") == null)
+                missing.AppendLine("MANQUANT: Art/UI/Map/FX/particle_spark.png (sprite etincelle)");
 
             var sfxNames = new[] { "SFX_BravoSlam", "SFX_Perfect" };
             foreach (var sfx in sfxNames)
