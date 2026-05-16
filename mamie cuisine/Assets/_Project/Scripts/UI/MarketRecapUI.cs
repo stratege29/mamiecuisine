@@ -77,6 +77,7 @@ namespace MamieCuisine.UI
 
         private BasketManager _basketManager;
         private MarketEndReason _endReason;
+        private List<string> _recipeIngredients;
         private Sequence _masterSequence;
         private readonly List<GameObject> _spawnedItems = new List<GameObject>();
 
@@ -141,6 +142,7 @@ namespace MamieCuisine.UI
 
             _basketManager = recapData.BasketManager;
             _endReason = recapData.EndReason;
+            _recipeIngredients = recapData.RecipeIngredients;
 
             gameObject.SetActive(true);
 
@@ -361,27 +363,72 @@ namespace MamieCuisine.UI
             }
 
             // ── t=0.7+: Ingredient rows stagger ────────────────────────
-            // Only show ingredients actually present in the basket (not all 7 hardcoded)
+            // Split into recipe ingredients vs gaspillage (waste)
             float itemTime = _itemsStartDelay;
             if (_basketManager != null && _ingredientItemPrefab != null && _ingredientListContainer != null)
             {
                 var allCounts = _basketManager.GetAllCounts();
-                // Sort: highest count first for a satisfying reveal
-                var sortedIngredients = allCounts
-                    .OrderByDescending(kvp => kvp.Value)
-                    .ToList();
+
+                // Separate recipe vs waste ingredients
+                var recipeItems = new List<KeyValuePair<string, int>>();
+                var wasteItems = new List<KeyValuePair<string, int>>();
+
+                foreach (var kvp in allCounts)
+                {
+                    if (_recipeIngredients != null && _recipeIngredients.Contains(kvp.Key))
+                        recipeItems.Add(kvp);
+                    else
+                        wasteItems.Add(kvp);
+                }
+
+                // Sort each group: highest count first
+                recipeItems = recipeItems.OrderByDescending(kvp => kvp.Value).ToList();
+                wasteItems = wasteItems.OrderByDescending(kvp => kvp.Value).ToList();
 
                 int rowIndex = 0;
-                foreach (var kvp in sortedIngredients)
-                {
-                    string ingredientName = kvp.Key;
-                    int count = kvp.Value;
-                    float t = itemTime + rowIndex * _itemStagger;
 
-                    var itemGO = CreateIngredientItem(ingredientName, count);
+                // ── Section: Recette ──
+                if (_recipeIngredients != null && recipeItems.Count > 0)
+                {
+                    var headerGO = CreateSectionHeader("Recette", _goodColor);
+                    if (headerGO != null)
+                    {
+                        AppendItemAnimation(seq, headerGO, 0, itemTime + rowIndex * _itemStagger, rowIndex);
+                        rowIndex++;
+                    }
+                }
+
+                foreach (var kvp in recipeItems)
+                {
+                    float t = itemTime + rowIndex * _itemStagger;
+                    var itemGO = CreateIngredientItem(kvp.Key, kvp.Value, false);
                     if (itemGO != null)
                     {
-                        AppendItemAnimation(seq, itemGO, count, t, rowIndex);
+                        AppendItemAnimation(seq, itemGO, kvp.Value, t, rowIndex);
+                        rowIndex++;
+                    }
+                }
+
+                // ── Section: Gaspillage ──
+                if (_recipeIngredients != null && wasteItems.Count > 0)
+                {
+                    var headerGO = CreateSectionHeader("Gaspillage", _warningColor);
+                    if (headerGO != null)
+                    {
+                        AppendItemAnimation(seq, headerGO, 0, itemTime + rowIndex * _itemStagger, rowIndex);
+                        rowIndex++;
+                    }
+                }
+
+                foreach (var kvp in wasteItems)
+                {
+                    float t = itemTime + rowIndex * _itemStagger;
+                    // Only mark as waste when we have recipe info to compare against
+                    bool markAsWaste = _recipeIngredients != null && _recipeIngredients.Count > 0;
+                    var itemGO = CreateIngredientItem(kvp.Key, kvp.Value, markAsWaste);
+                    if (itemGO != null)
+                    {
+                        AppendItemAnimation(seq, itemGO, kvp.Value, t, rowIndex);
                         rowIndex++;
                     }
                 }
@@ -563,7 +610,7 @@ namespace MamieCuisine.UI
 
         #region Ingredient Display
 
-        private GameObject CreateIngredientItem(string ingredientName, int count)
+        private GameObject CreateIngredientItem(string ingredientName, int count, bool isWaste = false)
         {
             if (_ingredientItemPrefab == null || _ingredientListContainer == null)
                 return null;
@@ -571,6 +618,9 @@ namespace MamieCuisine.UI
             GameObject itemObj = Instantiate(_ingredientItemPrefab, _ingredientListContainer);
             _spawnedItems.Add(itemObj);
             itemObj.SetActive(false);
+
+            // Waste items are visually dimmed
+            float wasteAlpha = isWaste ? 0.5f : 1f;
 
             // Set ingredient icon from TileSpriteConfig
             var iconImage = itemObj.transform.Find("IconImage")?.GetComponent<Image>();
@@ -580,12 +630,12 @@ namespace MamieCuisine.UI
                 if (spriteData != null && spriteData.sprite != null)
                 {
                     iconImage.sprite = spriteData.sprite;
-                    iconImage.color = Color.white;
+                    iconImage.color = isWaste ? new Color(1f, 1f, 1f, wasteAlpha) : Color.white;
                     iconImage.preserveAspect = true;
                 }
                 else
                 {
-                    iconImage.color = new Color(1f, 1f, 1f, 0.3f); // dim if no sprite
+                    iconImage.color = new Color(1f, 1f, 1f, 0.3f);
                 }
             }
 
@@ -604,13 +654,20 @@ namespace MamieCuisine.UI
                         displayName = spriteData.displayName;
                 }
                 nameText.text = displayName;
+                if (isWaste)
+                    nameText.alpha = wasteAlpha;
             }
 
             if (countText != null)
             {
                 countText.text = "0/8"; // Starts at 0, will animate up
 
-                if (count == 0)
+                if (isWaste)
+                {
+                    // Waste ingredients always shown in warning/dim color
+                    countText.color = new Color(_warningColor.r, _warningColor.g, _warningColor.b, wasteAlpha);
+                }
+                else if (count == 0)
                     countText.color = _missingColor;
                 else if (count < _warningThreshold)
                     countText.color = _warningColor;
@@ -620,7 +677,12 @@ namespace MamieCuisine.UI
 
             if (statusText != null)
             {
-                if (count == 0)
+                if (isWaste)
+                {
+                    statusText.text = "Perdu";
+                    statusText.color = new Color(_warningColor.r, _warningColor.g, _warningColor.b, wasteAlpha);
+                }
+                else if (count == 0)
                 {
                     statusText.text = "Manquant!";
                     statusText.color = _missingColor;
@@ -640,6 +702,41 @@ namespace MamieCuisine.UI
                     statusText.text = "OK";
                     statusText.color = _goodColor;
                 }
+            }
+
+            return itemObj;
+        }
+
+        /// <summary>
+        /// Creates a section header label (e.g. "Recette", "Gaspillage") in the ingredient list.
+        /// Reuses the ingredient item prefab but only shows the name text as a header.
+        /// </summary>
+        private GameObject CreateSectionHeader(string title, Color color)
+        {
+            if (_ingredientItemPrefab == null || _ingredientListContainer == null)
+                return null;
+
+            GameObject itemObj = Instantiate(_ingredientItemPrefab, _ingredientListContainer);
+            _spawnedItems.Add(itemObj);
+            itemObj.SetActive(false);
+
+            // Hide icon, count, and status — only show name as section header
+            var iconImage = itemObj.transform.Find("IconImage")?.GetComponent<Image>();
+            if (iconImage != null) iconImage.color = Color.clear;
+
+            var countText = itemObj.transform.Find("CountText")?.GetComponent<TextMeshProUGUI>();
+            if (countText != null) countText.text = "";
+
+            var statusText = itemObj.transform.Find("StatusText")?.GetComponent<TextMeshProUGUI>();
+            if (statusText != null) statusText.text = "";
+
+            var nameText = itemObj.transform.Find("NameText")?.GetComponent<TextMeshProUGUI>();
+            if (nameText != null)
+            {
+                nameText.text = $"── {title} ──";
+                nameText.color = color;
+                nameText.fontStyle = FontStyles.Bold;
+                nameText.fontSize = nameText.fontSize * 0.85f;
             }
 
             return itemObj;

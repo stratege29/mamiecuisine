@@ -7,6 +7,7 @@ using DG.Tweening;
 using MamieCuisine.Data;
 using MamieCuisine.Economy;
 using MamieCuisine.Gameplay;
+using UnityEngine.Serialization;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.UI
@@ -48,9 +49,10 @@ namespace MamieCuisine.UI
         [SerializeField] private TextMeshProUGUI[] _ingredientNames = new TextMeshProUGUI[3];
         [SerializeField] private Image[] _ingredientBorders = new Image[3];
 
-        [Header("Description & Balance")]
+        [Header("Description & Price")]
         [SerializeField] private TextMeshProUGUI _descriptionText;
-        [SerializeField] private TextMeshProUGUI _balanceText;
+        [FormerlySerializedAs("_balanceText")]
+        [SerializeField] private TextMeshProUGUI _priceText;
         [SerializeField] private Image _caurisIcon;
 
         [Header("Buttons")]
@@ -63,9 +65,6 @@ namespace MamieCuisine.UI
         [SerializeField] private Button _declineButton;
         [SerializeField] private TextMeshProUGUI _declineButtonText;
         [SerializeField] private Image _declineButtonImage;
-
-        [Header("Theme")]
-        [SerializeField] private MapSpriteConfig _spriteConfig;
 
         [Header("Sprite Config")]
         [SerializeField] private SO_TileSpriteConfig _tileSpriteConfig;
@@ -98,7 +97,6 @@ namespace MamieCuisine.UI
             if (_declineButton != null)
                 _declineButton.onClick.AddListener(OnDeclineClicked);
 
-            ApplyThemeSprites();
         }
 
         private void OnDestroy()
@@ -148,12 +146,11 @@ namespace MamieCuisine.UI
                     $"Achete {GameConstants.KITCHEN_INGREDIENT_PURCHASE_COUNT} de chaque\npour continuer a cuisiner !";
             }
 
-            // ── Balance ──
-            if (_balanceText != null)
+            // ── Price ──
+            if (_priceText != null)
             {
-                int balance = CaurisManager.Balance;
-                _balanceText.text = $"{balance} cauris";
-                _balanceText.color = canAfford
+                _priceText.text = $"{cost} cauris";
+                _priceText.color = canAfford
                     ? new Color(1f, 0.85f, 0f)
                     : new Color(0.9f, 0.3f, 0.2f);
             }
@@ -214,24 +211,6 @@ namespace MamieCuisine.UI
                 if (_panelRT != null) _panelRT.localScale = Vector3.one;
                 if (_popupCanvasGroup != null) _popupCanvasGroup.alpha = 1f;
             });
-        }
-
-        #endregion
-
-        #region Theme
-
-        private void ApplyThemeSprites()
-        {
-            if (_spriteConfig == null) return;
-
-            if (_panelBackground != null && _spriteConfig.popupBg != null)
-                _panelBackground.sprite = _spriteConfig.popupBg;
-
-            if (_backdropImage != null && _spriteConfig.backdrop != null)
-                _backdropImage.sprite = _spriteConfig.backdrop;
-
-            if (_caurisIcon != null && _spriteConfig.iconCauris != null)
-                _caurisIcon.sprite = _spriteConfig.iconCauris;
         }
 
         #endregion

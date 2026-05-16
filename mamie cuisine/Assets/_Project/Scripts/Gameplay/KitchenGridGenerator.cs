@@ -206,6 +206,8 @@ namespace MamieCuisine.Gameplay
         /// In Kitchen, gravity ALWAYS spawns fillers. Ingredients are not free —
         /// they come only from the market basket. If the player runs out,
         /// they must purchase more with cauris.
+        /// Anti-cascade: avoids spawning a filler that would create an immediate
+        /// 3-in-a-row match with existing neighbors, reducing long cascade chains.
         /// </summary>
         /// <param name="col">Column position for the new tile.</param>
         /// <param name="row">Row position for the new tile.</param>
@@ -214,8 +216,105 @@ namespace MamieCuisine.Gameplay
         /// <returns>A new filler Tile for the given position.</returns>
         public static Tile CreateKitchenSpawnTile(int col, int row, TileType[] recipeIngredients, float ingredientRarity)
         {
+            // Try to pick a filler that won't create an immediate match
+            if (_spawnGridRef != null)
+            {
+                for (int attempt = 0; attempt < 8; attempt++)
+                {
+                    TileType candidate = GetRandomFiller();
+                    if (!WouldCreateFillerMatchFull(_spawnGridRef, col, row, candidate))
+                        return new Tile(candidate, new Vector2Int(col, row));
+                }
+                // All attempts would cause a match — try each filler type explicitly
+                TileType[] fallbackFillers = _activeFillerOverride ?? _fillerTypes;
+                for (int i = 0; i < fallbackFillers.Length; i++)
+                {
+                    if (!WouldCreateFillerMatchFull(_spawnGridRef, col, row, fallbackFillers[i]))
+                        return new Tile(fallbackFillers[i], new Vector2Int(col, row));
+                }
+            }
+
             TileType type = GetRandomFiller();
             return new Tile(type, new Vector2Int(col, row));
+        }
+
+        /// <summary>
+        /// Grid reference for anti-cascade checks during gravity spawn.
+        /// Set by KitchenGameManager before starting the kitchen phase.
+        /// </summary>
+        private static GridData _spawnGridRef;
+
+        /// <summary>
+        /// Sets the grid reference used by CreateKitchenSpawnTile for anti-cascade checks.
+        /// Call this once when initializing the kitchen phase.
+        /// </summary>
+        public static void SetSpawnGridRef(GridData grid)
+        {
+            _spawnGridRef = grid;
+        }
+
+        /// <summary>
+        /// Clears the grid reference. Call when leaving the kitchen phase.
+        /// </summary>
+        public static void ClearSpawnGridRef()
+        {
+            _spawnGridRef = null;
+        }
+
+        /// <summary>
+        /// Checks all 4 directions (not just left/below) for filler match prevention
+        /// during gravity refill. Checks horizontal and vertical triplets that include
+        /// the given position.
+        /// </summary>
+        private static bool WouldCreateFillerMatchFull(GridData grid, int col, int row, TileType fillerType)
+        {
+            string displayName = TileTypeHelper.ToDisplayName(fillerType);
+
+            // Horizontal: check all 3 possible triplets containing (col, row)
+            for (int offset = 0; offset < 3; offset++)
+            {
+                int startCol = col - offset;
+                int endCol = startCol + 2;
+                if (startCol < 0 || endCol >= grid.Cols) continue;
+
+                bool allMatch = true;
+                for (int i = 0; i < 3; i++)
+                {
+                    int c = startCol + i;
+                    if (c == col) continue; // skip self
+                    var neighbor = grid.GetTile(c, row);
+                    if (neighbor == null || neighbor.TileType != displayName)
+                    {
+                        allMatch = false;
+                        break;
+                    }
+                }
+                if (allMatch) return true;
+            }
+
+            // Vertical: check all 3 possible triplets containing (col, row)
+            for (int offset = 0; offset < 3; offset++)
+            {
+                int startRow = row - offset;
+                int endRow = startRow + 2;
+                if (startRow < 0 || endRow >= grid.Rows) continue;
+
+                bool allMatch = true;
+                for (int i = 0; i < 3; i++)
+                {
+                    int r = startRow + i;
+                    if (r == row) continue; // skip self
+                    var neighbor = grid.GetTile(col, r);
+                    if (neighbor == null || neighbor.TileType != displayName)
+                    {
+                        allMatch = false;
+                        break;
+                    }
+                }
+                if (allMatch) return true;
+            }
+
+            return false;
         }
 
         /// <summary>

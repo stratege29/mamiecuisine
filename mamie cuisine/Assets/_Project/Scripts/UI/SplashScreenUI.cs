@@ -179,6 +179,16 @@ namespace MamieCuisine.UI
         [SerializeField] [Tooltip("SendMessage method name invoked on _callbackTarget when splash finishes")]
         private string _callbackMessage = "OnSplashComplete";
 
+        [Header("Audio")]
+        [SerializeField] [Tooltip("Sound played during Phase 1 (studio logo reveal)")]
+        private AudioClip _studioLogoSFX;
+
+        [SerializeField] [Tooltip("Sound played during Phase 2 (title screen reveal)")]
+        private AudioClip _titleRevealSFX;
+
+        [SerializeField] [Range(0f, 1f)] [Tooltip("Volume for splash SFX")]
+        private float _sfxVolume = 0.85f;
+
         [Header("Debug")]
         [SerializeField] [Tooltip("Enable verbose console logging for this component")]
         private bool _enableDebugLogs = true;
@@ -208,6 +218,9 @@ namespace MamieCuisine.UI
         // Cached rest positions for ingredient ambient float.
         private Vector2[] _ingredientRestPositions;
 
+        // Local AudioSource for splash SFX (independent of AudioManager singleton).
+        private AudioSource _splashAudioSource;
+
         // -----------------------------------------------------------------------
         // Unity Lifecycle
         // -----------------------------------------------------------------------
@@ -233,6 +246,12 @@ namespace MamieCuisine.UI
                     }
                 }
             }
+
+            // Create a local AudioSource so splash sounds don't depend on AudioManager.
+            _splashAudioSource = gameObject.AddComponent<AudioSource>();
+            _splashAudioSource.playOnAwake = false;
+            _splashAudioSource.loop = false;
+            _splashAudioSource.volume = _sfxVolume;
 
             // Master canvas group starts OPAQUE to cover the scene from the very
             // first frame — prevents the map/other canvases from flashing before
@@ -362,6 +381,7 @@ namespace MamieCuisine.UI
 
             SetPhaseActive(true, false, false);
             ResetPhase1();
+            PlaySplashClip(_studioLogoSFX);
 
             // The LoadingOverlay has been covering the screen since boot.
             // Now that Phase 1 is set up, fade the overlay out — the logo
@@ -406,6 +426,7 @@ namespace MamieCuisine.UI
 
             SetPhaseActive(false, true, false);
             ResetPhase2();
+            PlaySplashClip(_titleRevealSFX);
 
             yield return BuildTitleSequence().WaitForCompletion();
 
@@ -740,6 +761,16 @@ namespace MamieCuisine.UI
             if (_phaseStudioRoot   != null) _phaseStudioRoot.SetActive(studio);
             if (_phaseTitleRoot    != null) _phaseTitleRoot.SetActive(title);
             if (_phaseContinueRoot != null) _phaseContinueRoot.SetActive(continuePrompt);
+        }
+
+        /// <summary>
+        /// Plays a splash SFX clip on the local AudioSource.
+        /// Null-safe — silently skips if clip or source is missing.
+        /// </summary>
+        private void PlaySplashClip(AudioClip clip)
+        {
+            if (clip == null || _splashAudioSource == null) return;
+            _splashAudioSource.PlayOneShot(clip, _sfxVolume);
         }
 
         /// <summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TMPro;
 using DG.Tweening;
@@ -80,10 +81,16 @@ namespace MamieCuisine.UI
         private Sprite _danceSprite;
 
         [Header("Live2D")]
+        [SerializeField] [Tooltip("Master toggle for Live2D rendering. When false, Live2D is hidden and the static portrait is used instead. Default: false (use static MamieCharacter sprite).")]
+        private bool _useLive2D = false;
         [SerializeField] [Tooltip("Live2D render setup (optional, shows Live2D model via RenderTexture)")]
         private MamieLive2DRenderSetup _live2DRenderSetup;
         [SerializeField] [Tooltip("Live2D controller for emotions/lip-sync")]
         private MamieLive2DController _live2DController;
+
+        [Header("Face Controller")]
+        [SerializeField] [Tooltip("Master toggle for the procedural face controller. When false, the static portrait is used. Default: false (use static MamieCharacter sprite).")]
+        private bool _useFaceController = false;
 
         [Header("Debug")]
         [SerializeField] private bool _enableDebugLogs;
@@ -98,6 +105,12 @@ namespace MamieCuisine.UI
         private Coroutine _autoSkipCoroutine;
         private bool _isTyping;
         private string _fullText;
+        private bool _isFading;
+        private float _showTimeUnscaled;
+
+        // Grace period after ShowScreen before tap input is accepted — avoids
+        // a stale click from the previous screen instantly dismissing this one.
+        private const float TapAcceptDelay = 0.15f;
 
         // Phase 1 animation state
         private Vector2 _mamieContainerDefaultPos;
@@ -126,6 +139,15 @@ namespace MamieCuisine.UI
             {
                 _skipButton.onClick.AddListener(OnSkipButtonPressed);
             }
+            else if (_enableDebugLogs)
+            {
+                Debug.LogWarning("[MamieHostessUI] _skipButton not assigned — tap-to-skip will rely on Update() fallback.");
+            }
+
+            if (_screenButton == null && _enableDebugLogs)
+            {
+                Debug.LogWarning("[MamieHostessUI] _screenButton not assigned — tap-to-skip will rely on Update() fallback.");
+            }
 
             // Capture Mamie container default position for slide-in
             if (_mamieContainer != null)
@@ -133,6 +155,31 @@ namespace MamieCuisine.UI
                 _mamieContainerDefaultPos = _mamieContainer.anchoredPosition;
                 _mamieContainerPosCapured = true;
             }
+        }
+
+        /// <summary>
+        /// Fallback tap-to-skip: catches mouse/touch input directly via the New
+        /// Input System whenever the hostess panel is visible. Works even if
+        /// _screenButton / _skipButton are unassigned or get covered by the
+        /// runtime dialogue panel (which is set as last sibling).
+        /// </summary>
+        private void Update()
+        {
+            if (_hostessPanel == null || !_hostessPanel.activeSelf) return;
+            if (_isFading) return;
+            if (Time.unscaledTime - _showTimeUnscaled < TapAcceptDelay) return;
+
+            var mouse = Mouse.current;
+            bool clicked = mouse != null && mouse.leftButton.wasPressedThisFrame;
+            if (!clicked)
+            {
+                var touch = Touchscreen.current;
+                if (touch != null && touch.primaryTouch.press.wasPressedThisFrame)
+                    clicked = true;
+            }
+            if (!clicked) return;
+
+            OnScreenTapped();
         }
 
         // Cached runtime panel — created once, reused every ShowScreen
@@ -655,6 +702,8 @@ namespace MamieCuisine.UI
 
             _onComplete = onComplete;
             _fullText = dialogue;
+            _isFading = false;
+            _showTimeUnscaled = Time.unscaledTime;
 
             // Kill any lingering DOTween animations from previous screen
             KillAllTweens();
@@ -670,8 +719,10 @@ namespace MamieCuisine.UI
             // Create/show the dialogue panel (hides old decorative bubble)
             SetupDialoguePanel();
 
-            // Priority: Live2D > Face Controller > Static Portrait
-            if (_live2DRenderSetup != null)
+            // Priority: Live2D > Face Controller > Static Portrait.
+            // Live2D and FaceController are gated behind explicit toggles so
+            // the default is always the static MamieCharacter sprite.
+            if (_useLive2D && _live2DRenderSetup != null)
             {
                 _live2DRenderSetup.Show();
                 if (_live2DController != null)
@@ -684,7 +735,7 @@ namespace MamieCuisine.UI
                 if (_faceController != null)
                     _faceController.Hide();
             }
-            else if (mamie.faceParts != null && _faceController != null)
+            else if (_useFaceController && mamie.faceParts != null && _faceController != null)
             {
                 _faceController.Setup(mamie.faceParts);
                 _faceController.Show();
@@ -692,6 +743,9 @@ namespace MamieCuisine.UI
                 _faceController.SetExpression(expression);
                 if (_mamiePortrait != null)
                     _mamiePortrait.gameObject.SetActive(false);
+
+                // Force Live2D off even if previously visible from another path.
+                if (_live2DRenderSetup != null) _live2DRenderSetup.Hide();
             }
             else
             {
@@ -699,9 +753,12 @@ namespace MamieCuisine.UI
                 {
                     _mamiePortrait.sprite = pose != null ? pose : (mamie.portrait != null ? mamie.portrait : _idleSprite);
                     _mamiePortrait.gameObject.SetActive(true);
+                    _mamiePortrait.preserveAspect = true;
                 }
                 if (_faceController != null)
                     _faceController.Hide();
+                if (_live2DRenderSetup != null)
+                    _live2DRenderSetup.Hide();
             }
 
             // --- Nameplate: show Mamie's name ---
@@ -859,14 +916,13 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Calculates auto-skip duration based on text length.
-        /// Minimum 5s, adds time for longer dialogues.
+        /// Post-typing reading dwell — proportional to text length, tightly capped.
+        /// The actual time the screen is visible is roughly typingDuration + this.
+        /// Users can tap anywhere or the skip button to dismiss earlier.
         /// </summary>
-        private static float CalculateAutoSkipDuration(int textLength)
+        private static float CalculatePostTypingDwell(int textLength)
         {
-            // ~15 chars/second reading speed for casual players + 2s buffer
-            float readingTime = textLength / 15f + 2f;
-            return Mathf.Max(GameConstants.HOSTESS_SCREEN_DURATION, readingTime);
+            return Mathf.Clamp(textLength / 35f, 0.8f, 2.2f);
         }
 
         private void OnScreenTapped()
@@ -922,6 +978,8 @@ namespace MamieCuisine.UI
 
         private void CompleteScreen()
         {
+            if (_isFading) return;
+            _isFading = true;
             StopAllScreenCoroutines();
             StartCoroutine(FadeOutAndComplete());
         }
@@ -948,7 +1006,7 @@ namespace MamieCuisine.UI
             // Mamie slides down
             if (_mamieContainer != null)
             {
-                _mamieContainer.DOAnchorPosY(_mamieContainerDefaultPos.y - 400f, 0.3f)
+                _mamieContainer.DOAnchorPosY(_mamieContainerDefaultPos.y - 400f, 0.15f)
                     .SetEase(Ease.InBack)
                     .SetUpdate(true);
             }
@@ -957,7 +1015,7 @@ namespace MamieCuisine.UI
             if (_runtimeDialoguePanel != null && _runtimePanelPosCaptured)
             {
                 var panelRT = _runtimeDialoguePanel.GetComponent<RectTransform>();
-                panelRT.DOAnchorPosY(_runtimePanelDefaultPos.y - 200f, 0.25f)
+                panelRT.DOAnchorPosY(_runtimePanelDefaultPos.y - 200f, 0.12f)
                     .SetEase(Ease.InBack)
                     .SetUpdate(true);
             }
@@ -965,10 +1023,10 @@ namespace MamieCuisine.UI
             // Fade out
             if (_canvasGroup != null)
             {
-                _canvasGroup.DOFade(0f, 0.3f).SetEase(Ease.InQuad).SetUpdate(true);
+                _canvasGroup.DOFade(0f, 0.15f).SetEase(Ease.InQuad).SetUpdate(true);
             }
 
-            yield return new WaitForSecondsRealtime(0.35f);
+            yield return new WaitForSecondsRealtime(0.15f);
 
             // Reset Mamie container position for next show
             if (_mamieContainer != null)
@@ -983,6 +1041,7 @@ namespace MamieCuisine.UI
 
             GameEvents.Publish(new GameEvents.SubtitleEvent { Show = false });
 
+            _isFading = false;
             _onComplete?.Invoke();
             _onComplete = null;
         }
@@ -1034,13 +1093,16 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Auto-skips the hostess screen after a duration based on text length.
-        /// Uses WaitForSecondsRealtime so it works even when timeScale is modified.
+        /// Auto-skip waits for typing to finish, then a brief reading dwell.
+        /// Uses unscaled time so it works even when Time.timeScale is modified.
         /// </summary>
         private IEnumerator AutoSkipAfterDelay(int textLength)
         {
-            float duration = CalculateAutoSkipDuration(textLength);
-            yield return new WaitForSecondsRealtime(duration);
+            // Wait until typing completes (or until tap-skip ends typing early)
+            while (_isTyping)
+                yield return null;
+
+            yield return new WaitForSecondsRealtime(CalculatePostTypingDwell(textLength));
             CompleteScreen();
         }
 

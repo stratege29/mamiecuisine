@@ -1,2 +1,56 @@
 fileFormatVersion: 2
 guid: eea71302327144d60a0d18b0b63ae573
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - bgPageWarm: {instanceID: 0}
+  - bgGradientTop: {instanceID: 0}
+  - cornerFoldSubtle: {instanceID: 0}
+  - zoneDividerModern: {instanceID: 0}
+  - zoneAccentLine: {instanceID: 0}
+  - zoneAccentDots: {instanceID: 0}
+  - nodeCardUnlocked: {instanceID: 0}
+  - nodeCardLocked: {instanceID: 0}
+  - nodeCardCurrentGlow: {instanceID: 0}
+  - nodePhotoMask: {instanceID: 0}
+  - starFilled: {instanceID: 0}
+  - starEmpty: {instanceID: 0}
+  - badgeLevelNumber: {instanceID: 0}
+  - stampCheck: {instanceID: 0}
+  - stampGold: {instanceID: 0}
+  - decoPiment: {instanceID: 0}
+  - decoPlantain: {instanceID: 0}
+  - decoAttieke: {instanceID: 0}
+  - decoLeaf: {instanceID: 0}
+  - mamieMiniHappy: {instanceID: 0}
+  - particleSpark: {instanceID: 0}
+  - confettiCircle: {instanceID: 0}
+  - badgeNew: {instanceID: 0}
+  - progressRing: {instanceID: 0}
+  - pathDot: {instanceID: 0}
+  - pathDotDone: {instanceID: 0}
+  - navbarBg: {instanceID: 0}
+  - iconRecettes: {instanceID: 0}
+  - iconBoutique: {instanceID: 0}
+  - iconBonus: {instanceID: 0}
+  - iconEvents: {instanceID: 0}
+  - navIndicator: {instanceID: 0}
+  - navBadge: {instanceID: 0}
+  - headerBg: {instanceID: 0}
+  - iconCauris: {fileID: 21300000, guid: 6a4330757e15a4227939121e943364b0, type: 3}
+  - counterPillBg: {instanceID: 0}
+  - iconHeart: {instanceID: 0}
+  - iconSettings: {instanceID: 0}
+  - popupBg: {instanceID: 0}
+  - btnPlay: {fileID: 21300000, guid: 965a41cd89e7f4b558cd0309922c6656, type: 3}
+  - btnClose: {instanceID: 0}
+  - backdrop: {instanceID: 0}
+  - btnShare: {instanceID: 0}
+  - shareCardBg: {instanceID: 0}
+  - avatarDefault: {instanceID: 0}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

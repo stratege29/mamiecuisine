@@ -1,22 +1,42 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Profiling;
+using UnityEngine.Scripting;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.Core
 {
     /// <summary>
     /// Manages memory cleanup between scenes and monitors memory usage at runtime.
-    /// Performs Resources.UnloadUnusedAssets() and GC.Collect() during scene transitions
-    /// (after loading screen appears, before new scene loads).
     ///
-    /// Logs warnings when memory usage approaches the 250 MB threshold for budget phones.
-    /// Integrates with SceneLoader to trigger cleanup automatically.
+    /// Cleanup strategy:
+    ///   • Light  — Resources.UnloadUnusedAssets() only (async, no GC). Used for hot
+    ///              transitions (Map↔Gameplay, Results→Map) where the player is
+    ///              still in the same context.
+    ///   • Full   — UnloadUnusedAssets + incremental GC budgeted across N frames
+    ///              (no synchronous stop-the-world). Used periodically (every N
+    ///              transitions or when memory pressure rises).
+    ///   • None   — skipped (e.g. mid-level transitions, paused state).
     ///
-    /// Initialization order: 5 (after SceneLoader, AdaptiveQualityManager, AdaptiveResolutionManager).
+    /// Replaces the previous design where every Loading transition triggered a
+    /// synchronous GC.Collect + WaitForPendingFinalizers + GC.Collect chain
+    /// (100–500 ms stall on budget phones).
+    ///
+    /// Initialization order: 5 (after SceneLoader, AdaptiveQualityManager).
     /// </summary>
     public class MemoryOptimizationManager : Singleton<MemoryOptimizationManager>
     {
+        #region Enums
+
+        public enum CleanupSeverity
+        {
+            None,
+            Light,
+            Full
+        }
+
+        #endregion
+
         #region Fields
 
         [Header("Debug")]
@@ -27,6 +47,28 @@ namespace MamieCuisine.Core
         [Tooltip("How often (seconds) to check memory usage.")]
         private float _memoryCheckInterval = 5f;
 
+        [Header("Cleanup Cadence")]
+        [SerializeField]
+        [Tooltip("How many Light cleanups occur before forcing a Full cleanup.")]
+        private int _fullCleanupEveryN = 3;
+
+        [SerializeField]
+        [Tooltip("Minimum seconds between two Full cleanups to avoid back-to-back stalls.")]
+        private float _minSecondsBetweenFullCleanups = 20f;
+
+        [SerializeField]
+        [Tooltip("If current memory (MB) exceeds this value, the next cleanup is escalated to Full.")]
+        private int _autoFullCleanupMemoryMB = 220;
+
+        [Header("Incremental GC Tuning")]
+        [SerializeField]
+        [Tooltip("Total budget (ms) for the incremental GC during a Full cleanup, spread across multiple frames.")]
+        private float _gcTotalBudgetMs = 60f;
+
+        [SerializeField]
+        [Tooltip("Number of frames the GC budget is spread across. Higher = smoother but slower cleanup.")]
+        private int _gcSpreadFrames = 6;
+
         // Memory state
         private long _currentMemoryMB;
         private long _peakMemoryMB;
@@ -35,24 +77,20 @@ namespace MamieCuisine.Core
 
         // Cleanup state
         private bool _isCleaningUp;
+        private int _lightSinceLastFull;
+        private float _lastFullCleanupTime = -999f;
 
         #endregion
 
         #region Properties
 
-        /// <summary>
-        /// Current total allocated memory in MB.
-        /// </summary>
+        /// <summary>Current total allocated memory in MB.</summary>
         public long CurrentMemoryMB => _currentMemoryMB;
 
-        /// <summary>
-        /// Peak memory usage observed during this session in MB.
-        /// </summary>
+        /// <summary>Peak memory usage observed during this session in MB.</summary>
         public long PeakMemoryMB => _peakMemoryMB;
 
-        /// <summary>
-        /// Whether a memory cleanup is currently in progress.
-        /// </summary>
+        /// <summary>Whether a memory cleanup is currently in progress.</summary>
         public bool IsCleaningUp => _isCleaningUp;
 
         #endregion
@@ -64,7 +102,7 @@ namespace MamieCuisine.Core
             _currentMemoryMB = GetTotalAllocatedMB();
             _peakMemoryMB = _currentMemoryMB;
 
-            LogDebug($"Initial memory: {_currentMemoryMB} MB");
+            LogDebug($"Initial memory: {_currentMemoryMB} MB. Incremental GC: {GarbageCollector.isIncremental}");
         }
 
         private void OnEnable()
@@ -95,17 +133,13 @@ namespace MamieCuisine.Core
             _currentMemoryMB = GetTotalAllocatedMB();
 
             if (_currentMemoryMB > _peakMemoryMB)
-            {
                 _peakMemoryMB = _currentMemoryMB;
-            }
 
-            // Warn once per session when approaching the budget phone limit
             if (!_warningFired && _currentMemoryMB >= GameConstants.MEMORY_WARNING_THRESHOLD_MB)
             {
                 Debug.LogWarning(
                     $"[MemoryOptimizationManager] Memory usage at {_currentMemoryMB} MB, " +
-                    $"approaching budget phone ceiling of {GameConstants.MAX_RAM_BUDGET_MB} MB. " +
-                    "Consider triggering a manual cleanup.");
+                    $"approaching budget phone ceiling of {GameConstants.MAX_RAM_BUDGET_MB} MB.");
                 _warningFired = true;
             }
         }
@@ -121,19 +155,66 @@ namespace MamieCuisine.Core
 
         private void OnGameStateChanged(GameEvents.GameStateChangedEvent evt)
         {
-            // Trigger cleanup when entering Loading state (loading screen is visible)
-            if (evt.NewState == GameState.Loading && !_isCleaningUp)
+            if (evt.NewState != GameState.Loading || _isCleaningUp)
+                return;
+
+            var severity = DetermineSeverity(evt.PreviousState);
+            if (severity == CleanupSeverity.None)
             {
-                LogDebug("Entering Loading state. Starting memory cleanup.");
-                StartCoroutine(PerformCleanupCoroutine());
+                LogDebug($"Cleanup skipped for transition {evt.PreviousState} → Loading");
+                return;
             }
 
-            // Also clean when returning to MainMenu
-            if (evt.NewState == GameState.MainMenu && !_isCleaningUp)
+            severity = MaybeEscalateToFull(severity);
+            StartCoroutine(PerformCleanupCoroutine(severity));
+        }
+
+        /// <summary>
+        /// Picks a cleanup severity based on the state we're leaving. The
+        /// destination is not yet known when Loading is entered, so we rely
+        /// on the source state to gauge how much cleanup is worth doing.
+        /// </summary>
+        private CleanupSeverity DetermineSeverity(GameState from)
+        {
+            switch (from)
             {
-                LogDebug("Entering MainMenu. Starting memory cleanup.");
-                StartCoroutine(PerformCleanupCoroutine());
+                // Mid-level interruptions — never clean.
+                case GameState.Paused:
+                case GameState.Boot:
+                    return CleanupSeverity.None;
+
+                // Hot in-level loops (retry, market↔kitchen) — keep it light.
+                case GameState.Market:
+                case GameState.Kitchen:
+                case GameState.Results:
+                    return CleanupSeverity.Light;
+
+                // Cross-zone transitions — light, escalated periodically.
+                case GameState.MainMenu:
+                case GameState.Map:
+                default:
+                    return CleanupSeverity.Light;
             }
+        }
+
+        /// <summary>
+        /// Promotes a Light cleanup to Full when:
+        ///   • we've already done N Light cleanups since the last Full, or
+        ///   • current memory has crossed the auto-escalation threshold.
+        /// Falls back to Light if we just ran a Full one (debounce).
+        /// </summary>
+        private CleanupSeverity MaybeEscalateToFull(CleanupSeverity severity)
+        {
+            if (severity != CleanupSeverity.Light) return severity;
+
+            bool memoryHigh = _currentMemoryMB >= _autoFullCleanupMemoryMB;
+            bool counterReached = _lightSinceLastFull >= _fullCleanupEveryN;
+            bool debounceOk = Time.unscaledTime - _lastFullCleanupTime >= _minSecondsBetweenFullCleanups;
+
+            if ((memoryHigh || counterReached) && debounceOk)
+                return CleanupSeverity.Full;
+
+            return CleanupSeverity.Light;
         }
 
         #endregion
@@ -141,51 +222,66 @@ namespace MamieCuisine.Core
         #region Cleanup
 
         /// <summary>
-        /// Performs a full memory cleanup: unloads unused assets and triggers GC.
-        /// Call during scene transitions when a loading screen is visible.
-        /// This is a coroutine that yields until cleanup completes.
+        /// Requests an explicit cleanup at the given severity. Useful when a
+        /// system knows it has just freed many large assets.
         /// </summary>
-        public Coroutine RequestCleanup()
+        public Coroutine RequestCleanup(CleanupSeverity severity = CleanupSeverity.Light)
         {
             if (_isCleaningUp)
             {
                 LogDebug("Cleanup already in progress. Ignoring request.");
                 return null;
             }
+            if (severity == CleanupSeverity.None) return null;
 
-            return StartCoroutine(PerformCleanupCoroutine());
+            return StartCoroutine(PerformCleanupCoroutine(severity));
         }
 
-        private IEnumerator PerformCleanupCoroutine()
+        private IEnumerator PerformCleanupCoroutine(CleanupSeverity severity)
         {
             _isCleaningUp = true;
 
             long memBefore = GetTotalAllocatedMB();
-            LogDebug($"Cleanup starting. Memory before: {memBefore} MB");
+            LogDebug($"Cleanup({severity}) starting. Memory before: {memBefore} MB");
 
-            // Step 1: Unload unused assets (async operation)
+            // Always unload unused assets — this is async and runs alongside
+            // the loading screen, no perceptible hitch.
             var unloadOp = Resources.UnloadUnusedAssets();
             yield return unloadOp;
 
-            // Step 2: Force garbage collection
-            System.GC.Collect();
-            System.GC.WaitForPendingFinalizers();
-            System.GC.Collect();
+            if (severity == CleanupSeverity.Full)
+            {
+                // Spread the GC work across multiple frames. CollectIncremental
+                // respects Unity's incremental GC mode when enabled (Player
+                // Settings → Configuration → Use incremental GC). Each call
+                // does one step capped at the per-frame budget.
+                int frames = Mathf.Max(1, _gcSpreadFrames);
+                ulong totalNs = (ulong)(_gcTotalBudgetMs * 1_000_000f);
+                ulong perFrameNs = totalNs / (ulong)frames;
 
-            // Wait one frame for Unity to process the cleanup
-            yield return null;
+                for (int i = 0; i < frames; i++)
+                {
+                    GarbageCollector.CollectIncremental(perFrameNs);
+                    yield return null;
+                }
+
+                _lastFullCleanupTime = Time.unscaledTime;
+                _lightSinceLastFull = 0;
+            }
+            else
+            {
+                _lightSinceLastFull++;
+            }
 
             long memAfter = GetTotalAllocatedMB();
             long freed = memBefore - memAfter;
             _currentMemoryMB = memAfter;
 
-            // Reset warning flag if memory dropped below threshold
             if (_currentMemoryMB < GameConstants.MEMORY_WARNING_THRESHOLD_MB)
-            {
                 _warningFired = false;
-            }
 
-            LogDebug($"Cleanup complete. Memory after: {memAfter} MB (freed: {freed} MB)");
+            LogDebug($"Cleanup({severity}) done. After: {memAfter} MB (freed: {freed} MB). " +
+                     $"LightSinceFull: {_lightSinceLastFull}");
 
             _isCleaningUp = false;
         }
@@ -194,9 +290,6 @@ namespace MamieCuisine.Core
 
         #region Public API
 
-        /// <summary>
-        /// Returns a snapshot of current memory metrics for display or analytics.
-        /// </summary>
         public MemorySnapshot GetMemorySnapshot()
         {
             return new MemorySnapshot
@@ -208,9 +301,6 @@ namespace MamieCuisine.Core
             };
         }
 
-        /// <summary>
-        /// Resets peak memory tracking. Call at the start of each level for per-level tracking.
-        /// </summary>
         public void ResetPeakTracking()
         {
             _peakMemoryMB = GetTotalAllocatedMB();
@@ -222,18 +312,11 @@ namespace MamieCuisine.Core
 
         #region Data Structures
 
-        /// <summary>
-        /// Snapshot of memory metrics at a point in time.
-        /// </summary>
         public struct MemorySnapshot
         {
-            /// <summary>Total allocated memory in MB (Unity + native).</summary>
             public long TotalAllocatedMB;
-            /// <summary>Managed (GC) memory in MB.</summary>
             public long GCMemoryMB;
-            /// <summary>Peak memory observed this session in MB.</summary>
             public long PeakMemoryMB;
-            /// <summary>True if memory is above the 250 MB warning threshold.</summary>
             public bool IsAboveWarning;
         }
 
@@ -244,9 +327,7 @@ namespace MamieCuisine.Core
         private void LogDebug(string message)
         {
             if (_enableDebugLogs)
-            {
                 Debug.Log($"[MemoryOptimizationManager] {message}");
-            }
         }
 
         #endregion

@@ -33,8 +33,14 @@ namespace MamieCuisine.UI
         private Tween _awningSwayTween;
         private Tween _movesLowPulseTween;
 
+        private bool _themeApplied;
+
         private void Start()
         {
+            Debug.Log($"[BUG][MarketThemeInstaller] Start fired. frame={Time.frameCount} alreadyApplied={_themeApplied} GO={name}");
+            if (_themeApplied) return;
+            _themeApplied = true;
+
             if (_theme == null)
             {
                 _theme = Resources.Load<MarketVisualTheme>("MarketVisualTheme");
@@ -173,50 +179,18 @@ namespace MamieCuisine.UI
 
         private void ApplyBackground()
         {
-            // If a background sprite is assigned, create a full-screen UI Image.
-            // Otherwise, do NOT create one — let the world-space scene render through.
-            if (_theme.backgroundSprite == null)
-            {
-                // Destroy any existing UI background so it doesn't block the scene
-                var existingBg = transform.Find("MarketBackground");
-                if (existingBg != null) Destroy(existingBg.gameObject);
+            // Set camera fallback color so no black gaps show through
+            var cam = Camera.main;
+            if (cam != null)
+                cam.backgroundColor = _theme.backgroundFallbackColor;
 
-                // Set camera background color to warm brown so no black gaps show
-                var cam = Camera.main;
-                if (cam != null)
-                    cam.backgroundColor = _theme.backgroundFallbackColor;
-
-                return;
-            }
-
+            // Cache scene-assigned background reference for sibling ordering (vignette, awning)
             if (_backgroundImage == null)
             {
                 var existingBg = transform.Find("MarketBackground");
                 if (existingBg != null)
-                {
                     _backgroundImage = existingBg.GetComponent<Image>();
-                }
-                else
-                {
-                    var bgGO = new GameObject("MarketBackground");
-                    bgGO.transform.SetParent(transform, false);
-                    bgGO.transform.SetAsFirstSibling();
-
-                    var rect = bgGO.AddComponent<RectTransform>();
-                    rect.anchorMin = Vector2.zero;
-                    rect.anchorMax = Vector2.one;
-                    rect.offsetMin = Vector2.zero;
-                    rect.offsetMax = Vector2.zero;
-
-                    _backgroundImage = bgGO.AddComponent<Image>();
-                }
             }
-
-            _backgroundImage.sprite = _theme.backgroundSprite;
-            _backgroundImage.type = Image.Type.Simple;
-            _backgroundImage.preserveAspect = false;
-            _backgroundImage.color = Color.white;
-            _backgroundImage.raycastTarget = false;
         }
 
         private static Sprite _vignetteSprite;
@@ -504,86 +478,8 @@ namespace MamieCuisine.UI
             // Fix CaurisContainer: increase width so icon + text don't overlap
             FixCaurisContainerLayout(_headerBarRect);
 
-            // Apply pill background
-            if (_theme.headerPillSprite != null)
-            {
-                var headerImg = _headerBarRect.GetComponent<Image>();
-                if (headerImg == null)
-                    headerImg = _headerBarRect.gameObject.AddComponent<Image>();
-                headerImg.sprite = _theme.headerPillSprite;
-                headerImg.type = _theme.headerPillSprite.border != Vector4.zero
-                    ? Image.Type.Sliced
-                    : Image.Type.Simple;
-                // Use white tint so the sprite texture shows its natural color
-                headerImg.color = Color.white;
-                headerImg.raycastTarget = false;
-            }
-
-            // Apply cauris icon — search everywhere
-            if (_theme.caurisIconSprite != null)
-            {
-                Transform caurisIcon = FindChildRecursive(_headerBarRect, "CaurisIcon");
-                if (caurisIcon == null)
-                    caurisIcon = FindChildRecursive(_marketHudUI.transform, "CaurisIcon");
-                if (caurisIcon == null)
-                    caurisIcon = FindChildRecursive(transform, "CaurisIcon");
-
-                if (caurisIcon != null)
-                {
-                    var img = caurisIcon.GetComponent<Image>();
-                    if (img != null)
-                    {
-                        img.sprite = _theme.caurisIconSprite;
-                        img.color = Color.white;
-                        img.preserveAspect = true;
-                        img.enabled = true;
-                        caurisIcon.gameObject.SetActive(true);
-                        Debug.Log("[MarketThemeInstaller] Cauris icon applied.");
-                    }
-                }
-                else
-                {
-                    Debug.LogWarning("[MarketThemeInstaller] CaurisIcon not found in hierarchy. Creating one.");
-                    // Create cauris icon next to the cauris text
-                    var caurisText = FindChildRecursive(_marketHudUI.transform, "CaurisText");
-                    if (caurisText == null)
-                        caurisText = FindChildRecursive(_marketHudUI.transform, "CaurisNumber");
-                    Transform parent = caurisText != null ? caurisText.parent : _headerBarRect;
-
-                    var iconGO = new GameObject("CaurisIcon");
-                    iconGO.transform.SetParent(parent, false);
-                    iconGO.transform.SetAsFirstSibling();
-
-                    var iconRect = iconGO.AddComponent<RectTransform>();
-                    iconRect.sizeDelta = new Vector2(36f, 36f);
-
-                    var iconImg = iconGO.AddComponent<Image>();
-                    iconImg.sprite = _theme.caurisIconSprite;
-                    iconImg.color = Color.white;
-                    iconImg.preserveAspect = true;
-                    iconImg.raycastTarget = false;
-                }
-            }
-
-            // Apply pause icon
-            if (_theme.pauseIconSprite != null)
-            {
-                var pauseBtn = FindChildRecursive(_headerBarRect, "PauseButton");
-                if (pauseBtn == null)
-                    pauseBtn = FindChildRecursive(_headerBarRect, "PauseBtn");
-                if (pauseBtn == null)
-                    pauseBtn = FindChildRecursive(_headerBarRect, "PauseIcon");
-                if (pauseBtn != null)
-                {
-                    var img = pauseBtn.GetComponent<Image>();
-                    if (img != null)
-                    {
-                        img.sprite = _theme.pauseIconSprite;
-                        img.color = Color.white;
-                        img.preserveAspect = true;
-                    }
-                }
-            }
+            // Header pill, cauris icon, and pause icon sprites are now WYSIWYG —
+            // assign them directly on the Image components in the scene.
 
             // Style moves text — bold white, large
             var movesNumber = FindChildRecursive(_marketHudUI.transform, "MovesNumber");
@@ -636,6 +532,7 @@ namespace MamieCuisine.UI
             {
                 float safeTop = ComputeSafeAreaTopInset();
 
+                Debug.Log($"[BUG][MarketThemeInstaller] ApplyBasketBar BEFORE: pos.y={_basketBarRect.anchoredPosition.y:F1} safeTop={safeTop:F1} frame={Time.frameCount}");
                 // Position the basket bar below the header, full width with margins
                 _basketBarRect.anchorMin = new Vector2(0.03f, 1f);
                 _basketBarRect.anchorMax = new Vector2(0.97f, 1f);
@@ -644,27 +541,18 @@ namespace MamieCuisine.UI
                 // Height must be >= 9-slice border sum (top 120 + bottom 120 at sprite PPU)
                 // At canvas scale, ~140px is the sweet spot
                 _basketBarRect.sizeDelta = new Vector2(0f, 140f);
+                Debug.Log($"[BUG][MarketThemeInstaller] ApplyBasketBar AFTER:  pos.y={_basketBarRect.anchoredPosition.y:F1} frame={Time.frameCount}");
             }
 
-            // Apply wood panel background
+            // Basket panel sprite is now WYSIWYG — assign it directly on the Image
+            // component in the scene. Only fall back to color tint if no Image exists.
             var basketImg = basketUI.GetComponent<Image>();
-            if (basketImg == null)
-                basketImg = basketUI.gameObject.AddComponent<Image>();
-
-            if (_theme.basketPanelSprite != null)
+            if (basketImg != null)
             {
-                basketImg.sprite = _theme.basketPanelSprite;
-                // Use Simple stretching — the 9-slice borders (180/120) are larger
-                // than the panel height, causing ugly overlap in Sliced mode
-                basketImg.type = Image.Type.Simple;
-                basketImg.preserveAspect = false;
-                basketImg.color = Color.white;
+                if (basketImg.sprite == null)
+                    basketImg.color = _theme.basketPanelColor;
+                basketImg.raycastTarget = false;
             }
-            else
-            {
-                basketImg.color = _theme.basketPanelColor;
-            }
-            basketImg.raycastTarget = false;
 
             // Apply colors to existing ingredient rows
             ApplyBasketColors(basketUI);
@@ -724,13 +612,13 @@ namespace MamieCuisine.UI
             if (slotRect != null)
                 slotRect.sizeDelta = new Vector2(_theme.boosterSize, _theme.boosterSize);
 
-            // Background: circular colored (use provided sprite or generate a circle)
+            // Background: WYSIWYG — keep scene-assigned sprite. Only fall back to a
+            // generated circle if no sprite is set in the scene.
             var bgImage = slot.GetComponent<Image>();
             if (bgImage != null)
             {
-                bgImage.sprite = _theme.boosterBgSprite != null
-                    ? _theme.boosterBgSprite
-                    : GenerateCircleSprite();
+                if (bgImage.sprite == null)
+                    bgImage.sprite = GenerateCircleSprite();
 
                 Color color = index < _theme.boosterColors.Length
                     ? _theme.boosterColors[index]
@@ -750,9 +638,9 @@ namespace MamieCuisine.UI
                 var badgeImg = badgeRoot.GetComponent<Image>();
                 if (badgeImg != null)
                 {
-                    badgeImg.sprite = _theme.boosterBadgeSprite != null
-                        ? _theme.boosterBadgeSprite
-                        : GenerateCircleSprite();
+                    // WYSIWYG — keep scene-assigned sprite, fall back to generated circle.
+                    if (badgeImg.sprite == null)
+                        badgeImg.sprite = GenerateCircleSprite();
                     badgeImg.color = _theme.boosterBadgeColor;
                 }
 

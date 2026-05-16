@@ -62,6 +62,15 @@ namespace MamieCuisine.Core
             }
 
             Debug.Log($"[MapSceneController] Ready. State: {gm.CurrentState}. LevelManager levels: {(LevelManager.HasInstance ? LevelManager.Instance.TotalLevels : -1)}");
+
+            // Wait a few extra frames so the Map's first paint + idle animations
+            // settle, then warm the Gameplay scene in the background.
+            yield return new WaitForSeconds(0.5f);
+
+            if (SceneLoader.HasInstance && !string.IsNullOrEmpty(_gameplaySceneName))
+            {
+                SceneLoader.Instance.PreloadScene(_gameplaySceneName);
+            }
         }
 
         /// <summary>
@@ -103,6 +112,11 @@ namespace MamieCuisine.Core
 
             void DoLoad()
             {
+                // Drop the Gameplay preload now that the overlay covers the
+                // screen — flushing its activation flag here won't be visible.
+                if (SceneLoader.HasInstance)
+                    SceneLoader.Instance.CancelPreload();
+
                 SceneLoader.Instance.LoadScene(_mainMenuSceneName, () =>
                 {
                     GameManager.Instance.ChangeState(GameState.MainMenu);

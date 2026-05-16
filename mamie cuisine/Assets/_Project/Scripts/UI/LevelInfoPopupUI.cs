@@ -60,11 +60,8 @@ namespace MamieCuisine.UI
         [SerializeField] private Color _starActiveColor = new Color(1f, 0.84f, 0f, 1f);
         [SerializeField] private Color _starInactiveColor = new Color(0.3f, 0.3f, 0.3f, 1f);
 
-        [Header("Theme")]
+        [Header("Theme (stars only)")]
         [SerializeField] private MapSpriteConfig _spriteConfig;
-        [SerializeField] private Image _popupBackground;
-        [SerializeField] private Image _playButtonImage;
-        [SerializeField] private Image _closeButtonImage;
 
         [Header("Debug")]
         [SerializeField] private bool _enableDebugLogs;
@@ -91,7 +88,6 @@ namespace MamieCuisine.UI
             if (_popupPanel != null)
                 _popupPanel.SetActive(false);
 
-            ApplyThemeSprites();
         }
 
         private void OnDestroy()
@@ -198,27 +194,6 @@ namespace MamieCuisine.UI
             }
 
             AnimateHide();
-        }
-
-        #endregion
-
-        #region Theme
-
-        private void ApplyThemeSprites()
-        {
-            if (_spriteConfig == null) return;
-
-            if (_popupBackground != null && _spriteConfig.popupBg != null)
-                _popupBackground.sprite = _spriteConfig.popupBg;
-
-            if (_playButtonImage != null && _spriteConfig.btnPlay != null)
-                _playButtonImage.sprite = _spriteConfig.btnPlay;
-
-            if (_closeButtonImage != null && _spriteConfig.btnClose != null)
-                _closeButtonImage.sprite = _spriteConfig.btnClose;
-
-            if (_backdropImage != null && _spriteConfig.backdrop != null)
-                _backdropImage.sprite = _spriteConfig.backdrop;
         }
 
         #endregion

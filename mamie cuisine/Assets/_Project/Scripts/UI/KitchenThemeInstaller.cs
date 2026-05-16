@@ -32,10 +32,16 @@ namespace MamieCuisine.UI
         private float _cachedSafeLeft = -1f;
         private float _cachedSafeRight = -1f;
 
+        private bool _themeApplied;
+
         #endregion
 
         private void Start()
         {
+            Debug.Log($"[BUG][KitchenThemeInstaller] Start fired. frame={Time.frameCount} alreadyApplied={_themeApplied} GO={name}");
+            if (_themeApplied) return;
+            _themeApplied = true;
+
             if (_kitchenHudUI == null)
                 _kitchenHudUI = GetComponentInChildren<KitchenHudUI>(true);
             if (_kitchenHudUI == null)
@@ -195,12 +201,14 @@ namespace MamieCuisine.UI
 
             ComputeSafeAreaInsets(out float topInset, out float leftInset, out float rightInset);
 
+            Debug.Log($"[BUG][KitchenThemeInstaller] ApplyHeaderSafeArea BEFORE: pos.y={headerRect.anchoredPosition.y:F1} topInset={topInset:F1} frame={Time.frameCount}");
             if (topInset < 2f && leftInset < 2f && rightInset < 2f) return;
 
             // Push header down below notch
             var pos = headerRect.anchoredPosition;
             pos.y = -topInset;
             headerRect.anchoredPosition = pos;
+            Debug.Log($"[BUG][KitchenThemeInstaller] ApplyHeaderSafeArea AFTER:  pos.y={headerRect.anchoredPosition.y:F1} frame={Time.frameCount}");
 
             // Add horizontal padding
             var hlg = headerRect.GetComponent<HorizontalLayoutGroup>();
@@ -271,18 +279,11 @@ namespace MamieCuisine.UI
             iconLE.preferredHeight = 40f;
             iconLE.flexibleWidth = 0f;
 
+            // Cauris icon sprite is now WYSIWYG — assign it directly on the Image
+            // component in the scene. Only ensure the component is enabled.
             var iconImg = caurisIcon.GetComponent<Image>();
             if (iconImg != null)
-            {
-                var sprite = Resources.Load<Sprite>("MarketTheme/Icon_Cauris_Gold");
-                if (sprite != null)
-                {
-                    iconImg.sprite = sprite;
-                    iconImg.color = Color.white;
-                    iconImg.preserveAspect = true;
-                    iconImg.enabled = true;
-                }
-            }
+                iconImg.enabled = true;
 
             // Style text to match market
             var caurisText = FindChildRecursive(caurisContainer, "CaurisText");
@@ -357,31 +358,25 @@ namespace MamieCuisine.UI
                 float safeTop = 0f;
                 ComputeSafeAreaInsets(out safeTop, out _, out _);
 
+                Debug.Log($"[BUG][KitchenThemeInstaller] StyleRecipeTracker BEFORE: pos.y={trackerRect.anchoredPosition.y:F1} safeTop={safeTop:F1} frame={Time.frameCount}");
                 trackerRect.anchorMin = new Vector2(0.05f, 1f);
                 trackerRect.anchorMax = new Vector2(0.95f, 1f);
                 trackerRect.pivot = new Vector2(0.5f, 1f);
                 trackerRect.anchoredPosition = new Vector2(0f, -90f - safeTop);
                 trackerRect.sizeDelta = new Vector2(0f, 200f);
+                Debug.Log($"[BUG][KitchenThemeInstaller] StyleRecipeTracker AFTER:  pos.y={trackerRect.anchoredPosition.y:F1} frame={Time.frameCount}");
             }
 
-            // Apply BasketPanel_Wood background (same as market basket)
+            // Recipe tracker background sprite is now WYSIWYG — assign it directly
+            // on the Image component in the scene. Only fall back to color tint if
+            // no sprite is set.
             var trackerImg = recipeTracker.GetComponent<Image>();
-            if (trackerImg == null)
-                trackerImg = recipeTracker.gameObject.AddComponent<Image>();
-
-            var woodSprite = Resources.Load<Sprite>("MarketTheme/BasketPanel_Wood");
-            if (woodSprite != null)
+            if (trackerImg != null)
             {
-                trackerImg.sprite = woodSprite;
-                trackerImg.type = Image.Type.Simple;
-                trackerImg.preserveAspect = false;
-                trackerImg.color = Color.white;
+                if (trackerImg.sprite == null)
+                    trackerImg.color = new Color(0.45f, 0.30f, 0.15f, 0.95f);
+                trackerImg.raycastTarget = false;
             }
-            else
-            {
-                trackerImg.color = new Color(0.45f, 0.30f, 0.15f, 0.95f);
-            }
-            trackerImg.raycastTarget = false;
 
             // Ensure any layout group on the tracker doesn't shrink icons
             var trackerHLG = recipeTracker.GetComponent<HorizontalLayoutGroup>();

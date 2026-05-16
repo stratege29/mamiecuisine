@@ -70,7 +70,6 @@ namespace MamieCuisine.UI
             EnsureIngredientContainer();
             SetupContainerLayout();
             SetupPanelBackground();
-            EnsureTotalCountText();
             Debug.Log($"[BasketUI] Awake done — bg color={_panelBgColor}, rect={GetComponent<RectTransform>()?.rect}");
         }
 
@@ -145,45 +144,6 @@ namespace MamieCuisine.UI
             var csf = _ingredientContainer.gameObject.AddComponent<ContentSizeFitter>();
             csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             csf.verticalFit   = ContentSizeFitter.FitMode.Unconstrained;
-        }
-
-        /// <summary>
-        /// Creates the total count text (e.g. "17/24") anchored to the right side of the panel.
-        /// </summary>
-        private void EnsureTotalCountText()
-        {
-            if (_totalCountText != null) return;
-
-            // Look for existing
-            var existing = transform.Find("TotalCount");
-            if (existing != null)
-            {
-                _totalCountText = existing.GetComponent<TextMeshProUGUI>();
-                if (_totalCountText != null) return;
-            }
-
-            var totalGO = new GameObject("TotalCount");
-            totalGO.transform.SetParent(transform, false);
-
-            var totalRect = totalGO.AddComponent<RectTransform>();
-            totalRect.anchorMin        = new Vector2(1f, 0f);
-            totalRect.anchorMax        = new Vector2(1f, 1f);
-            totalRect.pivot            = new Vector2(1f, 0.5f);
-            totalRect.anchoredPosition = new Vector2(-12f, 0f);
-            totalRect.sizeDelta        = new Vector2(70f, 0f);
-
-            var le = totalGO.AddComponent<LayoutElement>();
-            le.ignoreLayout = true;
-
-            _totalCountText = totalGO.AddComponent<TextMeshProUGUI>();
-            _totalCountText.alignment     = TextAlignmentOptions.Center;
-            _totalCountText.fontSize      = 22f;
-            _totalCountText.fontStyle     = FontStyles.Bold;
-            _totalCountText.color         = new Color(1f, 0.9f, 0.7f, 0.9f);
-            _totalCountText.raycastTarget = false;
-            _totalCountText.enableWordWrapping = false;
-            _totalCountText.text          = "0/24";
-            UITypography.ApplyImpact(_totalCountText, UITypography.Size.Caption);
         }
 
         private void SetupPanelBackground()

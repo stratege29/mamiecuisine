@@ -482,6 +482,9 @@ namespace MamieCuisine.Utils
         /// <summary>Ingredient spawn rarity for kitchen/Mamie gravity refill (20% ingredients, 80% fillers).</summary>
         public const float KITCHEN_INGREDIENT_RARITY = 0.20f;
 
+        /// <summary>Maximum cascade loops in kitchen phase. Lower than market to prevent tedious filler chains.</summary>
+        public const int KITCHEN_MAX_CASCADE_LOOPS = 5;
+
         /// <summary>Cost in cauris to purchase one batch of missing ingredients during kitchen.</summary>
         public const int KITCHEN_INGREDIENT_PURCHASE_COST = 80;
 
@@ -761,11 +764,11 @@ namespace MamieCuisine.Utils
         /// <summary>Fire gauge threshold below which "Feu qui baisse" voice triggers.</summary>
         public const float VOICE_FIRE_LOW_THRESHOLD = 25f;
 
-        /// <summary>Duration of hostess screen display before auto-skip (seconds).</summary>
-        public const float HOSTESS_SCREEN_DURATION = 5f;
+        /// <summary>Reading dwell after typing finishes before auto-skip (seconds, baseline).</summary>
+        public const float HOSTESS_SCREEN_DURATION = 1.5f;
 
         /// <summary>Duration of text typing animation for hostess dialogue (chars/sec).</summary>
-        public const float HOSTESS_TYPING_SPEED = 40f;
+        public const float HOSTESS_TYPING_SPEED = 70f;
 
         /// <summary>Duration of Mamie banner slide-in animation (seconds).</summary>
         public const float BANNER_SLIDE_IN_DURATION = 0.3f;

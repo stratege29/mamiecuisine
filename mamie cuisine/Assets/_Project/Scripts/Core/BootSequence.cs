@@ -43,9 +43,18 @@ namespace MamieCuisine.Core
             // Create overlay IMMEDIATELY — before any yield — so the very first
             // rendered frame is covered. Previously the yield below let one frame
             // through, showing the Boot scene camera (orange flash).
+            //
+            // SuppressContent hides the "loading-screen" visuals (Mamie, tip,
+            // ingredient deco, progress bar) for this initial curtain — we just
+            // want a flat dark cover until the studio splash takes over. The
+            // flag auto-resets when the overlay wipes out (splash calls
+            // HideAfterFrames in Phase 1).
             LoadingOverlay.EnsureInstance();
             if (LoadingOverlay.Instance != null)
+            {
+                LoadingOverlay.Instance.SuppressContent = true;
                 LoadingOverlay.Instance.ShowImmediate();
+            }
 
             // Wait one frame so all Awake/OnEnable run.
             yield return null;

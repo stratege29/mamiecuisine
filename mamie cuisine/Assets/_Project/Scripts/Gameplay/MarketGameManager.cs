@@ -1292,7 +1292,15 @@ namespace MamieCuisine.Gameplay
                 }
 
                 _recapScreen.SetActive(true);
-                var recapData = new MarketRecapData(_basketManager, reason);
+                // Build recipe ingredient name list for recap UI
+                List<string> recipeNames = null;
+                if (_recipeIngredients != null && _recipeIngredients.Length > 0)
+                {
+                    recipeNames = new List<string>();
+                    foreach (var ri in _recipeIngredients)
+                        recipeNames.Add(ri.ToString());
+                }
+                var recapData = new MarketRecapData(_basketManager, reason, recipeNames);
                 _recapScreen.SendMessage("ShowRecap", recapData, SendMessageOptions.DontRequireReceiver);
             }
             else
@@ -1452,11 +1460,18 @@ namespace MamieCuisine.Gameplay
     {
         public BasketManager BasketManager { get; set; }
         public MarketEndReason EndReason { get; set; }
+        /// <summary>
+        /// Recipe ingredient names (e.g. "Tomate", "Viande"). Null if unknown.
+        /// Used by recap UI to distinguish recipe ingredients from waste.
+        /// </summary>
+        public List<string> RecipeIngredients { get; set; }
 
-        public MarketRecapData(BasketManager basketManager, MarketEndReason endReason)
+        public MarketRecapData(BasketManager basketManager, MarketEndReason endReason,
+            List<string> recipeIngredients = null)
         {
             BasketManager = basketManager;
             EndReason = endReason;
+            RecipeIngredients = recipeIngredients;
         }
     }
 }

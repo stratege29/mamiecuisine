@@ -20,7 +20,7 @@ namespace MamieCuisine.Core
         [Header("Loading Settings")]
         [SerializeField]
         [Tooltip("Minimum time (seconds) to show the loading screen, even if loading is instant.")]
-        private float _minimumLoadingTime = 0.5f;
+        private float _minimumLoadingTime = 0.15f;
 
         [SerializeField]
         [Tooltip("Whether to activate the scene immediately or wait for the overlay to be fully visible first.")]
@@ -29,6 +29,12 @@ namespace MamieCuisine.Core
         private bool _isLoading;
         private float _currentProgress;
         private AsyncOperation _currentOperation;
+
+        // Background preload state. Lets the Map preload Gameplay while the
+        // player is browsing, so the actual transition is near-instant.
+        private AsyncOperation _preloadOperation;
+        private string _preloadedSceneName;
+        private Coroutine _preloadCoroutine;
 
         #endregion
 
@@ -80,7 +86,90 @@ namespace MamieCuisine.Core
                 return;
             }
 
+            // Fast-path: if this scene was preloaded, activate it instead of
+            // restarting the load from scratch.
+            if (_preloadedSceneName == sceneName && _preloadOperation != null)
+            {
+                StartCoroutine(ActivatePreloadedSceneCoroutine(sceneName, onComplete));
+                return;
+            }
+
+            // Different scene requested while a preload is pending — flush
+            // the preload's activation flag so Unity doesn't keep the
+            // pending op queued ahead of our new load. The caller is
+            // expected to have the loading overlay opaque before reaching
+            // this code path, so the brief activation is not visible.
+            if (_preloadOperation != null)
+            {
+                Debug.Log($"[SceneLoader] Discarding preload of '{_preloadedSceneName}' — loading '{sceneName}' instead.");
+                _preloadOperation.allowSceneActivation = true;
+                ClearPreloadState();
+            }
+
             StartCoroutine(LoadSceneCoroutine(sceneName, LoadSceneMode.Single, onComplete));
+        }
+
+        /// <summary>
+        /// Starts loading a scene in the background with activation held. Use
+        /// this from a controller (e.g. the Map) to warm a scene while the
+        /// player browses. Call <see cref="LoadScene(string, Action)"/> with
+        /// the same name to consume the preload near-instantly.
+        ///
+        /// Only one preload may be active at a time. Calling again with a
+        /// different scene discards the previous preload.
+        /// </summary>
+        public void PreloadScene(string sceneName)
+        {
+            if (_isLoading)
+            {
+                Debug.LogWarning($"[SceneLoader] Cannot preload '{sceneName}': a scene is currently loading.");
+                return;
+            }
+
+            if (_preloadedSceneName == sceneName)
+                return; // Already preloading/preloaded this scene.
+
+            if (_preloadOperation != null)
+                CancelPreload();
+
+            _preloadCoroutine = StartCoroutine(PreloadSceneCoroutine(sceneName));
+        }
+
+        /// <summary>
+        /// True when a preload for the given scene has finished loading and
+        /// is ready to be activated immediately.
+        /// </summary>
+        public bool IsPreloaded(string sceneName)
+        {
+            return _preloadOperation != null
+                && _preloadedSceneName == sceneName
+                && _preloadOperation.progress >= 0.9f;
+        }
+
+        /// <summary>
+        /// Flushes the current preload's activation flag so Unity doesn't
+        /// keep it queued, and drops our tracking. Safe to call when no
+        /// preload is active. Caller should normally have the loading
+        /// overlay opaque before calling this if it might be followed by
+        /// another LoadScene to a different scene.
+        /// </summary>
+        public void CancelPreload()
+        {
+            if (_preloadCoroutine != null)
+            {
+                StopCoroutine(_preloadCoroutine);
+                _preloadCoroutine = null;
+            }
+            if (_preloadOperation != null)
+                _preloadOperation.allowSceneActivation = true;
+            ClearPreloadState();
+        }
+
+        private void ClearPreloadState()
+        {
+            _preloadOperation = null;
+            _preloadedSceneName = null;
+            Application.backgroundLoadingPriority = ThreadPriority.Normal;
         }
 
         /// <summary>
@@ -193,11 +282,15 @@ namespace MamieCuisine.Core
                 yield return null;
             }
 
-            // Enforce minimum loading time even with auto-activation
-            float totalElapsed = Time.unscaledTime - startTime;
-            if (totalElapsed < _minimumLoadingTime)
+            // Minimum loading time is already enforced above before activation when
+            // _autoActivateScene is false. When _autoActivateScene is true, enforce it here.
+            if (_autoActivateScene)
             {
-                yield return new WaitForSecondsRealtime(_minimumLoadingTime - totalElapsed);
+                float totalElapsed = Time.unscaledTime - startTime;
+                if (totalElapsed < _minimumLoadingTime)
+                {
+                    yield return new WaitForSecondsRealtime(_minimumLoadingTime - totalElapsed);
+                }
             }
 
             _currentProgress = 1f;
@@ -217,6 +310,83 @@ namespace MamieCuisine.Core
             _currentOperation = null;
 
             // Invoke completion callback
+            onComplete?.Invoke();
+        }
+
+        private IEnumerator PreloadSceneCoroutine(string sceneName)
+        {
+            var op = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
+            if (op == null)
+            {
+                Debug.LogError($"[SceneLoader] Failed to preload '{sceneName}'. Is it in Build Settings?");
+                _preloadCoroutine = null;
+                yield break;
+            }
+
+            op.allowSceneActivation = false;
+            _preloadOperation = op;
+            _preloadedSceneName = sceneName;
+
+            // Reduce I/O thread priority so the preload doesn't hitch the
+            // currently visible scene (the Map's idle animations).
+            Application.backgroundLoadingPriority = ThreadPriority.Low;
+
+            while (op.progress < 0.9f)
+                yield return null;
+
+            Application.backgroundLoadingPriority = ThreadPriority.Normal;
+            _preloadCoroutine = null;
+        }
+
+        private IEnumerator ActivatePreloadedSceneCoroutine(string sceneName, Action onComplete)
+        {
+            _isLoading = true;
+            _currentProgress = _preloadOperation.progress;
+            _currentOperation = _preloadOperation;
+
+            // Hand-off: clear preload pointers so a new preload could start
+            // for a subsequent scene if needed.
+            _preloadOperation = null;
+            _preloadedSceneName = null;
+
+            OnSceneLoadStart?.Invoke(sceneName);
+
+            // Wait for the overlay to be fully opaque before activating, same
+            // contract as a normal load.
+            if (LoadingOverlay.Instance != null)
+            {
+                while (!LoadingOverlay.Instance.IsFullyVisible)
+                    yield return null;
+            }
+
+            float startTime = Time.unscaledTime;
+            _currentOperation.allowSceneActivation = true;
+
+            while (!_currentOperation.isDone)
+            {
+                _currentProgress = Mathf.Clamp01(_currentOperation.progress);
+                OnSceneLoadProgress?.Invoke(_currentProgress);
+                yield return null;
+            }
+
+            float elapsed = Time.unscaledTime - startTime;
+            if (elapsed < _minimumLoadingTime)
+                yield return new WaitForSecondsRealtime(_minimumLoadingTime - elapsed);
+
+            _currentProgress = 1f;
+            OnSceneLoadProgress?.Invoke(1f);
+
+            GameEvents.Publish(new GameEvents.SceneLoadedEvent
+            {
+                SceneName = sceneName,
+                IsAdditive = false
+            });
+
+            OnSceneLoadComplete?.Invoke(sceneName);
+
+            _isLoading = false;
+            _currentOperation = null;
+
             onComplete?.Invoke();
         }
 

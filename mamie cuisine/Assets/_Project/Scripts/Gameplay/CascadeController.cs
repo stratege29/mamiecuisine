@@ -35,6 +35,13 @@ namespace MamieCuisine.Gameplay
         public GravitySystem Gravity => _gravitySystem;
 
         private const int MAX_CASCADE_LOOPS = 20; // Safety limit to prevent infinite loops
+
+        /// <summary>
+        /// Configurable cascade limit. When set to a positive value, overrides
+        /// MAX_CASCADE_LOOPS. Used by kitchen phase to cap filler cascades.
+        /// Set to 0 to use the default limit.
+        /// </summary>
+        public int CascadeLoopLimit { get; set; }
         private const float DESTROY_ANIMATION_DURATION = 0.15f; // Time for matched tiles to "pop"
         private const float MATCH_HIGHLIGHT_DURATION = 0.18f;   // Glow + micropause before break
 
@@ -144,8 +151,11 @@ namespace MamieCuisine.Gameplay
             // The initial call should scan dirty regions set by the swap.
             // Subsequent iterations will scan regions dirtied by gravity/spawn.
 
+            // Use configurable limit if set, otherwise default
+            int maxLoops = CascadeLoopLimit > 0 ? CascadeLoopLimit : MAX_CASCADE_LOOPS;
+
             // Loop: detect matches → destroy → gravity → spawn → repeat
-            while (cascadeCount < MAX_CASCADE_LOOPS)
+            while (cascadeCount < maxLoops)
             {
                 // Check if stage ended mid-cascade (e.g., basket full)
                 if (_abortRequested)
@@ -199,7 +209,7 @@ namespace MamieCuisine.Gameplay
             }
 
             // Safety check: warn if we hit the max cascade limit
-            if (cascadeCount >= MAX_CASCADE_LOOPS)
+            if (cascadeCount >= maxLoops)
             {
                 Debug.LogWarning($"[CascadeController] Reached max cascade limit ({MAX_CASCADE_LOOPS}). Stopping to prevent infinite loop.");
             }

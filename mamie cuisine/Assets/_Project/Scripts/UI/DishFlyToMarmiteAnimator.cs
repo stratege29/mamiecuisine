@@ -54,6 +54,33 @@ namespace MamieCuisine.UI
         private void Start()
         {
             _mainCamera = Camera.main;
+
+            // Auto-create pool container if not wired (e.g. editor wiring not run)
+            if (_poolContainer == null)
+            {
+                var containerGO = new GameObject("DishFlyIconContainer");
+                _poolContainer = containerGO.AddComponent<RectTransform>();
+                _poolContainer.SetParent(transform, false);
+                _poolContainer.anchorMin = Vector2.zero;
+                _poolContainer.anchorMax = Vector2.one;
+                _poolContainer.sizeDelta = Vector2.zero;
+                _poolContainer.anchoredPosition = Vector2.zero;
+                Debug.Log("[DishFlyToMarmiteAnimator] Auto-created pool container.");
+            }
+
+            // Auto-find FlyingIngredientIcon prefab if not wired
+            if (_flyingIconPrefab == null)
+            {
+                // Try to find existing pool instances from the market fly animator
+                var existing = FindAnyObjectByType<FlyingIngredientIcon>(FindObjectsInactive.Include);
+                if (existing != null)
+                {
+                    // Clone it as our prefab source
+                    _flyingIconPrefab = existing.gameObject;
+                    Debug.Log("[DishFlyToMarmiteAnimator] Found FlyingIngredientIcon from scene.");
+                }
+            }
+
             InitializePool();
         }
 
@@ -66,11 +93,6 @@ namespace MamieCuisine.UI
         private void InitializePool()
         {
             if (_poolInitialized) return;
-            if (_flyingIconPrefab == null)
-            {
-                Debug.LogWarning("[DishFlyToMarmiteAnimator] _flyingIconPrefab is null!");
-                return;
-            }
             if (_poolContainer == null)
             {
                 Debug.LogWarning("[DishFlyToMarmiteAnimator] _poolContainer is null!");
@@ -79,7 +101,21 @@ namespace MamieCuisine.UI
 
             for (int i = 0; i < _poolSize; i++)
             {
-                var obj = Instantiate(_flyingIconPrefab, _poolContainer);
+                GameObject obj;
+                if (_flyingIconPrefab != null)
+                {
+                    obj = Instantiate(_flyingIconPrefab, _poolContainer);
+                }
+                else
+                {
+                    // Fallback: create a simple icon with Image + CanvasGroup
+                    obj = new GameObject($"DishFlyIcon_{i}", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+                    obj.transform.SetParent(_poolContainer, false);
+                    var rt = obj.GetComponent<RectTransform>();
+                    rt.sizeDelta = new Vector2(40f, 40f);
+                    // Add the FlyingIngredientIcon component
+                    obj.AddComponent<FlyingIngredientIcon>();
+                }
                 obj.name = $"DishFlyIcon_{i}";
                 obj.SetActive(false);
 
@@ -92,7 +128,7 @@ namespace MamieCuisine.UI
             }
 
             _poolInitialized = true;
-            Debug.Log($"[DishFlyToMarmiteAnimator] Pool initialized with {_pool.Count} icons.");
+            Debug.Log($"[DishFlyToMarmiteAnimator] Pool initialized with {_pool.Count} icons (prefab={_flyingIconPrefab != null}).");
         }
 
         private void OnEnable()
@@ -225,10 +261,21 @@ namespace MamieCuisine.UI
             if (_available.Count > 0)
                 return _available.Dequeue();
 
-            // Pool exhausted - grow by one
-            if (_flyingIconPrefab == null || _poolContainer == null) return null;
+            if (_poolContainer == null) return null;
 
-            var obj = Instantiate(_flyingIconPrefab, _poolContainer);
+            // Pool exhausted - grow by one
+            GameObject obj;
+            if (_flyingIconPrefab != null)
+            {
+                obj = Instantiate(_flyingIconPrefab, _poolContainer);
+            }
+            else
+            {
+                obj = new GameObject($"DishFlyIcon_{_pool.Count}", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+                obj.transform.SetParent(_poolContainer, false);
+                obj.GetComponent<RectTransform>().sizeDelta = new Vector2(40f, 40f);
+                obj.AddComponent<FlyingIngredientIcon>();
+            }
             obj.name = $"DishFlyIcon_{_pool.Count}";
             obj.SetActive(false);
 

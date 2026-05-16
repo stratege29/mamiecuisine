@@ -127,7 +127,36 @@
       "Bash(gunzip -c \"/Users/arnaudkossea/Library/Developer/Xcode/DerivedData/Unity-iPhone-bkllbhtvrxknkggzlbkusvgrteki/Logs/Build/738FF6AD-5C02-443A-8954-4F7ABE7A7EA3.xcactivitylog\")",
       "Bash(gunzip -c \"/Users/arnaudkossea/Library/Developer/Xcode/DerivedData/Unity-iPhone-bkllbhtvrxknkggzlbkusvgrteki/Logs/Build/F85E420F-15BB-4F4E-A839-645C868780BB.xcactivitylog\")",
       "Bash(gunzip -c \"/Users/arnaudkossea/Library/Developer/Xcode/DerivedData/Unity-iPhone-bkllbhtvrxknkggzlbkusvgrteki/Logs/Build/680B62CE-DBC2-408E-ADFC-B64F1799A2B2.xcactivitylog\")",
-      "Bash(xargs basename:*)"
+      "Bash(xargs basename:*)",
+      "Bash(xcrun xcresulttool:*)",
+      "Bash(sw_vers)",
+      "Bash(awk '/m_Text: \"Atti/{found=1} found && /m_Font:/{print; exit} found{count++; if\\(count>40\\) exit}' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Prefabs/UI/LevelInfoPopup.prefab\")",
+      "Bash(awk '/m_Text: \"Atti/{found=1; for\\(i=NR-30;i<=NR+30;i++\\) lines[i]=1} END{}' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Prefabs/UI/LevelInfoPopup.prefab\")",
+      "Bash(awk '/^MonoBehaviour:/{p=1} p && /m_Script:/{print; p=0} /m_AtlasPopulationMode|m_FallbackFontAssetTable|m_SourceFontFile|m_Version|m_Name|fallbackFontAssetTable/{print NR\": \"$0}' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Resources/Fonts/FredokaOne-Regular SDF.asset\")",
+      "Bash(xcode-select -p)",
+      "Bash(mdfind -name \"Xcode.app\")",
+      "Bash(killall Xcode)",
+      "Bash(sudo rm -rf /Applications/Xcode.app)",
+      "Bash(sudo mv \"/Users/arnaudkossea/Downloads/Xcode.app\" /Applications/Xcode.app)",
+      "Bash(sudo xattr -cr /Applications/Xcode.app)",
+      "Bash(mkdir -p ~/.claude/skills/unity-debugger)",
+      "Edit(~/.claude/skills/unity-debugger/**)",
+      "Bash(git checkout *)",
+      "Bash(awk 'NR>=15800 && NR<=15870' \"mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Bash(awk 'NR>=15820 && NR<=15870' \"mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Bash(awk 'NR>=46815 && NR<=46865' \"mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Bash(awk 'NR>=21940 && NR<=21975' \"mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Bash(awk 'NR>=21975 && NR<=22010' \"mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Bash(awk '/&859423751$/,/^---/' \"mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Bash(awk 'NR>=22790 && NR<=22830' \"mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Bash(awk -F: '$2 >= 46843')",
+      "Bash(awk '/m_Name:/' \"mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Bash(awk 'NR>=18045 && NR<=18075' \"mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Bash(awk 'NR>=38320 && NR<=38365' \"mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Bash(awk '/^CanvasGroup:/{found=1; gameObjId=\"\"} /^---/ && found {found=0} /m_GameObject:/ && found {gameObjId=$0} /m_Alpha:/ && found {print gameObjId, $0}' \"mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Bash(awk 'NR>=32260 && NR<=32295' \"mamie cuisine/Assets/Scenes/Gameplay.unity\")",
+      "Bash(awk '/^[[:space:]]*\\\\{/{depth++} /^[[:space:]]*\\\\}/{depth--} END{print \"final depth:\", depth}' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Scripts/UI/MamieHostessUI.cs\")",
+      "Bash(sort -t: -k2 -n -r)"
     ],
     "additionalDirectories": [
       "/private/tmp",
@@ -136,7 +165,8 @@
       "/Users/arnaudkossea/Local Sites/ultimesgriotslocal/app/public/wp-content/themes/madara/images",
       "/Users/arnaudkossea/Library/Developer/Xcode/DerivedData/Unity-iPhone-cuhhsmtzmrkmlqfobamiqrnfxanv/SourcePackages",
       "/Users/arnaudkossea/Downloads",
-      "/Users/arnaudkossea/Library/Developer/Xcode/DerivedData"
+      "/Users/arnaudkossea/Library/Developer/Xcode/DerivedData",
+      "/Users/arnaudkossea/.claude/skills"
     ]
   }
 }

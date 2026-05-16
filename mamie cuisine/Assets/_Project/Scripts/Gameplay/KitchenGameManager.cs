@@ -293,6 +293,7 @@ namespace MamieCuisine.Gameplay
 
             CleanupSubscriptions();
             KitchenGridGenerator.ClearActiveFillers();
+            KitchenGridGenerator.ClearSpawnGridRef();
 
             if (_recipeHintOverlay != null)
                 _recipeHintOverlay.Cleanup();
@@ -435,12 +436,17 @@ namespace MamieCuisine.Gameplay
                 _gravitySystem.SpawnTileFunc = (col, row) =>
                     KitchenGridGenerator.CreateKitchenSpawnTile(col, row, recipe, _currentIngredientRarity);
 
+                // Set grid ref for anti-cascade spawn checks
+                KitchenGridGenerator.SetSpawnGridRef(_gridController.GridData);
+
                 _cascadeController = new CascadeController(
                     _gridController.GridData,
                     GetGridView(),
                     GetTilePoolManager(),
                     _gravitySystem
                 );
+                // Cap kitchen cascades to prevent tedious filler chain reactions
+                _cascadeController.CascadeLoopLimit = GameConstants.KITCHEN_MAX_CASCADE_LOOPS;
 
                 _gridController.OnValidSwapComplete += OnSwapComplete;
             }
