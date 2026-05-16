@@ -92,6 +92,35 @@ namespace MamieCuisine.Editor
         }
 
         // ================================================================
+        //  CLEAN ORPHANED KEYS (legacy splash flag, etc.)
+        // ================================================================
+
+        [MenuItem("Mamie Cuisine/Debug/Clean Orphan PlayerPrefs (splash_seen_v1)")]
+        public static void CleanOrphans()
+        {
+            string[] orphanKeys = { "splash_seen_v1" };
+            int deleted = 0;
+
+            foreach (var key in orphanKeys)
+            {
+                if (PlayerPrefs.HasKey(key))
+                {
+                    PlayerPrefs.DeleteKey(key);
+                    deleted++;
+                    Debug.Log($"[DebugReset] Deleted orphan key: {key}");
+                }
+            }
+
+            PlayerPrefs.Save();
+
+            string msg = deleted > 0
+                ? $"{deleted} clé(s) orpheline(s) supprimée(s)."
+                : "Aucune clé orpheline trouvée.";
+
+            EditorUtility.DisplayDialog("Clean Orphans", msg, "OK");
+        }
+
+        // ================================================================
         //  TUTORIAL ONLY
         // ================================================================
 

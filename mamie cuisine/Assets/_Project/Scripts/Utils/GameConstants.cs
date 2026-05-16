@@ -764,11 +764,11 @@ namespace MamieCuisine.Utils
         /// <summary>Fire gauge threshold below which "Feu qui baisse" voice triggers.</summary>
         public const float VOICE_FIRE_LOW_THRESHOLD = 25f;
 
-        /// <summary>Reading dwell after typing finishes before auto-skip (seconds, baseline).</summary>
-        public const float HOSTESS_SCREEN_DURATION = 1.5f;
+        /// <summary>Duration of hostess screen display before auto-skip (seconds).</summary>
+        public const float HOSTESS_SCREEN_DURATION = 5f;
 
         /// <summary>Duration of text typing animation for hostess dialogue (chars/sec).</summary>
-        public const float HOSTESS_TYPING_SPEED = 70f;
+        public const float HOSTESS_TYPING_SPEED = 40f;
 
         /// <summary>Duration of Mamie banner slide-in animation (seconds).</summary>
         public const float BANNER_SLIDE_IN_DURATION = 0.3f;

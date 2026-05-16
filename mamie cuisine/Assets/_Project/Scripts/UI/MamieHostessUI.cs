@@ -916,13 +916,14 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Post-typing reading dwell — proportional to text length, tightly capped.
-        /// The actual time the screen is visible is roughly typingDuration + this.
-        /// Users can tap anywhere or the skip button to dismiss earlier.
+        /// Calculates auto-skip duration based on text length.
+        /// Minimum HOSTESS_SCREEN_DURATION, adds time for longer dialogues.
         /// </summary>
-        private static float CalculatePostTypingDwell(int textLength)
+        private static float CalculateAutoSkipDuration(int textLength)
         {
-            return Mathf.Clamp(textLength / 35f, 0.8f, 2.2f);
+            // ~15 chars/second reading speed for casual players + 2s buffer
+            float readingTime = textLength / 15f + 2f;
+            return Mathf.Max(GameConstants.HOSTESS_SCREEN_DURATION, readingTime);
         }
 
         private void OnScreenTapped()
@@ -1093,16 +1094,13 @@ namespace MamieCuisine.UI
         }
 
         /// <summary>
-        /// Auto-skip waits for typing to finish, then a brief reading dwell.
-        /// Uses unscaled time so it works even when Time.timeScale is modified.
+        /// Auto-skips the hostess screen after a duration based on text length.
+        /// Uses WaitForSecondsRealtime so it works even when timeScale is modified.
         /// </summary>
         private IEnumerator AutoSkipAfterDelay(int textLength)
         {
-            // Wait until typing completes (or until tap-skip ends typing early)
-            while (_isTyping)
-                yield return null;
-
-            yield return new WaitForSecondsRealtime(CalculatePostTypingDwell(textLength));
+            float duration = CalculateAutoSkipDuration(textLength);
+            yield return new WaitForSecondsRealtime(duration);
             CompleteScreen();
         }
 

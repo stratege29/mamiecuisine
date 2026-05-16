@@ -156,7 +156,8 @@
       "Bash(awk '/^CanvasGroup:/{found=1; gameObjId=\"\"} /^---/ && found {found=0} /m_GameObject:/ && found {gameObjId=$0} /m_Alpha:/ && found {print gameObjId, $0}' \"mamie cuisine/Assets/Scenes/Gameplay.unity\")",
       "Bash(awk 'NR>=32260 && NR<=32295' \"mamie cuisine/Assets/Scenes/Gameplay.unity\")",
       "Bash(awk '/^[[:space:]]*\\\\{/{depth++} /^[[:space:]]*\\\\}/{depth--} END{print \"final depth:\", depth}' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Scripts/UI/MamieHostessUI.cs\")",
-      "Bash(sort -t: -k2 -n -r)"
+      "Bash(sort -t: -k2 -n -r)",
+      "Bash(xargs -I {} bash -c 'basename \"{}\" | grep -iE \"mamie|hostess|grandmother|loading|goute\"')"
     ],
     "additionalDirectories": [
       "/private/tmp",
