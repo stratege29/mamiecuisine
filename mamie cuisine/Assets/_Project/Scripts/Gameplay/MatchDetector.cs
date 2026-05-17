@@ -193,7 +193,10 @@ namespace MamieCuisine.Gameplay
         /// Otherwise, only dirty rows/columns are re-scanned.
         ///
         /// IMPORTANT: The returned list is owned by MatchDetector. Do NOT cache
-        /// the reference across frames. Copy what you need before the next call.
+        /// the reference across frames or across coroutine yields — the next
+        /// FindAllMatches call clears this list and returns Match objects to the
+        /// pool, which would crash callers iterating a stale reference.
+        /// If you need a long-lived snapshot use <see cref="CopyAllMatches"/>.
         /// </summary>
         public static List<Match> FindAllMatches(GridData grid)
         {
@@ -230,6 +233,33 @@ namespace MamieCuisine.Gameplay
             _cacheValid = true;
 
             return _cachedMatches;
+        }
+
+        /// <summary>
+        /// Snapshots the current matches into <paramref name="dest"/> so the caller can
+        /// hold the result across yields/frames safely. The destination list is
+        /// cleared then refilled with shallow copies of each pooled Match.
+        ///
+        /// Use this instead of caching the <see cref="FindAllMatches"/> return value.
+        /// </summary>
+        public static void CopyAllMatches(GridData grid, List<Match> dest)
+        {
+            if (dest == null) return;
+            dest.Clear();
+            var live = FindAllMatches(grid);
+            for (int i = 0; i < live.Count; i++)
+            {
+                var src = live[i];
+                var copy = new Match
+                {
+                    Type = src.Type,
+                    SpecialTilePosition = src.SpecialTilePosition,
+                    IsHorizontal = src.IsHorizontal,
+                    IsVertical = src.IsVertical
+                };
+                copy.Tiles.AddRange(src.Tiles);
+                dest.Add(copy);
+            }
         }
 
         /// <summary>

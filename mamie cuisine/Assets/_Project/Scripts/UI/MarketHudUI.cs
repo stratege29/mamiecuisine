@@ -294,18 +294,14 @@ namespace MamieCuisine.UI
                 return;
             }
 
-            // Centered bar below header + safe area
-            float topOffset = 90f + _safeAreaTopInset;
-
-            Debug.Log($"[BUG][MarketHudUI] SetupBasketTopBar BEFORE: pos.y={rect.anchoredPosition.y:F1} topOffset={topOffset:F1} safeAreaTop={_safeAreaTopInset:F1} frame={Time.frameCount}");
+            // BasketUI lives inside the SafeArea container — SafeAreaHandler on that parent
+            // already accounts for the notch. Position the basket directly below the 90px
+            // header (no extra safeTop offset, otherwise the inset is double-applied on iOS).
             rect.anchorMin        = new Vector2(0.03f, 1f);
             rect.anchorMax        = new Vector2(0.97f, 1f);
             rect.pivot            = new Vector2(0.5f, 1f);
-            rect.anchoredPosition = new Vector2(0f, -topOffset);
+            rect.anchoredPosition = new Vector2(0f, -90f);
             rect.sizeDelta        = new Vector2(0f, 140f);
-            Debug.Log($"[BUG][MarketHudUI] SetupBasketTopBar AFTER:  pos.y={rect.anchoredPosition.y:F1} frame={Time.frameCount}");
-
-            Debug.Log($"[MarketHudUI] Basket bar positioned: top={topOffset}px");
         }
 
         /// <summary>

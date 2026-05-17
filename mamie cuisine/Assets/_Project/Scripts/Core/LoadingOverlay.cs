@@ -184,6 +184,7 @@ namespace MamieCuisine.Core
                 SceneLoader.Instance.OnSceneLoadComplete -= OnSceneLoadComplete;
             }
 
+            StopContentAnimations();
             KillContentTweens();
         }
 
@@ -588,7 +589,7 @@ namespace MamieCuisine.Core
         // even though async loading reports progress in jumps.
         private IEnumerator ProgressLerpCoroutine()
         {
-            while (true)
+            while (this != null && gameObject != null)
             {
                 if (_progressFillImage != null)
                 {
@@ -600,6 +601,7 @@ namespace MamieCuisine.Core
                 }
                 yield return null;
             }
+            _animationLoopCoroutine = null;
         }
 
         #endregion

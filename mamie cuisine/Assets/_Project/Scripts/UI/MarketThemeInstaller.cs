@@ -37,7 +37,6 @@ namespace MamieCuisine.UI
 
         private void Start()
         {
-            Debug.Log($"[BUG][MarketThemeInstaller] Start fired. frame={Time.frameCount} alreadyApplied={_themeApplied} GO={name}");
             if (_themeApplied) return;
             _themeApplied = true;
 
@@ -396,10 +395,9 @@ namespace MamieCuisine.UI
             // Only apply if there's meaningful safe area inset
             if (topInset < 2f && leftInset < 2f && rightInset < 2f) return;
 
-            // Push headerBar down from top by safe area inset
-            var pos = headerRect.anchoredPosition;
-            pos.y = -topInset;
-            headerRect.anchoredPosition = pos;
+            // The parent SafeArea container already pushes the header down by the notch height
+            // via SafeAreaHandler — do NOT add a second -topInset offset here. Only handle the
+            // horizontal padding so the header content clears rounded corners / camera bumps.
 
             // Add horizontal padding via LayoutGroup or direct offset
             var hlg = headerRect.GetComponent<HorizontalLayoutGroup>();
@@ -530,18 +528,14 @@ namespace MamieCuisine.UI
 
             if (_basketBarRect != null)
             {
-                float safeTop = ComputeSafeAreaTopInset();
-
-                Debug.Log($"[BUG][MarketThemeInstaller] ApplyBasketBar BEFORE: pos.y={_basketBarRect.anchoredPosition.y:F1} safeTop={safeTop:F1} frame={Time.frameCount}");
-                // Position the basket bar below the header, full width with margins
+                // The parent SafeArea container already accounts for the notch via SafeAreaHandler.
+                // Position the basket directly below the 90px header — adding safeTop here would
+                // double-apply the inset and push the basket far below the header on iOS.
                 _basketBarRect.anchorMin = new Vector2(0.03f, 1f);
                 _basketBarRect.anchorMax = new Vector2(0.97f, 1f);
                 _basketBarRect.pivot = new Vector2(0.5f, 1f);
-                _basketBarRect.anchoredPosition = new Vector2(0f, -90f - safeTop);
-                // Height must be >= 9-slice border sum (top 120 + bottom 120 at sprite PPU)
-                // At canvas scale, ~140px is the sweet spot
+                _basketBarRect.anchoredPosition = new Vector2(0f, -90f);
                 _basketBarRect.sizeDelta = new Vector2(0f, 140f);
-                Debug.Log($"[BUG][MarketThemeInstaller] ApplyBasketBar AFTER:  pos.y={_basketBarRect.anchoredPosition.y:F1} frame={Time.frameCount}");
             }
 
             // Basket panel sprite is now WYSIWYG — assign it directly on the Image

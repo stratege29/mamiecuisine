@@ -38,7 +38,6 @@ namespace MamieCuisine.UI
 
         private void Start()
         {
-            Debug.Log($"[BUG][KitchenThemeInstaller] Start fired. frame={Time.frameCount} alreadyApplied={_themeApplied} GO={name}");
             if (_themeApplied) return;
             _themeApplied = true;
 
@@ -201,14 +200,11 @@ namespace MamieCuisine.UI
 
             ComputeSafeAreaInsets(out float topInset, out float leftInset, out float rightInset);
 
-            Debug.Log($"[BUG][KitchenThemeInstaller] ApplyHeaderSafeArea BEFORE: pos.y={headerRect.anchoredPosition.y:F1} topInset={topInset:F1} frame={Time.frameCount}");
             if (topInset < 2f && leftInset < 2f && rightInset < 2f) return;
 
-            // Push header down below notch
-            var pos = headerRect.anchoredPosition;
-            pos.y = -topInset;
-            headerRect.anchoredPosition = pos;
-            Debug.Log($"[BUG][KitchenThemeInstaller] ApplyHeaderSafeArea AFTER:  pos.y={headerRect.anchoredPosition.y:F1} frame={Time.frameCount}");
+            // The parent SafeArea container already pushes the header down by the notch
+            // height via SafeAreaHandler — do NOT subtract topInset again here, otherwise
+            // the inset is double-applied and the header sits well below the safe edge.
 
             // Add horizontal padding
             var hlg = headerRect.GetComponent<HorizontalLayoutGroup>();
@@ -352,19 +348,17 @@ namespace MamieCuisine.UI
 
             var trackerRect = recipeTracker.GetComponent<RectTransform>();
 
-            // Position and size like the market basket bar
+            // Position and size like the market basket bar. RecipeTracker is inside the
+            // SafeArea container so its parent already accounts for the notch — do not
+            // add a second `-safeTop` offset, that pushed the panel far below the header
+            // on iOS notched devices.
             if (trackerRect != null)
             {
-                float safeTop = 0f;
-                ComputeSafeAreaInsets(out safeTop, out _, out _);
-
-                Debug.Log($"[BUG][KitchenThemeInstaller] StyleRecipeTracker BEFORE: pos.y={trackerRect.anchoredPosition.y:F1} safeTop={safeTop:F1} frame={Time.frameCount}");
                 trackerRect.anchorMin = new Vector2(0.05f, 1f);
                 trackerRect.anchorMax = new Vector2(0.95f, 1f);
                 trackerRect.pivot = new Vector2(0.5f, 1f);
-                trackerRect.anchoredPosition = new Vector2(0f, -90f - safeTop);
+                trackerRect.anchoredPosition = new Vector2(0f, -90f);
                 trackerRect.sizeDelta = new Vector2(0f, 200f);
-                Debug.Log($"[BUG][KitchenThemeInstaller] StyleRecipeTracker AFTER:  pos.y={trackerRect.anchoredPosition.y:F1} frame={Time.frameCount}");
             }
 
             // Recipe tracker background sprite is now WYSIWYG — assign it directly

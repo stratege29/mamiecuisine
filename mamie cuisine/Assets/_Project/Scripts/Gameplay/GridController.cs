@@ -227,12 +227,14 @@ namespace MamieCuisine.Gameplay
             _gravitySystem = new GravitySystem(_gridData, _gridView, _poolManager);
             _gravitySystem.NumTileTypes = _numTileTypes;
 
+            // Adjust the camera FIRST so CreateBackground sizes the world-space sprite
+            // for the actual viewport. Otherwise the sprite is scaled to the default
+            // orthographicSize=6 and leaves dark bars at the top/bottom on tall devices.
+            AdjustCamera();
+
             // Background behind grid
             CreateBackground();
             CreateGridOverlay();
-
-            // Adjust camera to fit grid
-            AdjustCamera();
         }
 
         private void CreateBackground()

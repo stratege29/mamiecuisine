@@ -65,16 +65,26 @@ namespace MamieCuisine.Core
             LogDebug("GameManager initialized. State: Boot");
         }
 
+        private bool _eventsSubscribed;
+
         private void OnEnable()
         {
+            // Only the canonical singleton instance subscribes — a duplicate scheduled
+            // for destruction must not route events that the real instance will also
+            // receive, otherwise state callbacks fire twice.
+            if (!HasInstance || Instance != this) return;
+            if (_eventsSubscribed) return;
             GameEvents.Subscribe<GameEvents.PauseStateChangedEvent>(OnPauseStateChanged);
             GameEvents.Subscribe<GameEvents.SceneLoadedEvent>(OnSceneLoaded);
+            _eventsSubscribed = true;
         }
 
         private void OnDisable()
         {
+            if (!_eventsSubscribed) return;
             GameEvents.Unsubscribe<GameEvents.PauseStateChangedEvent>(OnPauseStateChanged);
             GameEvents.Unsubscribe<GameEvents.SceneLoadedEvent>(OnSceneLoaded);
+            _eventsSubscribed = false;
         }
 
         #endregion

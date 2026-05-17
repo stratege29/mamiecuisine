@@ -121,6 +121,12 @@ namespace MamieCuisine.UI
 
         private void OnDestroy()
         {
+            _recapVisible = false;
+
+            // Stop every coroutine started by this component so they don't try to
+            // touch destroyed Unity objects after a scene unload.
+            StopAllCoroutines();
+
             KillSequence();
 
             if (_continueButton != null)
@@ -836,12 +842,32 @@ namespace MamieCuisine.UI
             if (_masterSequence != null && _masterSequence.IsActive())
             {
                 _masterSequence.Kill();
-                _masterSequence = null;
             }
+            _masterSequence = null;
+
+            // Kill the canvas-group fade tween created by AnimateOut so its OnComplete
+            // doesn't fire on a destroyed CanvasGroup.
+            if (_rootCanvasGroup != null) DOTween.Kill(_rootCanvasGroup);
 
             if (_panelRect != null) _panelRect.DOKill();
             if (_titleRect != null) _titleRect.DOKill();
-            if (_continueButtonRect != null) TweenPresets.StopPulse(_continueButtonRect);
+            if (_continueButtonRect != null)
+            {
+                TweenPresets.StopPulse(_continueButtonRect);
+                _continueButtonRect.DOKill();
+            }
+            if (_reasonText != null) _reasonText.transform.DOKill();
+            if (_totalRect != null) _totalRect.DOKill();
+
+            // Kill any per-row tweens still alive on spawned items (count lerp, scale pop).
+            for (int i = 0; i < _spawnedItems.Count; i++)
+            {
+                var item = _spawnedItems[i];
+                if (item == null) continue;
+                item.transform.DOKill();
+                var rect = item.transform as RectTransform;
+                if (rect != null) rect.DOKill();
+            }
         }
 
         private void AnimateOut()
@@ -906,10 +932,14 @@ namespace MamieCuisine.UI
             {
                 Debug.Log("[MarketRecapUI] Found MarketGameManager, invoking OnRecapContinueClicked...");
                 AnimateOut();
-                // Delay the callback slightly so the fade-out is visible
+                // Delay the callback slightly so the fade-out is visible.
+                // Capture marketManager and re-check it in the callback — the scene
+                // can unload during the 0.25s delay on slow devices.
+                var capturedManager = marketManager;
                 DOVirtual.DelayedCall(0.25f, () =>
                 {
-                    marketManager.OnRecapContinueClicked?.Invoke();
+                    if (capturedManager != null)
+                        capturedManager.OnRecapContinueClicked?.Invoke();
                 }).SetUpdate(true);
             }
             else

@@ -184,11 +184,25 @@ namespace MamieCuisine.Gameplay
             if (TileTypeHelper.IsCaisse(type))
             {
                 var caisseSprite = GetCaisseSprite();
-                view.SetSprite(caisseSprite);
-                view.SetColor(Color.white);
-                float caisseSize = Mathf.Max(caisseSprite.bounds.size.x, caisseSprite.bounds.size.y);
-                float caisseScale = (_cellSize * GameConstants.TILE_SPRITE_FILL_FACTOR) / caisseSize;
-                view.SetScale(caisseScale);
+                if (caisseSprite != null)
+                {
+                    view.SetSprite(caisseSprite);
+                    view.SetColor(Color.white);
+                    float caisseSize = Mathf.Max(caisseSprite.bounds.size.x, caisseSprite.bounds.size.y);
+                    if (caisseSize > 0f)
+                    {
+                        float caisseScale = (_cellSize * GameConstants.TILE_SPRITE_FILL_FACTOR) / caisseSize;
+                        view.SetScale(caisseScale);
+                    }
+                }
+                else
+                {
+                    // Sprite load + fallback both failed (e.g. OOM on budget Android).
+                    // Don't crash — fall back to the colored-square rendering path.
+                    view.SetSprite(null);
+                    view.SetColor(TileTypeHelper.GetColorForType(type));
+                    view.SetScale((_cellSize * GameConstants.TILE_SPRITE_FILL_FACTOR) / 1f);
+                }
                 ApplyBackgroundColor(view, type);
                 return;
             }
@@ -247,17 +261,27 @@ namespace MamieCuisine.Gameplay
             _caisseSprite = Resources.Load<Sprite>("MarketTheme/Caisse_Wood");
             if (_caisseSprite != null) return _caisseSprite;
 
-            // Fallback: simple brown square
-            const int size = 64;
-            var tex = new Texture2D(size, size);
-            var pixels = new Color[size * size];
-            var brown = new Color(0.45f, 0.30f, 0.15f, 1f);
-            for (int i = 0; i < pixels.Length; i++)
-                pixels[i] = brown;
-            tex.SetPixels(pixels);
-            tex.Apply();
-            _caisseSprite = Sprite.Create(tex, new Rect(0, 0, size, size), Vector2.one * 0.5f, size);
-            _caisseSprite.name = "CaisseFallback";
+            // Fallback: simple brown square.
+            // Wrap in try/catch — Texture2D/Sprite.Create can throw on OOM on
+            // budget Android devices; callers must tolerate a null return.
+            try
+            {
+                const int size = 64;
+                var tex = new Texture2D(size, size);
+                var pixels = new Color[size * size];
+                var brown = new Color(0.45f, 0.30f, 0.15f, 1f);
+                for (int i = 0; i < pixels.Length; i++)
+                    pixels[i] = brown;
+                tex.SetPixels(pixels);
+                tex.Apply();
+                _caisseSprite = Sprite.Create(tex, new Rect(0, 0, size, size), Vector2.one * 0.5f, size);
+                _caisseSprite.name = "CaisseFallback";
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"[GridView] Failed to allocate Caisse fallback sprite: {e.Message}");
+                _caisseSprite = null;
+            }
             return _caisseSprite;
         }
 

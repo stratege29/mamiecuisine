@@ -27,6 +27,8 @@ namespace MamieCuisine.Core
         private bool _autoActivateScene = false;
 
         private bool _isLoading;
+        private string _currentLoadingScene;
+        private Action _pendingCompletionCallbacks;
         private float _currentProgress;
         private AsyncOperation _currentOperation;
 
@@ -44,6 +46,12 @@ namespace MamieCuisine.Core
         /// True if a scene is currently being loaded.
         /// </summary>
         public bool IsLoading => _isLoading;
+
+        /// <summary>
+        /// Name of the scene currently being loaded, or null if no load is in flight.
+        /// UI can compare against this to detect duplicate-tap requests.
+        /// </summary>
+        public string CurrentLoadingScene => _currentLoadingScene;
 
         /// <summary>
         /// Current loading progress (0.0 to 1.0).
@@ -75,23 +83,38 @@ namespace MamieCuisine.Core
 
         /// <summary>
         /// Loads a scene asynchronously, replacing the current scene.
+        /// Returns true if the request was accepted, false if rejected (because a
+        /// different scene is already loading). When the SAME scene is re-requested
+        /// mid-load (e.g. a UI button tapped twice), the new callback is chained
+        /// onto the in-flight load and true is returned.
         /// </summary>
         /// <param name="sceneName">Name of the scene to load (must be in Build Settings).</param>
         /// <param name="onComplete">Optional callback when loading finishes.</param>
-        public void LoadScene(string sceneName, Action onComplete = null)
+        public bool LoadScene(string sceneName, Action onComplete = null)
         {
             if (_isLoading)
             {
-                Debug.LogWarning($"[SceneLoader] Cannot load '{sceneName}': another scene is already loading.");
-                return;
+                // Same scene already loading — chain the callback so the second
+                // tap still gets notified instead of being silently dropped.
+                if (_currentLoadingScene == sceneName)
+                {
+                    if (onComplete != null) _pendingCompletionCallbacks += onComplete;
+                    Debug.Log($"[SceneLoader] Already loading '{sceneName}'; chained additional onComplete callback.");
+                    return true;
+                }
+
+                Debug.LogWarning($"[SceneLoader] Cannot load '{sceneName}': '{_currentLoadingScene}' is already loading.");
+                return false;
             }
+
+            _currentLoadingScene = sceneName;
 
             // Fast-path: if this scene was preloaded, activate it instead of
             // restarting the load from scratch.
             if (_preloadedSceneName == sceneName && _preloadOperation != null)
             {
                 StartCoroutine(ActivatePreloadedSceneCoroutine(sceneName, onComplete));
-                return;
+                return true;
             }
 
             // Different scene requested while a preload is pending — flush
@@ -107,6 +130,7 @@ namespace MamieCuisine.Core
             }
 
             StartCoroutine(LoadSceneCoroutine(sceneName, LoadSceneMode.Single, onComplete));
+            return true;
         }
 
         /// <summary>
@@ -239,6 +263,8 @@ namespace MamieCuisine.Core
             {
                 Debug.LogError($"[SceneLoader] Failed to load scene '{sceneName}'. Is it added to Build Settings?");
                 _isLoading = false;
+                _currentLoadingScene = null;
+                _pendingCompletionCallbacks = null;
                 yield break;
             }
 
@@ -269,10 +295,13 @@ namespace MamieCuisine.Core
                     // Wait for the LoadingOverlay to be fully opaque before activating.
                     // This prevents the "flash" where the new scene is briefly visible
                     // behind a still-fading overlay.
-                    if (LoadingOverlay.Instance != null)
+                    // Re-check Instance on every iteration — it can be destroyed mid-fade.
+                    float overlayWaitDeadline = Time.unscaledTime + 2f;
+                    while (LoadingOverlay.Instance != null
+                           && !LoadingOverlay.Instance.IsFullyVisible
+                           && Time.unscaledTime < overlayWaitDeadline)
                     {
-                        while (!LoadingOverlay.Instance.IsFullyVisible)
-                            yield return null;
+                        yield return null;
                     }
 
                     // Now activate the scene
@@ -307,10 +336,18 @@ namespace MamieCuisine.Core
             OnSceneLoadComplete?.Invoke(sceneName);
 
             _isLoading = false;
+            _currentLoadingScene = null;
             _currentOperation = null;
 
             // Invoke completion callback
             onComplete?.Invoke();
+
+            // Fire any callbacks that piggy-backed onto this in-flight load
+            // (e.g. a duplicate LoadScene call for the same scene). Snapshot
+            // and clear first so a callback can safely enqueue another load.
+            var chained = _pendingCompletionCallbacks;
+            _pendingCompletionCallbacks = null;
+            chained?.Invoke();
         }
 
         private IEnumerator PreloadSceneCoroutine(string sceneName)
@@ -385,9 +422,14 @@ namespace MamieCuisine.Core
             OnSceneLoadComplete?.Invoke(sceneName);
 
             _isLoading = false;
+            _currentLoadingScene = null;
             _currentOperation = null;
 
             onComplete?.Invoke();
+
+            var chained = _pendingCompletionCallbacks;
+            _pendingCompletionCallbacks = null;
+            chained?.Invoke();
         }
 
         private IEnumerator UnloadSceneCoroutine(string sceneName, Action onComplete)

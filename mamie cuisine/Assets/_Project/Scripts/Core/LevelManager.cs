@@ -63,7 +63,12 @@ namespace MamieCuisine.Core
             }
             else
             {
-                level = _progressData.highestUnlockedLevel;
+                if (_progressData == null)
+                {
+                    Debug.LogWarning("[LevelManager] ConsumeSelectedLevel called before LoadProgress; defaulting to level 1.");
+                    LoadProgress();
+                }
+                level = _progressData != null ? _progressData.highestUnlockedLevel : 1;
             }
             return level;
         }
@@ -259,12 +264,25 @@ namespace MamieCuisine.Core
             if (PlayerPrefs.HasKey(PROGRESS_KEY))
             {
                 string json = PlayerPrefs.GetString(PROGRESS_KEY);
-                _progressData = JsonUtility.FromJson<LevelProgressData>(json);
+
+                // Wrap deserialization in try/catch — a corrupted PlayerPrefs payload
+                // (e.g. app killed mid-save on Android) would otherwise crash on startup.
+                try
+                {
+                    _progressData = JsonUtility.FromJson<LevelProgressData>(json);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError($"[LevelManager] Exception deserializing progress data: {e.Message}. Resetting to defaults.");
+                    _progressData = null;
+                }
 
                 if (_progressData == null)
                 {
                     Debug.LogWarning("[LevelManager] Failed to deserialize progress data. Creating fresh data.");
                     _progressData = new LevelProgressData();
+                    // Best-effort: clear the corrupted key so we don't keep trying to read it.
+                    PlayerPrefs.DeleteKey(PROGRESS_KEY);
                 }
                 else
                 {

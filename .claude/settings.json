@@ -157,7 +157,9 @@
       "Bash(awk 'NR>=32260 && NR<=32295' \"mamie cuisine/Assets/Scenes/Gameplay.unity\")",
       "Bash(awk '/^[[:space:]]*\\\\{/{depth++} /^[[:space:]]*\\\\}/{depth--} END{print \"final depth:\", depth}' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/Assets/_Project/Scripts/UI/MamieHostessUI.cs\")",
       "Bash(sort -t: -k2 -n -r)",
-      "Bash(xargs -I {} bash -c 'basename \"{}\" | grep -iE \"mamie|hostess|grandmother|loading|goute\"')"
+      "Bash(xargs -I {} bash -c 'basename \"{}\" | grep -iE \"mamie|hostess|grandmother|loading|goute\"')",
+      "Bash(pod --version)",
+      "Bash(awk '/m_SubKind: App Store/,/m_Width: 1024/' \"/Users/arnaudkossea/development/Mamie cuisine/mamie cuisine/ProjectSettings/ProjectSettings.asset\")"
     ],
     "additionalDirectories": [
       "/private/tmp",

@@ -149,7 +149,6 @@ namespace MamieCuisine.UI
 
         public void Show()
         {
-            Debug.Log($"[BUG][KitchenHudUI] Show() called. wasVisible={_isVisible} frame={Time.frameCount}");
             if (_isVisible) return;
             _isVisible = true;
 
