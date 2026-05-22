@@ -702,8 +702,6 @@ namespace MamieCuisine.Gameplay
 
         #region Grid Operations
 
-        private const float KITCHEN_HIGHLIGHT_DURATION = 0.18f;
-
         private IEnumerator DestroyPositions(HashSet<Vector2Int> positions)
         {
             if (positions.Count == 0) yield break;
@@ -714,8 +712,7 @@ namespace MamieCuisine.Gameplay
             bool hasAnimations = false;
             var viewsToRelease = new List<TileView>();
 
-            // --- Phase 1: Pre-destroy highlight glow (same as market) ---
-            bool hasHighlight = false;
+            // --- JuiceBurst — single-phase Royal-Match-style destruction ---
             foreach (var pos in positions)
             {
                 if (!gridData.IsValidPosition(pos)) continue;
@@ -725,27 +722,10 @@ namespace MamieCuisine.Gameplay
 
                 tile.IsMatched = true;
 
-                var hlView = gridView.GetTileViewAt(pos);
-                if (hlView != null)
-                {
-                    hlView.AnimateMatchHighlight(KITCHEN_HIGHLIGHT_DURATION);
-                    hasHighlight = true;
-                }
-            }
-            if (hasHighlight)
-            {
-                yield return new WaitForSeconds(KITCHEN_HIGHLIGHT_DURATION);
-            }
-
-            // --- Phase 2: Animate destruction ---
-            foreach (var pos in positions)
-            {
-                if (!gridData.IsValidPosition(pos)) continue;
-
                 var view = gridView.GetTileViewAt(pos);
                 if (view != null)
                 {
-                    view.AnimateDestroy(GameConstants.MATCH_DISAPPEAR_DURATION);
+                    view.AnimateMatchBurst(GameConstants.MATCH_BURST_DURATION);
                     hasAnimations = true;
 
                     gridData.ClearTile(pos.x, pos.y);
@@ -760,7 +740,7 @@ namespace MamieCuisine.Gameplay
 
             if (hasAnimations)
             {
-                yield return new WaitForSeconds(GameConstants.MATCH_DISAPPEAR_DURATION);
+                yield return new WaitForSeconds(GameConstants.MATCH_BURST_DURATION);
             }
 
             // Return views to pool AFTER animation completes

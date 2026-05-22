@@ -72,6 +72,14 @@ namespace MamieCuisine.Gameplay
         [Header("Initialization")]
         [SerializeField] private bool _autoInitialize = true;
 
+        [Header("Start Countdown")]
+        [Tooltip("Plays a 3-2-1-Prépare! intro before fire starts and input unlocks.")]
+        [SerializeField] private bool _showStartCountdown = true;
+        [Tooltip("Seconds each countdown beat (3, 2, 1) stays on screen.")]
+        [SerializeField] private float _countdownBeatDuration = 0.6f;
+        [Tooltip("Seconds the final 'PRÉPARE!' beat stays on screen before play starts.")]
+        [SerializeField] private float _countdownFinalDuration = 0.7f;
+
         [Header("UI (optional)")]
         [SerializeField] private GameObject _recipeTrackerUIObject;
         [SerializeField] private GameObject _activeBonusUIObject;
@@ -510,8 +518,53 @@ namespace MamieCuisine.Gameplay
 
         private void StartKitchen()
         {
+            if (_showStartCountdown)
+            {
+                // Lock the grid so the player can't swap during the 3-2-1 intro.
+                // BeginKitchenPlay() unlocks once the countdown finishes.
+                if (_gridController != null) _gridController.LockInput();
+                StartCoroutine(StartCountdownThenBegin());
+            }
+            else
+            {
+                BeginKitchenPlay();
+            }
+        }
+
+        private IEnumerator StartCountdownThenBegin()
+        {
+            // Use realtime so the countdown is unaffected by any lingering
+            // timeScale (e.g. slow-mo cleanup after a celebration).
+            float beat  = Mathf.Max(0.05f, _countdownBeatDuration);
+            float final = Mathf.Max(0.05f, _countdownFinalDuration);
+
+            GameEvents.Publish(new GameEvents.KitchenStartCountdownEvent { Step = "3" });
+            yield return new WaitForSecondsRealtime(beat);
+
+            GameEvents.Publish(new GameEvents.KitchenStartCountdownEvent { Step = "2" });
+            yield return new WaitForSecondsRealtime(beat);
+
+            GameEvents.Publish(new GameEvents.KitchenStartCountdownEvent { Step = "1" });
+            yield return new WaitForSecondsRealtime(beat);
+
+            GameEvents.Publish(new GameEvents.KitchenStartCountdownEvent { Step = "PRÉPARE!", IsFinal = true });
+            yield return new WaitForSecondsRealtime(final);
+
+            // Empty payload tells the UI to fade out.
+            GameEvents.Publish(new GameEvents.KitchenStartCountdownEvent { Step = string.Empty });
+
+            BeginKitchenPlay();
+        }
+
+        private void BeginKitchenPlay()
+        {
             _isKitchenActive = true;
             _fireGauge.StartFire();
+
+            // Mirror the cascade-aware unlock used elsewhere: only release input
+            // if no cascade is in flight (defensive — at this point there isn't).
+            if (_gridController != null && !_isProcessingCascade)
+                _gridController.UnlockInput();
 
             Debug.Log("[KitchenGameManager] Kitchen started!");
 
@@ -936,8 +989,6 @@ namespace MamieCuisine.Gameplay
 
         #region Grid Operations
 
-        private const float KITCHEN_HIGHLIGHT_DURATION = 0.18f;
-
         private IEnumerator DestroyPositions(HashSet<Vector2Int> positions)
         {
             if (positions.Count == 0) yield break;
@@ -948,8 +999,7 @@ namespace MamieCuisine.Gameplay
             bool hasAnimations = false;
             var viewsToRelease = new List<TileView>();
 
-            // --- Phase 1: Pre-destroy highlight glow (same as market) ---
-            bool hasHighlight = false;
+            // --- JuiceBurst — single-phase Royal-Match-style destruction ---
             foreach (var pos in positions)
             {
                 if (!gridData.IsValidPosition(pos)) continue;
@@ -959,27 +1009,10 @@ namespace MamieCuisine.Gameplay
 
                 tile.IsMatched = true;
 
-                var hlView = gridView.GetTileViewAt(pos);
-                if (hlView != null)
-                {
-                    hlView.AnimateMatchHighlight(KITCHEN_HIGHLIGHT_DURATION);
-                    hasHighlight = true;
-                }
-            }
-            if (hasHighlight)
-            {
-                yield return new WaitForSeconds(KITCHEN_HIGHLIGHT_DURATION);
-            }
-
-            // --- Phase 2: Animate destruction ---
-            foreach (var pos in positions)
-            {
-                if (!gridData.IsValidPosition(pos)) continue;
-
                 var view = gridView.GetTileViewAt(pos);
                 if (view != null)
                 {
-                    view.AnimateDestroy(GameConstants.MATCH_DISAPPEAR_DURATION);
+                    view.AnimateMatchBurst(GameConstants.MATCH_BURST_DURATION);
                     hasAnimations = true;
 
                     gridData.ClearTile(pos.x, pos.y);
@@ -994,7 +1027,7 @@ namespace MamieCuisine.Gameplay
 
             if (hasAnimations)
             {
-                yield return new WaitForSeconds(GameConstants.MATCH_DISAPPEAR_DURATION);
+                yield return new WaitForSeconds(GameConstants.MATCH_BURST_DURATION);
             }
 
             // Return views to pool AFTER animation completes
@@ -1634,34 +1667,54 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Plays a slow-motion celebration when the last dish is produced,
-        /// then ends the kitchen phase. Uses unscaled time so the delay
-        /// is felt in real seconds regardless of timeScale.
+        /// Cinematic celebration when the last dish is produced. Two-phase pacing:
+        ///
+        /// Phase 1 (normal speed, ~1s real): The last recipe match's Plongeon
+        ///   Royal animation plays at full speed — ingredients fly to the marmite,
+        ///   marmite punches at the impact. Just like any other dish.
+        ///
+        /// Phase 2 (slow-mo 0.5×, ~1.5s real ≈ 0.75s perceived): The
+        ///   <see cref="GameEvents.DishTargetCelebrationEvent"/> fires now,
+        ///   triggering <c>DishRevealTransition</c> which makes the finished dish
+        ///   sprite emerge from the marmite + a "VICTOIRE !" text. Slow-mo makes
+        ///   this moment cinematic.
+        ///
+        /// Both phases use unscaled time so the durations are real-second budgets.
         /// </summary>
         private IEnumerator PlayLastDishCelebration()
         {
-            // Slow motion
+            // ── Phase 1: Normal speed — let the Plongeon Royal finish naturally ──
+            float t1 = 0f;
+            while (t1 < GameConstants.LAST_DISH_NORMAL_PHASE_DURATION)
+            {
+                t1 += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            // ── Phase 2: Slow-mo + dish reveal ──
             Time.timeScale = GameConstants.LAST_DISH_SLOW_MOTION_SCALE;
 
-            // Publish celebration event for UI/VFX subscribers
+            // Publish celebration event NOW — DishRevealTransition reacts to this
+            // by emerging the finished dish from the marmite. The Plongeon Royal
+            // has just impacted (or is finishing its impact), so the dish appears
+            // right after the ingredients land — clean narrative order.
             GameEvents.Publish(new GameEvents.DishTargetCelebrationEvent
             {
                 DishName = _dishName,
                 FinalScore = _scoringManager?.TotalScore ?? 0
             });
 
-            // Wait in real seconds (unscaled) so the player feels the slow-mo
-            float elapsed = 0f;
-            while (elapsed < GameConstants.LAST_DISH_SLOW_MOTION_DURATION)
+            float t2 = 0f;
+            while (t2 < GameConstants.LAST_DISH_SLOW_MOTION_DURATION)
             {
-                elapsed += Time.unscaledDeltaTime;
+                t2 += Time.unscaledDeltaTime;
                 yield return null;
             }
 
             // Restore normal time before ending
             Time.timeScale = 1f;
 
-            // End the kitchen
+            // End the kitchen → publishes StageEndedEvent → victory screen flow
             EndKitchen(KitchenEndReason.DishTargetReached);
         }
 

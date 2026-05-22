@@ -214,7 +214,10 @@ namespace MamieCuisine.UI
 
         public RectTransform GetIngredientIconTransform(string ingredientName)
         {
-            if (!_ingredientRows.TryGetValue(ingredientName, out var row)) return null;
+            // _ingredientRows may be null if Awake hasn't run yet
+            // (e.g. IngredientFlyAnimator cached an inactive BasketUI duplicate).
+            if (_ingredientRows == null || !_ingredientRows.TryGetValue(ingredientName, out var row))
+                return null;
             return row.IconImage?.rectTransform;
         }
 

@@ -62,8 +62,8 @@ namespace MamieCuisine.UI
         [Header("Tile Card")]
         [Tooltip("Rounded rectangle background for each tile.")]
         public Sprite tileCardSprite;
-        public Color tileCardColor = new Color(1f, 0.98f, 0.93f, 1f);
-        public float tileCardAlpha = 0.9f;
+        public Color tileCardColor = new Color(0.05f, 0.05f, 0.05f, 1f);
+        public float tileCardAlpha = 1f;
 
         [Header("Grid Board Background")]
         [Tooltip("Background fill inside the grid frame.")]

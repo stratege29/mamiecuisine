@@ -35,10 +35,16 @@ namespace MamieCuisine.UI
         {
             _mainCamera = Camera.main;
 
-            // Auto-find BasketUI if not wired in Inspector (include inactive — BasketUI
-            // may be under MarketSection which starts disabled)
+            // Auto-find BasketUI if not wired in Inspector. Prefer an *active* instance —
+            // FindAnyObjectByType(Include) sometimes returns a dormant duplicate whose
+            // Awake hasn't run, leading to NREs when GetIngredientIconTransform is called.
             if (_basketUI == null)
-                _basketUI = FindAnyObjectByType<BasketUI>(FindObjectsInactive.Include);
+            {
+                var active = FindFirstObjectByType<BasketUI>(FindObjectsInactive.Exclude);
+                _basketUI = active != null
+                    ? active
+                    : FindAnyObjectByType<BasketUI>(FindObjectsInactive.Include);
+            }
 
             InitializePool();
         }

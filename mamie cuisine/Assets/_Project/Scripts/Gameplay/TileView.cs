@@ -1,5 +1,6 @@
 using UnityEngine;
 using DG.Tweening;
+using MamieCuisine.Core;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.Gameplay
@@ -44,6 +45,14 @@ namespace MamieCuisine.Gameplay
         /// <summary>Shortcut to the enum type.</summary>
         public TileType TileType => _tileData?.Type ?? TileType.None;
 
+        /// <summary>Current sprite assigned to the tile (read-only). Used by FX layers
+        /// that need to fly a copy of the actual ingredient sprite (e.g. recipe dish
+        /// production → marmite plunge animation).</summary>
+        public Sprite CurrentSprite => _spriteRenderer != null ? _spriteRenderer.sprite : null;
+
+        /// <summary>Current sprite tint (read-only).</summary>
+        public Color CurrentColor => _spriteRenderer != null ? _spriteRenderer.color : Color.white;
+
         /// <summary>Grid position delegated to the data model.</summary>
         public Vector2Int GridPosition
         {
@@ -79,7 +88,7 @@ namespace MamieCuisine.Gameplay
             _backgroundRenderer.sprite = _customTileBgSprite != null ? _customTileBgSprite : GetTileBgSprite();
             _backgroundRenderer.color = _customTileBgColor.a > 0.01f
                 ? _customTileBgColor
-                : new Color(1f, 0.98f, 0.93f, 0.9f); // Warm cream default
+                : new Color(0.05f, 0.05f, 0.05f, 1f); // Black default
             _backgroundRenderer.sortingOrder = _spriteRenderer.sortingOrder - 1;
         }
 
@@ -91,10 +100,12 @@ namespace MamieCuisine.Gameplay
         public void Initialize(Tile tileData, Color color, float cellSize)
         {
             // Kill any surviving tweens from a previous lifecycle.
-            // Critical: AnimateDestroy's color fade lambda captures _spriteRenderer
+            // Critical: AnimateMatchBurst's color fade lambda captures _spriteRenderer
             // and can fire after re-init if not explicitly killed here.
             KillAllTweens();
             DOTween.Kill(transform, false);
+            // Reset rotation in case a previous burst left the transform spinning mid-anim.
+            transform.rotation = Quaternion.identity;
 
             _tileData = tileData;
             EnsureSprite();
@@ -119,7 +130,7 @@ namespace MamieCuisine.Gameplay
                 // will override for specific types (caisse, special, etc.) after.
                 _backgroundRenderer.color = _customTileBgColor.a > 0.01f
                     ? _customTileBgColor
-                    : new Color(1f, 0.98f, 0.93f, 0.9f);
+                    : new Color(0.05f, 0.05f, 0.05f, 1f);
                 UpdateBackgroundScale(scale);
             }
         }
@@ -211,30 +222,69 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// DOTween destroy: pop scale up then shrink to 0 + fade out + dissolve shader.
-        /// Fire-and-forget: caller can yield WaitForCompletion() or ignore.
+        /// JuiceBurst — the single Royal-Match-style match destruction animation.
+        ///
+        /// Pipeline (over <paramref name="duration"/>, default 180ms):
+        ///   0-17%  Chromatic flash: sprite snaps to pure white (additive feel) +
+        ///          aggressive squash to MATCH_BURST_PEAK_SCALE (1.4×). Triggers
+        ///          MatchBurstFX shockwave ring + spark fan at this position.
+        ///   17-100% Shrink-to-zero with a subtle spin (MATCH_BURST_SPIN_DEGREES)
+        ///          while fading and (if present) dissolving the sprite.
+        ///   The tile background fades on a slightly faster curve so it disappears
+        ///   without leaving a flat square behind.
+        ///
+        /// Replaces the old AnimateMatchHighlight + AnimateDestroy two-phase pipeline.
+        /// Returns the Tween so callers may yield WaitForCompletion() — or simply
+        /// `yield return new WaitForSeconds(duration)` since the burst is
+        /// fire-and-forget and self-cleans.
         /// </summary>
-        public Tween AnimateDestroy(float duration)
+        public Tween AnimateMatchBurst(float duration)
         {
             KillAllTweens();
             transform.localScale = _baseScale;
+            transform.rotation = Quaternion.identity;
+
             SpriteRenderer sr = _spriteRenderer;
-            Color startColor = sr != null ? sr.color : Color.white;
+            Color tileColor = sr != null ? sr.color : Color.white;
+            Color flashColor = Color.white;
+
+            // Per-tile shockwave + sparks — spawned at the start of the burst so
+            // the ring expands as the tile shrinks (peak overlap = max satisfaction).
+            // Published as an event so the VFX layer (Assembly-CSharp) can subscribe
+            // without creating an asmdef circular reference.
+            GameEvents.Publish(new GameEvents.TileBurstEvent
+            {
+                WorldPosition = transform.position,
+                TileColor = tileColor
+            });
+
+            float flashTime  = duration * 0.17f;
+            float squashTime = duration * 0.18f;
+            float shrinkTime = duration - flashTime;
+            float spinAngle  = (Random.value < 0.5f ? -1f : 1f) * GameConstants.MATCH_BURST_SPIN_DEGREES;
+            Vector3 peakScale = _baseScale * GameConstants.MATCH_BURST_PEAK_SCALE;
 
             Sequence seq = DOTween.Sequence();
-            // Quick pop (20% of duration)
-            seq.Append(transform.DOScale(_baseScale * 1.2f, duration * 0.2f).SetEase(Ease.OutQuad));
-            // Shrink + fade + dissolve (80%)
-            seq.Append(transform.DOScale(Vector3.zero, duration * 0.8f).SetEase(Ease.InQuad));
+
+            // ── Phase A: chromatic flash + squash (fast, telegraphs the break) ──
+            seq.Append(transform.DOScale(peakScale, squashTime).SetEase(Ease.OutQuad));
             if (sr != null)
             {
-                seq.Join(DOTween.To(() => sr.color,
-                                    c => sr.color = c,
-                                    new Color(startColor.r, startColor.g, startColor.b, 0f),
-                                    duration * 0.8f)
-                                .SetEase(Ease.InCubic));
+                seq.Join(DOTween.To(() => sr.color, c => sr.color = c, flashColor, flashTime)
+                                .SetEase(Ease.OutQuad));
+            }
 
-                // Animate dissolve shader via MaterialPropertyBlock — no material instance allocation.
+            // ── Phase B: shrink + spin + fade (the satisfying "break") ──
+            seq.Append(transform.DOScale(Vector3.zero, shrinkTime).SetEase(Ease.InBack, 1.4f));
+            seq.Join(transform.DORotate(new Vector3(0f, 0f, spinAngle), shrinkTime, RotateMode.FastBeyond360)
+                              .SetEase(Ease.InQuad));
+
+            if (sr != null)
+            {
+                Color transparent = new Color(flashColor.r, flashColor.g, flashColor.b, 0f);
+                seq.Join(DOTween.To(() => sr.color, c => sr.color = c, transparent, shrinkTime)
+                                .SetEase(Ease.InQuad));
+
                 if (sr.sharedMaterial != null && sr.sharedMaterial.HasProperty(DissolveAmountID))
                 {
                     seq.Join(DOTween.To(
@@ -244,9 +294,21 @@ namespace MamieCuisine.Gameplay
                             _mpb.SetFloat(DissolveAmountID, val);
                             sr.SetPropertyBlock(_mpb);
                         },
-                        1f, duration * 0.8f).SetEase(Ease.InQuad));
+                        1f, shrinkTime).SetEase(Ease.InQuad));
                 }
             }
+
+            // Background fades on a tighter curve so it doesn't outlive the sprite.
+            if (_backgroundRenderer != null)
+            {
+                Color bgStart = _backgroundRenderer.color;
+                Color bgEnd = new Color(bgStart.r, bgStart.g, bgStart.b, 0f);
+                seq.Join(DOTween.To(() => _backgroundRenderer.color,
+                                    c => _backgroundRenderer.color = c,
+                                    bgEnd, shrinkTime * 0.85f)
+                                .SetEase(Ease.InQuad));
+            }
+
             seq.SetAutoKill(true);
             _scaleTween = seq;
             return seq;
@@ -263,52 +325,6 @@ namespace MamieCuisine.Gameplay
                                   .SetEase(Ease.InQuad)
                                   .SetAutoKill(true);
             return _moveTween;
-        }
-
-        /// <summary>
-        /// Pre-destroy match highlight: flashes a bright "glow" on the tile with a
-        /// quick scale pop, then eases back to base state. Designed to read as a
-        /// luminous outline / pre-break telegraph before AnimateDestroy is called.
-        ///
-        /// Fire-and-forget — caller yields a WaitForSeconds(duration) then triggers destroy.
-        /// Only kills the scale tween (position tween is safe, e.g. if a late gravity
-        /// fall is still settling). Restores the original sprite color on completion.
-        /// </summary>
-        public Tween AnimateMatchHighlight(float duration)
-        {
-            _scaleTween?.Kill();
-            if (_spriteRenderer == null) return null;
-
-            SpriteRenderer sr = _spriteRenderer;
-            Color original = sr.color;
-            // Bright flash color: fully saturated white, fully opaque.
-            Color flash = new Color(1f, 1f, 1f, 1f);
-
-            transform.localScale = _baseScale;
-
-            float flashIn    = duration * 0.35f;
-            float hold       = duration * 0.25f;
-            float restore    = duration * 0.40f;
-            Vector3 peakScale = _baseScale * 1.18f;
-
-            Sequence seq = DOTween.Sequence();
-            // Flash to bright white + scale up
-            seq.Append(transform.DOScale(peakScale, flashIn).SetEase(Ease.OutQuad));
-            seq.Join(DOTween.To(() => sr.color, c => sr.color = c, flash, flashIn).SetEase(Ease.OutQuad));
-            // Hold the glow briefly (micropause feel)
-            seq.AppendInterval(hold);
-            // Settle back to base scale + original color (AnimateDestroy will overwrite immediately after)
-            seq.Append(transform.DOScale(_baseScale, restore).SetEase(Ease.InOutSine));
-            seq.Join(DOTween.To(() => sr.color, c => sr.color = c, original, restore).SetEase(Ease.InOutSine));
-
-            seq.OnKill(() =>
-            {
-                if (sr != null) sr.color = original;
-                transform.localScale = _baseScale;
-            });
-            seq.SetAutoKill(true);
-            _scaleTween = seq;
-            return seq;
         }
 
         /// <summary>
@@ -360,7 +376,7 @@ namespace MamieCuisine.Gameplay
                 // don't keep the previous tile's category color (e.g. caisse brown)
                 _backgroundRenderer.color = _customTileBgColor.a > 0.01f
                     ? _customTileBgColor
-                    : new Color(1f, 0.98f, 0.93f, 0.9f);
+                    : new Color(0.05f, 0.05f, 0.05f, 1f);
             }
             if (_spriteRenderer != null)
             {

@@ -817,7 +817,7 @@ namespace MamieCuisine.Gameplay
 
         private IEnumerator DestroyTileViewRoutine(TileView view)
         {
-            var tween = view.AnimateDestroy(MamieCuisine.Utils.GameConstants.MATCH_DISAPPEAR_DURATION);
+            var tween = view.AnimateMatchBurst(MamieCuisine.Utils.GameConstants.MATCH_BURST_DURATION);
             while (tween != null && tween.IsActive()) yield return null;
             _poolManager.ReleaseTile(view);
         }

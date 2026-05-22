@@ -42,8 +42,9 @@ namespace MamieCuisine.Gameplay
         /// Set to 0 to use the default limit.
         /// </summary>
         public int CascadeLoopLimit { get; set; }
-        private const float DESTROY_ANIMATION_DURATION = 0.15f; // Time for matched tiles to "pop"
-        private const float MATCH_HIGHLIGHT_DURATION = 0.18f;   // Glow + micropause before break
+        // JuiceBurst replaces the old highlight + destroy two-phase pipeline.
+        // Total wait used to be 330ms (180 highlight + 150 destroy); now 180ms.
+        private static readonly float BURST_DURATION = GameConstants.MATCH_BURST_DURATION;
 
         /// <summary>
         /// When true, the cascade loop exits at the next iteration.
@@ -410,34 +411,21 @@ namespace MamieCuisine.Gameplay
             // Fire event for collection/scoring systems
             OnTilesDestroyed?.Invoke(matches, cascadeMultiplier);
 
-            // --- Phase 4.5: Pre-destroy glow highlight + micropause ---
-            // Flash a luminous outline/pulse on every matched tile before breaking.
-            // Telegraphs the match to the player and improves game feel.
-            bool hasHighlight = false;
-            foreach (var tile in _allTilesToDestroy)
-            {
-                var hlView = _gridView.GetTileViewAt(tile.GridPosition);
-                if (hlView != null)
-                {
-                    hlView.AnimateMatchHighlight(MATCH_HIGHLIGHT_DURATION);
-                    hasHighlight = true;
-                }
-            }
-            if (hasHighlight)
-            {
-                yield return new WaitForSeconds(MATCH_HIGHLIGHT_DURATION);
-            }
-
-            // --- Phase 5: Animate destruction ---
+            // --- Phase 5: JuiceBurst — single-phase Royal-Match-style destruction ---
+            // Replaces the old highlight + destroy two-phase pipeline. Each tile flashes
+            // chromatic white, squashes to 1.4×, spawns a shockwave ring + spark fan,
+            // then shrinks/spins to zero. Total time: BURST_DURATION (~180ms).
             bool hasAnimations = false;
+            int destroyedCount = 0;
 
             foreach (var tile in _allTilesToDestroy)
             {
                 var view = _gridView.GetTileViewAt(tile.GridPosition);
                 if (view != null)
                 {
-                    view.AnimateDestroy(DESTROY_ANIMATION_DURATION);
+                    view.AnimateMatchBurst(BURST_DURATION);
                     hasAnimations = true;
+                    destroyedCount++;
 
                     _gridData.ClearTile(tile.GridPosition.x, tile.GridPosition.y);
                     _gridView.RemoveTileViewAt(tile.GridPosition);
@@ -458,7 +446,7 @@ namespace MamieCuisine.Gameplay
                 var existingView = _gridView.GetTileViewAt(creation.Position);
                 if (existingView != null)
                 {
-                    existingView.AnimateDestroy(DESTROY_ANIMATION_DURATION);
+                    existingView.AnimateMatchBurst(BURST_DURATION);
                     hasAnimations = true;
 
                     _gridView.RemoveTileViewAt(creation.Position);
@@ -468,10 +456,24 @@ namespace MamieCuisine.Gameplay
                 MatchDetector.MarkDirty(creation.Position);
             }
 
-            // Wait for all destroy animations to complete
+            // Publish screen shake for match-4+ — CameraShake consumes ScreenShakeEvent.
+            // Match-3 gets no shake to avoid camera jitter during long cascades.
+            if (destroyedCount >= 4)
+            {
+                float intensity = destroyedCount >= 5
+                    ? GameConstants.SCREEN_SHAKE_MATCH5
+                    : GameConstants.SCREEN_SHAKE_MATCH4;
+                GameEvents.Publish(new GameEvents.ScreenShakeEvent
+                {
+                    Intensity = intensity,
+                    Duration = GameConstants.SCREEN_SHAKE_MATCH_DURATION
+                });
+            }
+
+            // Wait for the burst animation to complete before applying gravity.
             if (hasAnimations)
             {
-                yield return new WaitForSeconds(DESTROY_ANIMATION_DURATION);
+                yield return new WaitForSeconds(BURST_DURATION);
             }
 
             // Return views to pool after animation completes
@@ -566,7 +568,7 @@ namespace MamieCuisine.Gameplay
                 var view = _gridView.GetTileViewAt(pos);
                 if (view != null)
                 {
-                    view.AnimateDestroy(DESTROY_ANIMATION_DURATION);
+                    view.AnimateMatchBurst(BURST_DURATION);
                     hasAnimations = true;
 
                     _gridData.ClearTile(pos.x, pos.y);
@@ -577,7 +579,7 @@ namespace MamieCuisine.Gameplay
 
             if (hasAnimations)
             {
-                yield return new WaitForSeconds(DESTROY_ANIMATION_DURATION);
+                yield return new WaitForSeconds(BURST_DURATION);
             }
 
             for (int i = 0; i < viewsToRelease.Count; i++)

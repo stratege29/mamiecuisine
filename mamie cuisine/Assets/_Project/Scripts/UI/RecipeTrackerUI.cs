@@ -40,6 +40,13 @@ namespace MamieCuisine.UI
         [SerializeField] [Tooltip("Image displaying the dish icon/sprite")]
         private Image _dishIcon;
 
+        /// <summary>
+        /// The current recipe's finished-dish sprite. Used by DishRevealTransition
+        /// to animate the dish emerging from the marmite when the kitchen is won.
+        /// Returns null if the tracker hasn't been initialized yet.
+        /// </summary>
+        public Sprite CurrentDishSprite => _dishIcon != null ? _dishIcon.sprite : null;
+
         [Header("Animation")]
         [SerializeField] private float _punchStrength = 0.3f;
         [SerializeField] private float _punchDuration  = 0.35f;

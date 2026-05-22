@@ -463,6 +463,20 @@ namespace MamieCuisine.Core
         }
 
         /// <summary>
+        /// Fired during the pre-kitchen countdown ("3", "2", "1", "PRÉPARE!").
+        /// Lets UI overlays show the countdown text without polling.
+        /// Published by: KitchenGameManager
+        /// Consumed by: KitchenStartCountdownUI.
+        /// </summary>
+        public struct KitchenStartCountdownEvent
+        {
+            /// <summary>Text to display for this beat ("3", "2", "1", "PRÉPARE!").</summary>
+            public string Step;
+            /// <summary>True for the final "PRÉPARE!" beat (UI uses a different style).</summary>
+            public bool IsFinal;
+        }
+
+        /// <summary>
         /// Fired when the last dish is produced, just before the kitchen ends.
         /// Triggers slow-motion and celebration VFX/UI.
         /// Published by: KitchenGameManager
@@ -1441,6 +1455,21 @@ namespace MamieCuisine.Core
             public int CascadeDepth;
             /// <summary>Whether the cascade has ended (reset glow).</summary>
             public bool IsEnded;
+        }
+
+        /// <summary>
+        /// Fired by TileView at the start of its JuiceBurst animation, so the VFX
+        /// layer can spawn a per-tile shockwave + spark fan in world space.
+        /// Decouples Gameplay assembly from VFX (Assembly-CSharp).
+        /// Published by: TileView.AnimateMatchBurst()
+        /// Consumed by: MatchBurstFX
+        /// </summary>
+        public struct TileBurstEvent
+        {
+            /// <summary>World position of the destroyed tile.</summary>
+            public Vector3 WorldPosition;
+            /// <summary>Tile's sprite tint at burst time (drives spark color).</summary>
+            public Color TileColor;
         }
 
         #endregion

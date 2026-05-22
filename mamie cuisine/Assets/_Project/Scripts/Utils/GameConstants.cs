@@ -287,11 +287,19 @@ namespace MamieCuisine.Utils
         /// <summary>Duration of a mega-combo (two specials combined) animation (seconds).</summary>
         public const float MEGA_COMBO_DURATION = 0.80f;
 
-        /// <summary>Time scale during last dish celebration slow-motion.</summary>
-        public const float LAST_DISH_SLOW_MOTION_SCALE = 0.3f;
+        /// <summary>Real seconds spent at NORMAL speed after the last dish is produced.
+        /// Plongeon Royal plays at full speed here so the ingredients hit the marmite
+        /// in real time — then slow-mo kicks in for the cinematic dish reveal.</summary>
+        public const float LAST_DISH_NORMAL_PHASE_DURATION = 1.0f;
 
-        /// <summary>Duration of slow-motion in real seconds.</summary>
-        public const float LAST_DISH_SLOW_MOTION_DURATION = 0.5f;
+        /// <summary>Time scale during last dish celebration slow-motion.
+        /// 0.5× makes the dish-reveal moment cinematic.</summary>
+        public const float LAST_DISH_SLOW_MOTION_SCALE = 0.5f;
+
+        /// <summary>Real seconds spent in slow-mo for the dish reveal phase.
+        /// At 0.5× this is ~0.75s of perceived in-game time — enough for the dish
+        /// to rise + VICTOIRE text + hold.</summary>
+        public const float LAST_DISH_SLOW_MOTION_DURATION = 1.5f;
 
         #endregion
 
@@ -827,6 +835,37 @@ namespace MamieCuisine.Utils
 
         /// <summary>Screen shake duration in seconds.</summary>
         public const float SCREEN_SHAKE_DURATION = 0.3f;
+
+        // ── Royal-Match-style Match Burst (JuiceBurst) ──
+        // The single animation invoked when a match's tiles are destroyed.
+        // Replaces the old highlight (180ms) + destroy (150ms) two-phase pipeline.
+
+        /// <summary>Total duration of the per-tile JuiceBurst animation (flash + squash + shrink).</summary>
+        public const float MATCH_BURST_DURATION = 0.18f;
+
+        /// <summary>Peak squash scale during the burst (Royal Match feel: aggressive 1.4×).</summary>
+        public const float MATCH_BURST_PEAK_SCALE = 1.4f;
+
+        /// <summary>Rotation degrees applied during shrink phase (subtle spin for impact).</summary>
+        public const float MATCH_BURST_SPIN_DEGREES = 35f;
+
+        /// <summary>Screen shake intensity for a match-4.</summary>
+        public const float SCREEN_SHAKE_MATCH4 = 0.05f;
+
+        /// <summary>Screen shake intensity for a match-5+ (T/L shape).</summary>
+        public const float SCREEN_SHAKE_MATCH5 = 0.09f;
+
+        /// <summary>Screen shake duration for match feedback (short, snappy).</summary>
+        public const float SCREEN_SHAKE_MATCH_DURATION = 0.18f;
+
+        /// <summary>Pool size for shockwave rings (shared across grids).</summary>
+        public const int BURST_RING_POOL_SIZE = 16;
+
+        /// <summary>Pool size for spark particles.</summary>
+        public const int BURST_SPARK_POOL_SIZE = 96;
+
+        /// <summary>Sparks per destroyed tile on "Équilibré" quality tier.</summary>
+        public const int BURST_SPARKS_PER_TILE = 8;
 
         /// <summary>Elastic swap overshoot amount (fraction of distance).</summary>
         public const float SWAP_ELASTIC_OVERSHOOT = 0.15f;

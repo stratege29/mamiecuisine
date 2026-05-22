@@ -149,7 +149,7 @@ namespace MamieCuisine.UI
         #region Public Properties
 
         /// <summary>
-        /// Exposes the marmite RectTransform so other systems (e.g. DishFlyToMarmiteAnimator)
+        /// Exposes the marmite RectTransform so other systems (e.g. RecipeDishToMarmiteFX)
         /// can target it for fly-in animations.
         /// </summary>
         public RectTransform MarmiteTarget => _marmiteImage != null ? _marmiteImage.rectTransform : null;
