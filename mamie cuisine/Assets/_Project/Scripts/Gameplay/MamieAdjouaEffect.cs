@@ -7,6 +7,8 @@ namespace MamieCuisine.Gameplay
 {
     public class MamieAdjouaEffect : IPowerUp
     {
+        private const string InputLockOwner = "MamieAdjoua";
+
         private int _remainingUses = 1;
         private bool _isActive;
         private float _timer;
@@ -49,7 +51,9 @@ namespace MamieCuisine.Gameplay
             _timer = GameConstants.MAMIE_ADJOUA_DURATION;
             _autoPlayTimer = 0f;
 
-            context.GridController.LockInput();
+            // Own token: pause/popup handlers releasing THEIR locks can no
+            // longer hand control back to the player mid-auto-play.
+            context.GridController.LockInput(InputLockOwner);
 
             GameEvents.Publish(new GameEvents.PowerUpActivatedEvent
             {
@@ -91,6 +95,12 @@ namespace MamieCuisine.Gameplay
         {
             if (_context?.GridData == null || _context?.GridController == null) return;
 
+            // Defer while a cascade/pause/popup holds the grid: swapping during
+            // the WaitForSeconds gaps of a live cascade corrupted grid/view state
+            // (ExecuteSwap only checks IsAnimating, which is false in those gaps).
+            if (_context.GridController.IsInputLockedByOther(InputLockOwner)) return;
+            if (_context.GridController.IsAnimating) return;
+
             var bestMove = FindBestMove(_context.GridData, _context.RecipeIngredients);
             if (bestMove.x < 0) return;
 
@@ -107,10 +117,10 @@ namespace MamieCuisine.Gameplay
 
             if (_context?.GridController != null)
             {
-                _context.GridController.UnlockInput();
+                _context.GridController.UnlockInput(InputLockOwner);
             }
 
-            Debug.Log("[MamieAdjoua] Deactivated. Input unlocked.");
+            Debug.Log("[MamieAdjoua] Deactivated. Input lock released.");
         }
 
         public void OnStageEnd()

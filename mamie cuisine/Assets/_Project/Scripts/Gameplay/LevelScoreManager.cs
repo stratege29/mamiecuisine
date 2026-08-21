@@ -60,6 +60,21 @@ namespace MamieCuisine.Gameplay
         /// <summary>Number of stages recorded.</summary>
         public int StageCount => _stageResults.Count;
 
+        /// <summary>
+        /// Removes every recorded result for the given stage type. Called when a
+        /// stage is REPLAYED (kitchen retry): keeping the failed attempt made
+        /// LevelStars (minimum rule) permanently 0 and TotalScore the sum of
+        /// both attempts — a victorious retry paid zero cauris forever.
+        /// </summary>
+        public void RemoveStageResult(string stageType)
+        {
+            for (int i = _stageResults.Count - 1; i >= 0; i--)
+            {
+                if (_stageResults[i].StageType == stageType)
+                    _stageResults.RemoveAt(i);
+            }
+        }
+
         /// <summary>All recorded stage results.</summary>
         public IReadOnlyList<StageResult> StageResults => _stageResults;
 

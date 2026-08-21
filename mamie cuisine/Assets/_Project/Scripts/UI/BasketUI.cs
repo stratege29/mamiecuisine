@@ -40,8 +40,8 @@ namespace MamieCuisine.UI
         private BasketManager _basketManager;
         private Dictionary<string, IngredientRow> _ingredientRows;
         private int _totalCount;
-        private const int GLOBAL_CAP = 24;
-        private const int INDIVIDUAL_CAP = 8;
+        private const int GLOBAL_CAP = GameConstants.MARKET_CAP_TOTAL;
+        private const int INDIVIDUAL_CAP = GameConstants.MARKET_CAP_PER_INGREDIENT;
 
         private class IngredientRow
         {
@@ -137,11 +137,10 @@ namespace MamieCuisine.UI
             hlg.childForceExpandWidth  = false;
             hlg.childForceExpandHeight = false;
 
-            // Remove old CSF and add fresh one to wrap content
-            var oldCsf = _ingredientContainer.GetComponent<ContentSizeFitter>();
-            if (oldCsf != null) DestroyImmediate(oldCsf);
-
-            var csf = _ingredientContainer.gameObject.AddComponent<ContentSizeFitter>();
+            // Reuse the existing CSF when present (destroy-then-add churned a
+            // component for nothing and relied on DestroyImmediate in runtime code)
+            var csf = _ingredientContainer.GetComponent<ContentSizeFitter>();
+            if (csf == null) csf = _ingredientContainer.gameObject.AddComponent<ContentSizeFitter>();
             csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             csf.verticalFit   = ContentSizeFitter.FitMode.Unconstrained;
         }
@@ -310,9 +309,12 @@ namespace MamieCuisine.UI
                     countRect.sizeDelta        = new Vector2(40f, 24f);
                 }
 
-                // Remove LayoutElement so it doesn't affect parent HLG
+                // Remove LayoutElement so it doesn't affect parent HLG.
+                // Deferred Destroy is fine here (a LayoutElement lingering one
+                // frame is harmless) and avoids DestroyImmediate on a component
+                // of a freshly instantiated prefab.
                 var countLE = row.CountText.GetComponent<LayoutElement>();
-                if (countLE != null) DestroyImmediate(countLE);
+                if (countLE != null) Destroy(countLE);
 
                 row.CountText.fontSize          = _countFontSize;
                 row.CountText.fontStyle         = FontStyles.Bold;

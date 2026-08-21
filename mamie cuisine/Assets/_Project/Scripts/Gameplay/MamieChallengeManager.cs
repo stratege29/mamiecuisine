@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using MamieCuisine.Core;
 using MamieCuisine.Data;
+using MamieCuisine.Economy;
 using MamieCuisine.Utils;
 
 namespace MamieCuisine.Gameplay
@@ -73,11 +74,16 @@ namespace MamieCuisine.Gameplay
         #region Private State
 
         // Core systems
-        private CascadeController _cascadeController;
         private GravitySystem _gravitySystem;
         private FireGaugeManager _fireGauge;
         private FillerEffectManager _fillerEffects;
         private DishProductionTracker _dishTracker;
+        private readonly List<Vector2Int> _pendingUstensileCompactionCenters = new List<Vector2Int>();
+
+        // Input lock owners (see GridController.LockInput)
+        private const string CascadeLock = "Mamie.Cascade";
+        private const string PauseLock = "Mamie.Pause";
+        private const string EndedLock = "Mamie.Ended";
 
         // Constraint
         private IMamieConstraint _constraint;
@@ -141,6 +147,36 @@ namespace MamieCuisine.Gameplay
         private void Start()
         {
             if (_autoInitialize) InitializeChallenge();
+        }
+
+        private void OnEnable()
+        {
+            GameEvents.Subscribe<GameEvents.PauseStateChangedEvent>(OnPauseStateChanged);
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.Unsubscribe<GameEvents.PauseStateChangedEvent>(OnPauseStateChanged);
+        }
+
+        /// <summary>
+        /// The boss stage had NO pause handling at all: the grid stayed
+        /// swipeable behind the pause menu (grid input runs off the Input
+        /// System, unaffected by timeScale) and the gauge only froze because
+        /// GameManager zeroes timeScale.
+        /// </summary>
+        private void OnPauseStateChanged(GameEvents.PauseStateChangedEvent evt)
+        {
+            if (evt.IsPaused)
+            {
+                _fireGauge?.PauseFire(PauseLock);
+                if (_gridController != null) _gridController.LockInput(PauseLock);
+            }
+            else
+            {
+                _fireGauge?.ResumeFire(PauseLock);
+                if (_gridController != null) _gridController.UnlockInput(PauseLock);
+            }
         }
 
         private void Update()
@@ -252,6 +288,19 @@ namespace MamieCuisine.Gameplay
         {
             LogDebug("Initializing Mamie challenge...");
 
+            // Reset cascade state: if the section was deactivated mid-cascade,
+            // the killed coroutine left _isProcessingCascade=true and every
+            // subsequent swap early-returned — the challenge became unplayable.
+            _isProcessingCascade = false;
+            _pendingUstensileCompactionCenters.Clear();
+
+            // Prevent duplicate handler accumulation on re-init (each duplicate
+            // multiplied MovesUsed per swap, burning the Commande Spéciale limit).
+            if (_gridController != null)
+            {
+                _gridController.OnValidSwapComplete -= OnSwapComplete;
+            }
+
             // Refresh grid for level transitions (Start() only runs once)
             if (_gridController != null)
             {
@@ -300,7 +349,9 @@ namespace MamieCuisine.Gameplay
                     KitchenGridGenerator.GenerateKitchenGrid(gridData, defaultBasket, recipe);
                 };
 
-                // Create and cache gravity system with kitchen-style spawning
+                // Create and cache gravity system with kitchen-style spawning,
+                // and hand it to the controller so its own gravity paths use
+                // the same fillers-only spawn rules.
                 _gravitySystem = new GravitySystem(
                     _gridController.GridData,
                     GetGridView(),
@@ -308,13 +359,7 @@ namespace MamieCuisine.Gameplay
                 );
                 _gravitySystem.SpawnTileFunc = (col, row) =>
                     KitchenGridGenerator.CreateKitchenSpawnTile(col, row, recipe, GameConstants.KITCHEN_INGREDIENT_RARITY);
-
-                _cascadeController = new CascadeController(
-                    _gridController.GridData,
-                    GetGridView(),
-                    GetTilePoolManager(),
-                    _gravitySystem
-                );
+                _gridController.SetGravitySystem(_gravitySystem);
 
                 _gridController.OnValidSwapComplete += OnSwapComplete;
 
@@ -412,16 +457,20 @@ namespace MamieCuisine.Gameplay
             _isProcessingCascade = true;
             _cascadeDepth = 0;
 
-            _gridController.LockInput();
+            _gridController.LockInput(CascadeLock);
 
-            int maxLoops = 20;
+            // try-finally mirrors KitchenGameManager: without it, a coroutine
+            // killed mid-cascade (section deactivated) left the flag true and
+            // every later swap early-returned — permanent swap lockout.
+            try
+            {
+
+            int maxLoops = GameConstants.KITCHEN_MAX_CASCADE_LOOPS;
             int loopCount = 0;
 
             while (loopCount < maxLoops)
             {
                 loopCount++;
-                _cascadeDepth++;
-                bool foundAnyMatch = false;
 
                 // Find recipe matches
                 var recipeMatches = RecipeMatchDetector.FindRecipeMatches(
@@ -433,7 +482,9 @@ namespace MamieCuisine.Gameplay
                 if (recipeMatches.Count == 0 && fillerMatches.Count == 0)
                     break;
 
-                foundAnyMatch = true;
+                // Depth counts only iterations that actually matched (the old
+                // pre-increment inflated combos by one step).
+                _cascadeDepth++;
 
                 // Process recipe matches
                 foreach (var recipeMatch in recipeMatches)
@@ -467,8 +518,34 @@ namespace MamieCuisine.Gameplay
                 // Check for obstacles destroyed by adjacent special tiles
                 CheckObstacleDestruction(allPositionsToDestroy);
 
+                // Protect ingredients (same invariant as the kitchen): only a
+                // recipe match may consume an ingredient — never Eau splash or
+                // cascade collateral. The boss stage was missing this pass, so
+                // an Eau match could vaporise the player's last recipe tile.
+                var recipeMatchPositions = new HashSet<Vector2Int>();
+                foreach (var recipeMatch in recipeMatches)
+                {
+                    for (int i = 0; i < recipeMatch.Positions.Length; i++)
+                        recipeMatchPositions.Add(recipeMatch.Positions[i]);
+                }
+
+                allPositionsToDestroy.RemoveWhere(pos =>
+                {
+                    if (recipeMatchPositions.Contains(pos)) return false;
+                    var tile = _gridController.GridData.GetTile(pos.x, pos.y) as Tile;
+                    return tile != null && TileTypeHelper.IsIngredient(tile.Type);
+                });
+
                 // Destroy tiles
                 yield return DestroyPositions(allPositionsToDestroy);
+
+                // Apply Ustensile compaction (was missing in the boss stage:
+                // the filler matched and vanished but its effect never fired)
+                if (_pendingUstensileCompactionCenters.Count > 0)
+                {
+                    yield return ApplyUstensileCompaction();
+                    _pendingUstensileCompactionCenters.Clear();
+                }
 
                 // Apply gravity
                 yield return ApplyGravity();
@@ -480,11 +557,13 @@ namespace MamieCuisine.Gameplay
                 }
 
                 yield return new WaitForSeconds(GameConstants.CASCADE_DELAY);
-
-                if (!foundAnyMatch) break;
             }
 
-            _isProcessingCascade = false;
+            } // end try
+            finally
+            {
+                _isProcessingCascade = false;
+            }
 
             // Check end conditions
             if (_isChallengeActive)
@@ -495,6 +574,7 @@ namespace MamieCuisine.Gameplay
                 {
                     if (!_dishTracker.IsComplete)
                     {
+                        _gridController.UnlockInput(CascadeLock);
                         EndChallenge(MamieChallengeEndReason.MoveLimitReached);
                         yield break;
                     }
@@ -505,14 +585,73 @@ namespace MamieCuisine.Gameplay
                         _gridController.GridData, _recipeIngredients))
                 {
                     LogDebug("No valid moves remaining!");
+                    _gridController.UnlockInput(CascadeLock);
                     EndChallenge(MamieChallengeEndReason.NoMovesLeft);
                     yield break;
                 }
             }
 
-            if (_isChallengeActive)
+            _gridController.UnlockInput(CascadeLock);
+        }
+
+        /// <summary>
+        /// Applies the Ustensile "Aimant" horizontal compaction (same effect as
+        /// the kitchen): ingredients slide toward each affected row's center.
+        /// </summary>
+        private IEnumerator ApplyUstensileCompaction()
+        {
+            var gridData = _gridController.GridData;
+            var gridView = GetGridView();
+
+            var allMoves = new List<(Vector2Int from, Vector2Int to)>();
+            foreach (var center in _pendingUstensileCompactionCenters)
             {
-                _gridController.UnlockInput();
+                var moves = FillerEffectManager.GetUstensileCompactionMoves(gridData, center);
+                allMoves.AddRange(moves);
+            }
+
+            if (allMoves.Count == 0) yield break;
+
+            var tileData = new List<(Vector2Int from, Vector2Int to, IMatchable tile, TileView view)>();
+            var processed = new HashSet<Vector2Int>();
+
+            foreach (var (from, to) in allMoves)
+            {
+                if (processed.Contains(from)) continue;
+                processed.Add(from);
+
+                var tile = gridData.GetTile(from.x, from.y);
+                if (tile == null) continue;
+
+                var view = gridView.GetTileViewAt(from);
+                tileData.Add((from, to, tile, view));
+            }
+
+            foreach (var (from, to, tile, view) in tileData)
+            {
+                gridData.ClearTile(from.x, from.y);
+                gridView.RemoveTileViewAt(from);
+            }
+
+            float duration = GameConstants.USTENSILE_COMPACTION_DURATION;
+            bool hasAnimations = false;
+
+            foreach (var (from, to, tile, view) in tileData)
+            {
+                gridData.SetTile(to.x, to.y, tile);
+                gridView.SetTileViewAt(to, view);
+
+                if (view != null)
+                {
+                    Vector3 targetWorld = gridView.GridToWorldPosition(to);
+                    view.AnimateMoveTo(targetWorld, duration);
+                    hasAnimations = true;
+                }
+            }
+
+            if (hasAnimations)
+            {
+                yield return new WaitForSeconds(duration);
             }
         }
 
@@ -595,9 +734,8 @@ namespace MamieCuisine.Gameplay
                 case FillerEffectType.Maggi:
                     _fillerEffects.ActivateMaggi();
                     break;
-                case FillerEffectType.Piment:
-                    _fillerEffects.ActivatePiment();
-                    break;
+                // FillerEffectType.Piment is unreachable (Piment is now an
+                // ingredient) — see KitchenGameManager.ProcessFillerMatch.
                 case FillerEffectType.Eau:
                     if (match.Tiles.Count > 0)
                     {
@@ -608,6 +746,13 @@ namespace MamieCuisine.Gameplay
                         {
                             positionsToDestroy.Add(pos);
                         }
+                    }
+                    break;
+
+                case FillerEffectType.Ustensile:
+                    if (match.Tiles.Count > 0)
+                    {
+                        _pendingUstensileCompactionCenters.Add(match.Tiles[0].GridPosition);
                     }
                     break;
             }
@@ -794,10 +939,17 @@ namespace MamieCuisine.Gameplay
         {
             if (!_isChallengeActive) return;
 
+            // Close a live pause before ending so the results flow does not
+            // stack under the pause menu (see KitchenGameManager.EndKitchen).
+            if (GameManager.HasInstance && GameManager.Instance.IsPaused)
+                GameManager.Instance.ResumeGame();
+
             _isChallengeActive = false;
 
+            // The stage is over: hold the grid locked (the next
+            // InitializeChallenge clears all owners via RefreshGrid).
             if (_gridController != null)
-                _gridController.UnlockInput();
+                _gridController.LockInput(EndedLock);
             if (_fireGauge != null)
                 _fireGauge.StopFire();
             _fillerEffects.ResetAllEffects();
@@ -806,6 +958,11 @@ namespace MamieCuisine.Gameplay
             bool isSuccess = reason == MamieChallengeEndReason.DishTargetReached;
             int finalScore = FinalScore;
             int stars = CalculateStars(finalScore);
+
+            // A victory always pays at least 1 star: with the default score
+            // thresholds a low-fire win could land under STAR_1_THRESHOLD and
+            // pay zero cauris despite IsVictory=true.
+            if (isSuccess && stars < 1) stars = 1;
 
             LogDebug($"Challenge ended: {reason}. Score: {_currentScore} -> Final: {finalScore}. Stars: {stars}");
 
@@ -818,13 +975,17 @@ namespace MamieCuisine.Gameplay
                 caurisReward = reward.CaurisEarned;
                 mamieStarsEarned = reward.MamieStarsEarned;
 
-                // Apply rewards
-                GameSessionService.CaurisBalance += caurisReward;
+                // Apply rewards through the transactional API (the deprecated
+                // CaurisBalance setter did an unlogged read-modify-write that
+                // raced with server balance syncs).
+                CaurisManager.Earn(caurisReward, "MamieChallengeReward");
                 MamieStarsManager.AwardMamieStar();
 
                 if (reward.LegendaryIngredient != null)
                 {
-                    LogDebug($"Legendary ingredient awarded: {reward.LegendaryIngredient}");
+                    // Actually grant it — it was previously only logged.
+                    string granted = MamieStarsManager.AwardRandomLegendaryIngredient();
+                    LogDebug($"Legendary ingredient awarded: {granted}");
                 }
             }
 
@@ -930,15 +1091,6 @@ namespace MamieCuisine.Gameplay
         private TilePoolManager GetTilePoolManager()
         {
             return _gridController.PoolManager;
-        }
-
-        private GravitySystem GetGravitySystem()
-        {
-            return new GravitySystem(
-                _gridController.GridData,
-                _gridController.GridView,
-                _gridController.PoolManager
-            );
         }
 
         private void CleanupSubscriptions()

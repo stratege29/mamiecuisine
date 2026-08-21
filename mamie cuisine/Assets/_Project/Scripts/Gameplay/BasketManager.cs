@@ -16,8 +16,11 @@ namespace MamieCuisine.Gameplay
     public class BasketManager
     {
         private readonly Dictionary<string, int> _ingredientCounts;
-        private const int INGREDIENT_CAP = 8;
-        private const int TOTAL_CAP = 24;
+        // Aliases of the canonical balance constants — tuning MARKET_CAP_* in
+        // GameConstants now actually changes the enforced caps (the old local
+        // literals silently ignored it).
+        private const int INGREDIENT_CAP = Utils.GameConstants.MARKET_CAP_PER_INGREDIENT;
+        private const int TOTAL_CAP = Utils.GameConstants.MARKET_CAP_TOTAL;
 
         /// <summary>
         /// Fired when an ingredient is collected.

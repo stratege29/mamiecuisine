@@ -208,8 +208,24 @@ namespace MamieCuisine.Core
         /// <param name="stars">The stars earned in this attempt (0-3).</param>
         public void RecordLevelResult(int levelNumber, int score, int stars)
         {
+            int previousHighest = _progressData.highestUnlockedLevel;
             _progressData.RecordResult(levelNumber, score, stars);
             SaveProgress();
+
+            // Publish the unlock: LevelUnlockedPopupUI subscribes to this event
+            // but it previously had zero publishers, so the celebration popup
+            // could never appear.
+            if (_progressData.highestUnlockedLevel > previousHighest)
+            {
+                int unlocked = _progressData.highestUnlockedLevel;
+                var config = GetLevelConfig(unlocked);
+                GameEvents.Publish(new GameEvents.LevelUnlockedEvent
+                {
+                    LevelNumber = unlocked,
+                    DishName = (config != null && config.dish != null) ? config.dish.dishName : string.Empty,
+                    CityName = string.Empty
+                });
+            }
 
             Debug.Log($"[LevelManager] Recorded result for level {levelNumber}: score={score}, stars={stars}. " +
                       $"Highest unlocked: {_progressData.highestUnlockedLevel}.");

@@ -202,19 +202,6 @@ namespace MamieCuisine.Core
         }
 
         /// <summary>
-        /// Restarts the current level. Unpauses if needed, then reloads via Loading state.
-        /// LevelManager.SelectedLevelNumber is preserved so the same level is reloaded.
-        /// </summary>
-        public void RestartCurrentLevel()
-        {
-            if (_currentState == GameState.Paused)
-                ResumeGame();
-
-            LogDebug("Restarting current level");
-            ChangeState(GameState.Loading);
-        }
-
-        /// <summary>
         /// Returns to the world map. Unpauses if needed.
         /// </summary>
         public void ReturnToMap()
@@ -269,11 +256,16 @@ namespace MamieCuisine.Core
                        from == GameState.Kitchen;
             }
 
-            // Resuming: only from Paused back to a gameplay state
+            // Resuming: from Paused back to a gameplay state — or straight to
+            // Results, because a stage can legitimately end while paused (the
+            // Dernière Chance timeout runs on realtime). Rejecting that
+            // transition left the victory/defeat screen stacked under a live
+            // pause menu with a stale state machine.
             if (from == GameState.Paused)
             {
                 return to == GameState.Market ||
-                       to == GameState.Kitchen;
+                       to == GameState.Kitchen ||
+                       to == GameState.Results;
             }
 
             switch (from)
@@ -297,7 +289,6 @@ namespace MamieCuisine.Core
                     return to == GameState.Loading ||
                            to == GameState.Kitchen ||
                            to == GameState.Results ||
-                           to == GameState.Map ||
                            to == GameState.Map;
 
                 case GameState.Kitchen:

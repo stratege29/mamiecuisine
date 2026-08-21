@@ -59,6 +59,13 @@ namespace MamieCuisine.Gameplay
         private bool _isMarketActive;
         private bool _isProcessingCascade;
 
+        // Input lock owners (see GridController.LockInput)
+        private const string PauseLock = "Market.Pause";
+        private const string TutorialLock = "Market.Tutorial";
+        private const string CascadeLock = "Market.Cascade";
+        private const string MidGamePopupLock = "Market.MidGamePopup";
+        private const string EndedLock = "Market.Ended";
+
         // Deferred recap: when market ends mid-cascade, defer showing recap until cascade completes
         private bool _pendingRecap;
         private MarketEndReason _pendingRecapReason;
@@ -110,12 +117,11 @@ namespace MamieCuisine.Gameplay
 
             if (evt.IsPaused)
             {
-                if (_gridController != null) _gridController.LockInput();
+                if (_gridController != null) _gridController.LockInput(PauseLock);
             }
             else
             {
-                if (_gridController != null && !_isProcessingCascade && !_tutorialPaused)
-                    _gridController.UnlockInput();
+                if (_gridController != null) _gridController.UnlockInput(PauseLock);
             }
         }
 
@@ -127,12 +133,11 @@ namespace MamieCuisine.Gameplay
 
             if (evt.IsPaused)
             {
-                if (_gridController != null) _gridController.LockInput();
+                if (_gridController != null) _gridController.LockInput(TutorialLock);
             }
             else
             {
-                if (_gridController != null && !_isProcessingCascade)
-                    _gridController.UnlockInput();
+                if (_gridController != null) _gridController.UnlockInput(TutorialLock);
             }
         }
 
@@ -324,23 +329,32 @@ namespace MamieCuisine.Gameplay
             Debug.Log($"[MarketGameManager] OnSwapComplete({posA}, {posB}). _isProcessingCascade={_isProcessingCascade}, _isMarketActive={_isMarketActive}");
             if (_isProcessingCascade)
             {
-                // BUGFIX: If already processing, unlock input to prevent permanent lock.
-                // PerformSwap() locked input but won't unlock if we return early.
-                _gridController.UnlockInput();
+                // A cascade is already mutating the grid — drop this swap's
+                // follow-up. PerformSwap released its own input lock and the
+                // cascade keeps its own token, so no unlock is needed here
+                // (the old unconditional UnlockInput let the player swipe
+                // during cascades).
                 return;
             }
 
             // No moves consumed — market ends only when basket is full.
-            // Cauris are spent per swap proportionally to the cauris budget.
+            // Cauris are spent per swap proportionally to the cauris budget,
+            // with two guards the old code lacked:
+            //  - per-swap cost is at least 1 (integer division made any level
+            //    with budget < moves completely free while still paying the
+            //    full victory reward);
+            //  - total spend is capped at the level's budget (swaps are
+            //    unlimited, so spending was unbounded and could silently
+            //    drain the player's whole wallet).
             if (_caurisBudget > 0 && _maxMovesForCauris > 0)
             {
-                // Track swaps for proportional cauris spending
-                _caurisSpentTotal++;
-                int toSpend = _caurisBudget / _maxMovesForCauris;
-                if (toSpend > 0)
+                int perSwap = Mathf.Max(1, _caurisBudget / _maxMovesForCauris);
+                int remainingBudget = _caurisBudget - _caurisSpentTotal;
+                int toSpend = Mathf.Min(perSwap, remainingBudget);
+                if (toSpend > 0 && CaurisManager.Spend(toSpend, "MarketSwap"))
                 {
-                    CaurisManager.Spend(toSpend, "MarketSwap");
-                    Debug.Log($"[MarketGameManager] Cauris spent: -{toSpend} (swap #{_caurisSpentTotal})");
+                    _caurisSpentTotal += toSpend;
+                    Debug.Log($"[MarketGameManager] Cauris spent: -{toSpend} ({_caurisSpentTotal}/{_caurisBudget})");
                 }
             }
 
@@ -389,7 +403,7 @@ namespace MamieCuisine.Gameplay
             _isProcessingCascade = true;
 
             // Lock input during cascade processing (queues will buffer swipes)
-            _gridController.LockInput();
+            _gridController.LockInput(CascadeLock);
 
             try
             {
@@ -406,8 +420,9 @@ namespace MamieCuisine.Gameplay
             {
                 _pendingRecap = false;
                 Debug.Log("[MarketGameManager] Cascade finished — showing deferred recap screen.");
+                _gridController.UnlockInput(CascadeLock);
                 ShowRecapScreen(_pendingRecapReason);
-                yield break; // Don't unlock input or check deadlock — market is over
+                yield break; // Market is over (EndMarket holds its own lock)
             }
 
             // Deadlock detection after cascades
@@ -418,9 +433,8 @@ namespace MamieCuisine.Gameplay
                 yield return StartCoroutine(ResolveMarketDeadlock());
             }
 
-            // Unlock input unless tutorial is paused
-            if (!_tutorialPaused)
-                _gridController.UnlockInput();
+            // Release only this cascade's token; pause/tutorial/popup owners keep theirs
+            _gridController.UnlockInput(CascadeLock);
         }
 
         /// <summary>
@@ -431,7 +445,7 @@ namespace MamieCuisine.Gameplay
         private IEnumerator ProcessLoucheCascade()
         {
             _isProcessingCascade = true;
-            _gridController.LockInput();
+            _gridController.LockInput(CascadeLock);
 
             // Log pre-cascade match count
             var preMatches = MatchDetector.FindAllMatches(_gridController.GridData);
@@ -562,10 +576,7 @@ namespace MamieCuisine.Gameplay
                 Debug.Log(sb.ToString());
             }
 
-
-
-            if (!_tutorialPaused)
-                _gridController.UnlockInput();
+            _gridController.UnlockInput(CascadeLock);
         }
 
         /// <summary>
@@ -1015,13 +1026,13 @@ namespace MamieCuisine.Gameplay
             }
 
             // Lock input ONLY after popup is confirmed available
-            if (_gridController != null) _gridController.LockInput();
+            if (_gridController != null) _gridController.LockInput(MidGamePopupLock);
 
             var popup = _midGamePopupObject.GetComponent<MonoBehaviour>();
             if (popup == null)
             {
                 Debug.LogError("[MarketGameManager] MidGamePowerUpPopupUI component missing on popup object!");
-                if (_gridController != null) _gridController.UnlockInput();
+                if (_gridController != null) _gridController.UnlockInput(MidGamePopupLock);
                 return;
             }
 
@@ -1065,9 +1076,9 @@ namespace MamieCuisine.Gameplay
 
         private void OnMidGamePopupClosed()
         {
-            // Resume: unlock grid input (unless tutorial is paused)
-            if (_gridController != null && _isMarketActive && !_tutorialPaused)
-                _gridController.UnlockInput();
+            // Release only this popup's token; other owners keep theirs
+            if (_gridController != null)
+                _gridController.UnlockInput(MidGamePopupLock);
         }
 
         private GameObject FindMidGamePopupInParent(string canvasNamePrefix)
@@ -1212,7 +1223,7 @@ namespace MamieCuisine.Gameplay
 
             if (_gridController != null)
             {
-                _gridController.LockInput();
+                _gridController.LockInput(EndedLock);
                 _gridController.OnValidSwapComplete -= OnSwapComplete;
             }
 

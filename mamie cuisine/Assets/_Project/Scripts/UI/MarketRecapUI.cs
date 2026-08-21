@@ -107,6 +107,15 @@ namespace MamieCuisine.UI
             }
             if (!clicked) return;
 
+            // Never intercept a tap that lands ON a UI element (same guard as
+            // VictoryScreenUI): the EventSystem delivers that click itself.
+            var eventSystem = UnityEngine.EventSystems.EventSystem.current;
+            if (eventSystem != null && eventSystem.IsPointerOverGameObject()) return;
+            var touchNow = UnityEngine.InputSystem.Touchscreen.current;
+            if (eventSystem != null && touchNow != null && touchNow.primaryTouch.press.isPressed
+                && eventSystem.IsPointerOverGameObject(touchNow.primaryTouch.touchId.ReadValue()))
+                return;
+
             if (_continueButton != null && _continueButton.interactable)
             {
                 Vector2 pos = mouse != null ? mouse.position.ReadValue()
@@ -778,17 +787,15 @@ namespace MamieCuisine.UI
 
         private void ClearIngredientList()
         {
+            // Destroy ONLY the rows this class spawned. The old blanket sweep
+            // over every child of the container also destroyed designer-placed
+            // prefab content (headers, spacers, in-scene item templates) on the
+            // first recap — and then Instantiate on the destroyed template threw.
             foreach (var item in _spawnedItems)
             {
                 if (item != null) Destroy(item);
             }
             _spawnedItems.Clear();
-
-            if (_ingredientListContainer == null) return;
-            foreach (Transform child in _ingredientListContainer)
-            {
-                Destroy(child.gameObject);
-            }
         }
 
         #endregion
@@ -885,7 +892,12 @@ namespace MamieCuisine.UI
                 cg.blocksRaycasts = false;
                 cg.interactable = false;
 
+                // SetTarget makes this tween killable by KillSequence's
+                // DOTween.Kill(_rootCanvasGroup) — an untargeted DOTween.To was
+                // unreachable, so its OnComplete could fire on destroyed objects
+                // after a scene unload (MissingReferenceException).
                 DOTween.To(() => cg.alpha, a => cg.alpha = a, 0f, 0.2f)
+                       .SetTarget(cg)
                        .SetEase(Ease.InCubic)
                        .SetUpdate(true)
                        .OnComplete(() =>

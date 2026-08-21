@@ -22,6 +22,16 @@ namespace MamieCuisine.UI
         private static System.Action<GameEvents.KitchenStartCountdownEvent> _bootstrapHandler;
         private static KitchenStartCountdownUI _currentInstance;
 
+        // With domain reload disabled, statics survive play sessions while
+        // GameEvents wipes its own table — a stale non-null handler then
+        // blocked re-subscription and the countdown silently never appeared.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticFields()
+        {
+            _bootstrapHandler = null;
+            _currentInstance = null;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoBootstrap()
         {
@@ -154,7 +164,14 @@ namespace MamieCuisine.UI
             _activeTween = _group
                 .DOFade(0f, FADE_DURATION)
                 .SetUpdate(true)
-                .OnComplete(() => _label.text = string.Empty);
+                .OnComplete(() =>
+                {
+                    // Destroy instead of idling at alpha 0: UGUI does not cull
+                    // transparent graphics, so the full-screen dim + text mesh
+                    // kept costing draw time for the whole level. The bootstrap
+                    // recreates the overlay on the next countdown.
+                    Destroy(gameObject);
+                });
         }
     }
 }

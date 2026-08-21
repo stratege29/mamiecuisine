@@ -53,10 +53,14 @@ namespace MamieCuisine.Core
             else
             {
                 // State is already Map (set by MainMenuSceneController.NavigateToMap).
-                // Re-publish the event so CoteIvoireMapUI.OnGameStateChanged triggers ShowAsHub.
+                // Re-publish the event so CoteIvoireMapUI.OnGameStateChanged triggers
+                // ShowAsHub. PreviousState must be truthful (it used to claim
+                // "Loading", contradicting GameManager's single-source-of-truth
+                // contract): the state genuinely did not change, so both fields
+                // carry the current state.
                 GameEvents.Publish(new GameEvents.GameStateChangedEvent
                 {
-                    PreviousState = GameState.Loading,
+                    PreviousState = gm.CurrentState,
                     NewState = GameState.Map
                 });
             }

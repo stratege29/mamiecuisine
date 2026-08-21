@@ -170,6 +170,15 @@ namespace MamieCuisine.UI
             if (_countdownText != null)
                 _countdownText.gameObject.SetActive(false);
 
+            // Actually STOP any in-flight resume countdown — clearing only the
+            // flag let the old coroutine run to completion and call
+            // ResumeGame(), un-pausing the game underneath the freshly shown
+            // pause menu.
+            if (_countdownCoroutine != null)
+            {
+                StopCoroutine(_countdownCoroutine);
+                _countdownCoroutine = null;
+            }
             _isCountingDown = false;
 
             if (_enableDebugLogs)
