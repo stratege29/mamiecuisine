@@ -104,7 +104,6 @@ namespace MamieCuisine.Gameplay
         #region Private State
 
         // Core systems
-        private CascadeController _cascadeController;
         private GravitySystem _gravitySystem;
         private FireGaugeManager _fireGauge;
         private FillerEffectManager _fillerEffects;
@@ -148,8 +147,21 @@ namespace MamieCuisine.Gameplay
         private bool _isKitchenActive;
         private bool _isProcessingCascade;
         private bool _isEndingKitchen;
+        private bool _isGamePaused;
         private float _currentIngredientRarity;
         private int _cascadeDepth;
+        private Coroutine _countdownCoroutine;
+
+        // Input lock owners (see GridController.LockInput). Each system holds its
+        // own token so releasing one never clobbers another's lock.
+        private const string PauseLock = "Kitchen.Pause";
+        private const string CountdownLock = "Kitchen.Countdown";
+        private const string CascadeLock = "Kitchen.Cascade";
+        private const string PopupLock = "Kitchen.IngredientPopup";
+        private const string DerniereChanceLock = "Kitchen.DerniereChance";
+        private const string MidGamePopupLock = "Kitchen.MidGamePopup";
+        private const string CelebrationLock = "Kitchen.Celebration";
+        private const string EndedLock = "Kitchen.Ended";
 
         // Star progress event throttle (publish at most every 0.5s to avoid per-frame overhead)
         private float _starProgressTimer;
@@ -264,8 +276,12 @@ namespace MamieCuisine.Gameplay
             // Update fire gauge
             _fireGauge.UpdateFire(dt);
 
-            // Track fire value for star calculation
-            _starTracker.RecordFireSample(_fireGauge.CurrentValue, dt);
+            // Track fire value for star calculation — but not while the gauge is
+            // paused (modal popups) or stopped (celebration/rescue): sampling a
+            // frozen value made the star rating depend on how long the player
+            // read a popup.
+            if (_fireGauge.IsActive && !_fireGauge.IsPaused)
+                _starTracker.RecordFireSample(_fireGauge.CurrentValue, dt);
 
             // Publish star progress to HUD at 2 Hz (every 0.5s) to avoid per-frame overhead
             _starProgressTimer += dt;
@@ -313,18 +329,21 @@ namespace MamieCuisine.Gameplay
 
         private void OnPauseStateChanged(GameEvents.PauseStateChangedEvent evt)
         {
-            if (!_isKitchenActive) return;
+            // No _isKitchenActive gate: pause can arrive during the 3-2-1
+            // countdown (before the kitchen is "active"), and the pause lock
+            // must be held then too — otherwise BeginKitchenPlay unlocked the
+            // grid behind the pause menu.
+            _isGamePaused = evt.IsPaused;
 
             if (evt.IsPaused)
             {
-                _fireGauge?.PauseFire();
-                if (_gridController != null) _gridController.LockInput();
+                _fireGauge?.PauseFire(PauseLock);
+                if (_gridController != null) _gridController.LockInput(PauseLock);
             }
             else
             {
-                _fireGauge?.ResumeFire();
-                if (_gridController != null && !_isProcessingCascade)
-                    _gridController.UnlockInput();
+                _fireGauge?.ResumeFire(PauseLock);
+                if (_gridController != null) _gridController.UnlockInput(PauseLock);
             }
         }
 
@@ -339,9 +358,9 @@ namespace MamieCuisine.Gameplay
             if (!_isKitchenActive) return;
 
             if (evt.IsPaused)
-                _fireGauge?.PauseFire();
+                _fireGauge?.PauseFire("Tutorial");
             else
-                _fireGauge?.ResumeFire();
+                _fireGauge?.ResumeFire("Tutorial");
         }
 
         /// <summary>
@@ -377,6 +396,15 @@ namespace MamieCuisine.Gameplay
             // Without this reset, OnSwapComplete would always return early on the next level.
             _isProcessingCascade = false;
             _isEndingKitchen = false;
+
+            // Stop any in-flight 3-2-1 countdown from a previous init (fast retry):
+            // a surviving countdown coroutine would call BeginKitchenPlay a second
+            // time — double StartFire, double StageStartedEvent, early unlock.
+            if (_countdownCoroutine != null)
+            {
+                StopCoroutine(_countdownCoroutine);
+                _countdownCoroutine = null;
+            }
 
             // Clean up any leftover subscriptions from previous level to prevent
             // duplicate handler accumulation (OnValidSwapComplete += is additive).
@@ -435,26 +463,13 @@ namespace MamieCuisine.Gameplay
                 _gridController.SwapValidator = (grid, from, to) =>
                     RecipeMatchDetector.WouldCreateKitchenMatch(grid, from, to, recipe);
 
-                // Create and cache gravity system with kitchen-style spawning
-                _gravitySystem = new GravitySystem(
-                    _gridController.GridData,
-                    GetGridView(),
-                    GetTilePoolManager()
-                );
-                _gravitySystem.SpawnTileFunc = (col, row) =>
-                    KitchenGridGenerator.CreateKitchenSpawnTile(col, row, recipe, _currentIngredientRarity);
-
-                // Set grid ref for anti-cascade spawn checks
-                KitchenGridGenerator.SetSpawnGridRef(_gridController.GridData);
-
-                _cascadeController = new CascadeController(
-                    _gridController.GridData,
-                    GetGridView(),
-                    GetTilePoolManager(),
-                    _gravitySystem
-                );
-                // Cap kitchen cascades to prevent tedious filler chain reactions
-                _cascadeController.CascadeLoopLimit = GameConstants.KITCHEN_MAX_CASCADE_LOOPS;
+                // Bind gravity + spawn systems to the CURRENT GridData, and
+                // re-bind automatically whenever the controller rebuilds it
+                // (RefreshGrid/RegenerateGrid) — otherwise gravity and the
+                // anti-cascade spawn checks operate on an orphaned grid.
+                RebindGridSystems();
+                _gridController.OnGridDataRebuilt -= RebindGridSystems;
+                _gridController.OnGridDataRebuilt += RebindGridSystems;
 
                 _gridController.OnValidSwapComplete += OnSwapComplete;
             }
@@ -521,9 +536,9 @@ namespace MamieCuisine.Gameplay
             if (_showStartCountdown)
             {
                 // Lock the grid so the player can't swap during the 3-2-1 intro.
-                // BeginKitchenPlay() unlocks once the countdown finishes.
-                if (_gridController != null) _gridController.LockInput();
-                StartCoroutine(StartCountdownThenBegin());
+                // BeginKitchenPlay() releases this owner once the countdown finishes.
+                if (_gridController != null) _gridController.LockInput(CountdownLock);
+                _countdownCoroutine = StartCoroutine(StartCountdownThenBegin());
             }
             else
             {
@@ -534,37 +549,46 @@ namespace MamieCuisine.Gameplay
         private IEnumerator StartCountdownThenBegin()
         {
             // Use realtime so the countdown is unaffected by any lingering
-            // timeScale (e.g. slow-mo cleanup after a celebration).
+            // timeScale (e.g. slow-mo cleanup after a celebration) — but hold
+            // between beats while the game is paused, so the countdown cannot
+            // finish (and start the fire / unlock the grid) under the pause menu.
             float beat  = Mathf.Max(0.05f, _countdownBeatDuration);
             float final = Mathf.Max(0.05f, _countdownFinalDuration);
 
+            while (_isGamePaused) yield return null;
             GameEvents.Publish(new GameEvents.KitchenStartCountdownEvent { Step = "3" });
             yield return new WaitForSecondsRealtime(beat);
 
+            while (_isGamePaused) yield return null;
             GameEvents.Publish(new GameEvents.KitchenStartCountdownEvent { Step = "2" });
             yield return new WaitForSecondsRealtime(beat);
 
+            while (_isGamePaused) yield return null;
             GameEvents.Publish(new GameEvents.KitchenStartCountdownEvent { Step = "1" });
             yield return new WaitForSecondsRealtime(beat);
 
+            while (_isGamePaused) yield return null;
             GameEvents.Publish(new GameEvents.KitchenStartCountdownEvent { Step = "PRÉPARE!", IsFinal = true });
             yield return new WaitForSecondsRealtime(final);
 
             // Empty payload tells the UI to fade out.
             GameEvents.Publish(new GameEvents.KitchenStartCountdownEvent { Step = string.Empty });
 
+            while (_isGamePaused) yield return null;
+            _countdownCoroutine = null;
             BeginKitchenPlay();
         }
 
         private void BeginKitchenPlay()
         {
+            // The kitchen may have been torn down while the countdown ran.
+            if (_isEndingKitchen) return;
+
             _isKitchenActive = true;
             _fireGauge.StartFire();
 
-            // Mirror the cascade-aware unlock used elsewhere: only release input
-            // if no cascade is in flight (defensive — at this point there isn't).
-            if (_gridController != null && !_isProcessingCascade)
-                _gridController.UnlockInput();
+            if (_gridController != null)
+                _gridController.UnlockInput(CountdownLock);
 
             Debug.Log("[KitchenGameManager] Kitchen started!");
 
@@ -575,6 +599,32 @@ namespace MamieCuisine.Gameplay
             });
         }
 
+        /// <summary>
+        /// (Re)creates the kitchen gravity system against the controller's CURRENT
+        /// GridData, wires the fillers-only spawn delegate, updates the
+        /// anti-cascade spawn grid ref, and hands the configured gravity to the
+        /// GridController so debug/gravity paths (RemoveTileAt) cannot spawn free
+        /// ingredients through the controller's own default GravitySystem.
+        /// Subscribed to GridController.OnGridDataRebuilt.
+        /// </summary>
+        private void RebindGridSystems()
+        {
+            if (_gridController == null) return;
+
+            TileType[] recipe = _recipeIngredients;
+            _gravitySystem = new GravitySystem(
+                _gridController.GridData,
+                GetGridView(),
+                GetTilePoolManager()
+            );
+            _gravitySystem.SpawnTileFunc = (col, row) =>
+                KitchenGridGenerator.CreateKitchenSpawnTile(col, row, recipe, _currentIngredientRarity);
+
+            KitchenGridGenerator.SetSpawnGridRef(_gridController.GridData);
+
+            _gridController.SetGravitySystem(_gravitySystem);
+        }
+
         #endregion
 
         #region Swap and Cascade Processing
@@ -583,16 +633,92 @@ namespace MamieCuisine.Gameplay
         {
             if (_isProcessingCascade)
             {
-                // BUGFIX: If already processing, unlock input to prevent permanent lock.
-                // PerformSwap() locked input but won't unlock if we return early,
-                // causing swaps to stop working for the rest of the session.
-                _gridController.UnlockInput();
+                // A cascade is already mutating the grid — drop this swap's
+                // follow-up. PerformSwap released its own input lock, and the
+                // cascade keeps its own token until it finishes, so no unlock
+                // is needed here (the old unconditional UnlockInput let the
+                // player swipe DURING cascades).
                 return;
             }
 
             _fireGauge.ResetInactivityTimer();
 
+            // Kitchen special detonation: PerformSwap accepts any swap involving
+            // a SpecialTile as "always valid", but the kitchen pipeline (unlike
+            // the market's CascadeController) never activated it — the special
+            // just slid around forever as an unmatchable dead cell. Detonate it
+            // here, destroying FILLERS ONLY (kitchen invariant), then cascade.
+            var gridData = _gridController.GridData;
+            var specialA = gridData.GetTile(posA.x, posA.y) as SpecialTile;
+            var specialB = gridData.GetTile(posB.x, posB.y) as SpecialTile;
+            if (specialA != null || specialB != null)
+            {
+                StartCoroutine(DetonateKitchenSpecialsThenCascade(specialA, specialB));
+                return;
+            }
+
             StartCoroutine(ProcessKitchenCascades());
+        }
+
+        private IEnumerator DetonateKitchenSpecialsThenCascade(SpecialTile specialA, SpecialTile specialB)
+        {
+            _gridController.LockInput(CascadeLock);
+
+            var toDestroy = new HashSet<Vector2Int>();
+            CollectKitchenSpecialBlast(specialA, toDestroy);
+            CollectKitchenSpecialBlast(specialB, toDestroy);
+
+            if (toDestroy.Count > 0)
+            {
+                yield return DestroyPositions(toDestroy);
+                yield return ApplyKitchenGravity();
+            }
+
+            // ProcessKitchenCascades shares the same lock owner and releases it
+            // when it finishes.
+            yield return StartCoroutine(ProcessKitchenCascades());
+        }
+
+        /// <summary>
+        /// Collects a kitchen special's blast into <paramref name="toDestroy"/>:
+        /// the special itself plus every FILLER in its affected area. Ingredients
+        /// and blockers are protected. Specials caught in the blast chain-detonate.
+        /// </summary>
+        private void CollectKitchenSpecialBlast(SpecialTile special, HashSet<Vector2Int> toDestroy)
+        {
+            if (special == null) return;
+
+            var grid = _gridController.GridData;
+            var pos = special.GridPosition;
+            if (!toDestroy.Add(pos)) return; // already processed (chain loop guard)
+
+            var affected = SpecialTileActivator.GetAffectedPositions(
+                grid, special.SpecialType, pos, special.IsHorizontal);
+
+            GameEvents.Publish(new GameEvents.PowerUpActivatedEvent
+            {
+                PowerUpType = SpecialTileFactory.GetSpecialName(special.SpecialType),
+                Position = pos,
+                AffectedPositions = affected,
+                IsMegaCombo = false
+            });
+
+            for (int i = 0; i < affected.Length; i++)
+            {
+                var p = affected[i];
+                if (!grid.IsValidPosition(p) || toDestroy.Contains(p)) continue;
+
+                var matchable = grid.GetTile(p.x, p.y);
+                if (matchable is SpecialTile chained)
+                {
+                    CollectKitchenSpecialBlast(chained, toDestroy);
+                }
+                else if (matchable is Tile t && TileTypeHelper.IsFiller(t.Type))
+                {
+                    toDestroy.Add(p);
+                }
+                // Ingredients, blockers and empty cells are protected.
+            }
         }
 
         /// <summary>
@@ -604,7 +730,7 @@ namespace MamieCuisine.Gameplay
             _isProcessingCascade = true;
             _cascadeDepth = 0;
 
-            _gridController.LockInput();
+            _gridController.LockInput(CascadeLock);
 
             // try-finally guarantees _isProcessingCascade is reset even if the
             // coroutine is killed (section deactivation) or an exception occurs.
@@ -613,14 +739,12 @@ namespace MamieCuisine.Gameplay
             try
             {
 
-            int maxLoops = 20;
+            int maxLoops = GameConstants.KITCHEN_MAX_CASCADE_LOOPS;
             int loopCount = 0;
 
             while (loopCount < maxLoops)
             {
                 loopCount++;
-                _cascadeDepth++;
-                bool foundAnyMatch = false;
 
                 // 1. Find recipe matches
                 var recipeMatches = RecipeMatchDetector.FindRecipeMatches(
@@ -632,7 +756,10 @@ namespace MamieCuisine.Gameplay
                 if (recipeMatches.Count == 0 && fillerMatches.Count == 0)
                     break;
 
-                foundAnyMatch = true;
+                // Depth counts only iterations that actually matched: the old
+                // pre-increment counted the empty exit iteration too, awarding
+                // "Combo x3" for a 2-chain and DJAKOUADJO one step early.
+                _cascadeDepth++;
 
                 // Debug: log ingredient counts before destruction
                 if (recipeMatches.Count > 0)
@@ -714,29 +841,21 @@ namespace MamieCuisine.Gameplay
 
                 // Small delay between cascade iterations for visual clarity
                 yield return new WaitForSeconds(GameConstants.CASCADE_DELAY);
-
-                if (!foundAnyMatch) break;
             }
 
-            // Award cascade combo bonus after all cascades complete
+            // Award cascade combo bonus after all cascades complete.
+            // ScoreCascadeCombo publishes CascadeComboEvent (and ComboEvent) with
+            // the multiplier-adjusted bonus — publishing a second copy here made
+            // every combo VFX/SFX fire twice with a mismatched point value.
             if (_cascadeDepth >= 3)
             {
                 _scoringManager.ScoreCascadeCombo(_cascadeDepth);
                 _starTracker.RecordCascade(_cascadeDepth);
 
                 bool isMega = _cascadeDepth >= GameConstants.MEGA_COMBO_THRESHOLD;
-                int bonusPoints = isMega ? GameConstants.COMBO_BONUS_5 : GameConstants.COMBO_BONUS_3;
-
-                GameEvents.Publish(new GameEvents.CascadeComboEvent
-                {
-                    CascadeDepth = _cascadeDepth,
-                    BonusPoints = bonusPoints,
-                    IsMegaCombo = isMega
-                });
-
                 Debug.Log(isMega
-                    ? $"[KitchenGameManager] DJAKOUADJO! Cascade x{_cascadeDepth} +{bonusPoints} pts"
-                    : $"[KitchenGameManager] Combo x{_cascadeDepth} +{bonusPoints} pts");
+                    ? $"[KitchenGameManager] DJAKOUADJO! Cascade x{_cascadeDepth}"
+                    : $"[KitchenGameManager] Combo x{_cascadeDepth}");
             }
 
             if (loopCount >= maxLoops)
@@ -778,6 +897,7 @@ namespace MamieCuisine.Gameplay
                 else
                 {
                     Debug.Log("[KitchenGameManager] Deadlock unresolvable after max paid shuffles.");
+                    _gridController.UnlockInput(CascadeLock);
                     EndKitchen(KitchenEndReason.NoMovesLeft);
                     yield break;
                 }
@@ -805,8 +925,15 @@ namespace MamieCuisine.Gameplay
                     if (canPurchase)
                     {
                         // Pause fire and show purchase popup
-                        _fireGauge.PauseFire();
-                        _gridController.LockInput();
+                        _fireGauge.PauseFire(PopupLock);
+                        _gridController.LockInput(PopupLock);
+
+                        // The cascade coroutine exits here (control resumes in
+                        // OnIngredientPurchaseCallback), so run the IsMatched /
+                        // cache cleanup now — skipping it left stale flags that
+                        // blocked swap validation after the popup closed.
+                        ResetMatchFlagsAndCaches();
+                        _gridController.UnlockInput(CascadeLock);
 
                         int cost = GameConstants.KITCHEN_INGREDIENT_PURCHASE_COST;
 
@@ -854,25 +981,32 @@ namespace MamieCuisine.Gameplay
 
             // Safety: reset IsMatched on all surviving tiles to prevent stale flags
             // from blocking swap validation after cascades (e.g. post-Louche).
-            if (_gridController != null)
-            {
-                var grid = _gridController.GridData;
-                for (int c = 0; c < grid.Cols; c++)
-                {
-                    for (int r = 0; r < grid.Rows; r++)
-                    {
-                        var tile = grid.GetTile(c, r);
-                        if (tile != null) tile.IsMatched = false;
-                    }
-                }
-                MatchDetector.MarkAllDirty();
-            }
+            ResetMatchFlagsAndCaches();
 
-            // Unlock input and process any queued swipes
-            if (_isKitchenActive)
+            // Release the cascade's own input lock. Other owners (pause menu,
+            // popups, celebration) keep theirs, so this can no longer unlock
+            // the grid behind a modal.
+            _gridController.UnlockInput(CascadeLock);
+        }
+
+        /// <summary>
+        /// Clears IsMatched on every surviving tile and invalidates the match
+        /// detector caches. Must run on EVERY exit path of the cascade coroutine.
+        /// </summary>
+        private void ResetMatchFlagsAndCaches()
+        {
+            if (_gridController == null) return;
+
+            var grid = _gridController.GridData;
+            for (int c = 0; c < grid.Cols; c++)
             {
-                _gridController.UnlockInput();
+                for (int r = 0; r < grid.Rows; r++)
+                {
+                    var tile = grid.GetTile(c, r);
+                    if (tile != null) tile.IsMatched = false;
+                }
             }
+            MatchDetector.MarkAllDirty();
         }
 
         /// <summary>
@@ -952,9 +1086,9 @@ namespace MamieCuisine.Gameplay
                     _fillerEffects.ActivateMaggi();
                     break;
 
-                case FillerEffectType.Piment:
-                    _fillerEffects.ActivatePiment();
-                    break;
+                // Note: FillerEffectType.Piment is unreachable — Piment was
+                // promoted to an ingredient and GetEffectForTileType never
+                // returns it. The x2 Piment multiplier mechanic is dormant.
 
                 case FillerEffectType.Eau:
                     if (match.Tiles.Count > 0)
@@ -1122,16 +1256,19 @@ namespace MamieCuisine.Gameplay
             if (!_isKitchenActive) return;
 
             // Derniere Chance is a standalone mechanic (not a power-up slot).
-            // Check if the popup component exists in the scene.
-            bool hasDerniereChanceEquipped = _derniereChancePopup != null;
+            // Offer the rescue only if the player actually OWNS one — the old
+            // check ("does the popup GameObject exist") showed a dead-end prompt
+            // to players with zero items.
+            bool canOfferRescue = DerniereChanceManager.IsAvailable
+                && _derniereChancePopup != null
+                && HasComponentInChildren(_derniereChancePopup, "DerniereChancePopupUI");
 
-            if (hasDerniereChanceEquipped && _derniereChancePopup != null
-                && HasComponentInChildren(_derniereChancePopup, "DerniereChancePopupUI"))
+            if (canOfferRescue)
             {
-                Debug.Log("[KitchenGameManager] Fire extinguished but Derniere Chance equipped. Showing rescue popup.");
+                Debug.Log("[KitchenGameManager] Fire extinguished but Derniere Chance available. Showing rescue popup.");
 
-                _fireGauge.PauseFire();
-                _gridController.LockInput();
+                _fireGauge.PauseFire(DerniereChanceLock);
+                _gridController.LockInput(DerniereChanceLock);
 
                 _derniereChancePopup.SetActive(true);
                 _derniereChancePopup.BroadcastMessage("Configure",
@@ -1175,13 +1312,16 @@ namespace MamieCuisine.Gameplay
                 if (rescued)
                 {
                     Debug.Log("[KitchenGameManager] Derniere Chance rescue successful! Resuming kitchen.");
-                    _gridController.UnlockInput();
+                    _fireGauge.ResumeFire(DerniereChanceLock);
+                    _gridController.UnlockInput(DerniereChanceLock);
                     return;
                 }
             }
 
             // Player declined or rescue failed - proceed with defeat
             Debug.Log("[KitchenGameManager] Derniere Chance declined. Kitchen failed.");
+            _fireGauge.ResumeFire(DerniereChanceLock);
+            _gridController.UnlockInput(DerniereChanceLock);
             EndKitchen(KitchenEndReason.FireExtinguished);
         }
 
@@ -1234,6 +1374,11 @@ namespace MamieCuisine.Gameplay
                     // Subscribe to the ad reward event before showing ad
                     GameEvents.Subscribe<GameEvents.AdRewardIngredientsEvent>(OnAdRewardIngredients);
 
+                    // Safety net: if the reward event never arrives (ad SDK
+                    // failure, app backgrounded), resume without ingredients
+                    // instead of leaving the kitchen locked + fire paused forever.
+                    _ingredientPopupTimeout = StartCoroutine(AdRewardTimeoutCoroutine());
+
 #if UNITY_ADS
                     AdManager.ShowRewardedAd(AdRewardType.Ingredients);
 #else
@@ -1255,9 +1400,30 @@ namespace MamieCuisine.Gameplay
         /// Called when the rewarded ad for ingredients completes.
         /// Injects free ingredients onto the grid and resumes play.
         /// </summary>
+        /// <summary>
+        /// Fallback for the WatchAd branch: resumes play if the ad reward event
+        /// never arrives. Without it the kitchen hung forever with the grid
+        /// locked and the fire paused.
+        /// </summary>
+        private System.Collections.IEnumerator AdRewardTimeoutCoroutine()
+        {
+            yield return new WaitForSecondsRealtime(INGREDIENT_POPUP_TIMEOUT * 2f);
+            Debug.LogWarning("[KitchenGameManager] Ad reward never arrived. Resuming without ingredients.");
+            GameEvents.Unsubscribe<GameEvents.AdRewardIngredientsEvent>(OnAdRewardIngredients);
+            _ingredientPopupTimeout = null;
+            ResumeAfterPopup();
+        }
+
         private void OnAdRewardIngredients(GameEvents.AdRewardIngredientsEvent e)
         {
             GameEvents.Unsubscribe<GameEvents.AdRewardIngredientsEvent>(OnAdRewardIngredients);
+
+            // Cancel the ad-reward fallback timeout
+            if (_ingredientPopupTimeout != null)
+            {
+                StopCoroutine(_ingredientPopupTimeout);
+                _ingredientPopupTimeout = null;
+            }
 
             if (_pendingPurchaseMissingTypes != null)
             {
@@ -1279,11 +1445,8 @@ namespace MamieCuisine.Gameplay
             _pendingPurchaseMissingTypes = null;
             _pendingPurchaseCost = 0;
 
-            _fireGauge.ResumeFire();
-            if (_isKitchenActive)
-            {
-                _gridController.UnlockInput();
-            }
+            _fireGauge.ResumeFire(PopupLock);
+            _gridController.UnlockInput(PopupLock);
         }
 
         /// <summary>
@@ -1398,25 +1561,25 @@ namespace MamieCuisine.Gameplay
                     Debug.Log($"[KitchenGameManager] Activated power-up: {powerUp.DisplayName}");
                     UpdateActivationUI(slotIndex);
 
-                    // Highlight tiles for hint power-ups (Oeil de Mamie)
                     if (powerUp.PowerUpType == PowerUpType.OeilDeMamie && _gridController != null)
                     {
+                        // Pure hint power-up: highlight only, no grid mutation.
                         var bestMove = OeilDeMamieEffect.GetLastHighlightPositions();
                         if (bestMove != null)
                         {
                             _gridController.HighlightTiles(bestMove, GameConstants.OEIL_DE_MAMIE_HIGHLIGHT_DURATION);
                         }
                     }
-
-                    // Refresh sprites after LoucheDeMamie shuffle, then cascade
-                    // the pre-existing matches the shuffle guaranteed on the grid.
-                    // Without this, matches sit unprocessed and WouldCreateKitchenMatch
-                    // only checks swap positions, so all swaps appear invalid.
-                    if (powerUp.PowerUpType == PowerUpType.LoucheDeMamie && _gridController != null)
+                    else if (_gridController != null)
                     {
-                        MatchDetector.MarkAllDirty();
-                        _gridController.RefreshAllTileSprites();
-                        StartCoroutine(ProcessKitchenCascades());
+                        // EVERY other power-up may have mutated GridData (cleared
+                        // Charbons, transformed fillers, spawned a special…).
+                        // Refresh views, release views orphaned over emptied
+                        // cells, apply gravity, then cascade resulting matches.
+                        // The old code only did this for LoucheDeMamie, leaving
+                        // ghost tiles over holes after Charbon Ardent and stale
+                        // sprites after Piment Atomique / Maggi Secret.
+                        StartCoroutine(PostPowerUpGridSync());
                     }
 
                     // Publish event so HUD can refresh (BUG-02 fix: single source of truth)
@@ -1447,7 +1610,9 @@ namespace MamieCuisine.Gameplay
         private void OnTargetingComplete(Vector2Int[] targets)
         {
             if (_activeSlotIndex < 0 || _activeSlotIndex >= _equippedPowerUps.Length) return;
-            var powerUp = _equippedPowerUps[_activeSlotIndex];
+            int slotIndex = _activeSlotIndex;
+            _activeSlotIndex = -1;
+            var powerUp = _equippedPowerUps[slotIndex];
             if (powerUp == null) return;
 
             var context = BuildPowerUpContext();
@@ -1456,7 +1621,7 @@ namespace MamieCuisine.Gameplay
             if (activated)
             {
                 Debug.Log($"[KitchenGameManager] Targeting power-up {powerUp.DisplayName} applied on {targets.Length} target(s).");
-                UpdateActivationUI(_activeSlotIndex);
+                UpdateActivationUI(slotIndex);
 
                 // Sync visual state based on power-up type, then cascade
                 if (powerUp.PowerUpType == PowerUpType.PilonDestructeur)
@@ -1465,8 +1630,18 @@ namespace MamieCuisine.Gameplay
                 }
                 else
                 {
-                    StartCoroutine(ProcessKitchenCascades());
+                    StartCoroutine(PostPowerUpGridSync());
                 }
+            }
+            else
+            {
+                // Tell the player why nothing happened (the non-targeting branch
+                // already did this; targeting failures were silent).
+                GameEvents.Publish(new GameEvents.PowerUpActivationFailedEvent
+                {
+                    PowerUpType = powerUp.PowerUpType.ToString(),
+                    Reason = "Activation impossible !"
+                });
             }
         }
 
@@ -1484,7 +1659,66 @@ namespace MamieCuisine.Gameplay
                         yield return coroutine;
                 }
             }
+            // Fill the 3x3 hole before cascading: ProcessKitchenCascades only
+            // applies gravity on iterations that found a match, so a Pilon that
+            // produced no match left permanent holes in the board.
+            yield return ApplyKitchenGravity();
             yield return StartCoroutine(ProcessKitchenCascades());
+        }
+
+        /// <summary>
+        /// Generic post-power-up synchronization: refresh every tile view to the
+        /// current GridData (handles type changes and specials), release views
+        /// left orphaned over cells the effect emptied, fill holes via gravity,
+        /// then process any resulting matches.
+        /// </summary>
+        private IEnumerator PostPowerUpGridSync()
+        {
+            if (_gridController == null) yield break;
+
+            MatchDetector.MarkAllDirty();
+            _gridController.RefreshAllTileSprites();
+
+            yield return ReleaseOrphanViewsForEmptyCells();
+            yield return ApplyKitchenGravity();
+            yield return StartCoroutine(ProcessKitchenCascades());
+        }
+
+        /// <summary>
+        /// Releases (with a burst animation) any TileView still mapped to a cell
+        /// whose GridData is empty — the state Charbon Ardent left behind by
+        /// clearing data without touching views.
+        /// </summary>
+        private IEnumerator ReleaseOrphanViewsForEmptyCells()
+        {
+            var grid = _gridController.GridData;
+            var gridView = GetGridView();
+            var poolManager = GetTilePoolManager();
+            if (grid == null || gridView == null || poolManager == null) yield break;
+
+            var viewsToRelease = new List<TileView>();
+            for (int c = 0; c < grid.Cols; c++)
+            {
+                for (int r = 0; r < grid.Rows; r++)
+                {
+                    var cell = grid.GetCell(c, r);
+                    if (cell == null || !cell.IsEmpty) continue;
+
+                    var pos = new Vector2Int(c, r);
+                    var view = gridView.GetTileViewAt(pos);
+                    if (view == null) continue;
+
+                    view.AnimateMatchBurst(GameConstants.MATCH_BURST_DURATION);
+                    gridView.RemoveTileViewAt(pos);
+                    viewsToRelease.Add(view);
+                }
+            }
+
+            if (viewsToRelease.Count == 0) yield break;
+
+            yield return new WaitForSeconds(GameConstants.MATCH_BURST_DURATION);
+            foreach (var view in viewsToRelease)
+                poolManager.ReleaseTile(view);
         }
 
         private IEnumerator MainDeMamiePostActivation(Vector2Int posA, Vector2Int posB)
@@ -1586,8 +1820,8 @@ namespace MamieCuisine.Gameplay
             }
 
             // Lock input + pause fire ONLY after popup is confirmed available
-            if (_gridController != null) _gridController.LockInput();
-            _fireGauge?.PauseFire();
+            if (_gridController != null) _gridController.LockInput(MidGamePopupLock);
+            _fireGauge?.PauseFire(MidGamePopupLock);
 
             // Activate first — SendMessage doesn't work on inactive GameObjects
             _midGamePopupObject.SetActive(true);
@@ -1601,7 +1835,15 @@ namespace MamieCuisine.Gameplay
         private void OnMidGamePurchaseComplete(Data.PowerUpType type, int slotIndex)
         {
             var newPowerUp = PowerUpFactory.Create(type);
-            if (newPowerUp == null) return;
+            if (newPowerUp == null)
+            {
+                // The popup already spent the cauris — refund instead of
+                // silently eating the purchase.
+                int cost = Data.PowerUpTypeHelper.GetMidGameCost(type);
+                CaurisManager.Earn(cost, $"Refund_MidGamePurchase_{type}");
+                Debug.LogError($"[KitchenGameManager] PowerUpFactory returned null for {type}. Refunded {cost} cauris.");
+                return;
+            }
 
             // Place mid-game purchase in the requested slot
             if (slotIndex >= 0 && slotIndex < _equippedPowerUps.Length)
@@ -1628,11 +1870,8 @@ namespace MamieCuisine.Gameplay
 
         private void OnMidGamePopupClosed()
         {
-            if (_isKitchenActive)
-            {
-                if (_gridController != null) _gridController.UnlockInput();
-                _fireGauge?.ResumeFire();
-            }
+            if (_gridController != null) _gridController.UnlockInput(MidGamePopupLock);
+            _fireGauge?.ResumeFire(MidGamePopupLock);
         }
 
         private GameObject FindMidGamePopupInParent(string canvasNamePrefix)
@@ -1663,6 +1902,14 @@ namespace MamieCuisine.Gameplay
             Debug.Log("[KitchenGameManager] Dish target reached! Starting celebration.");
             _isEndingKitchen = true;
             _starTracker.MarkObjectiveAchieved();
+
+            // The outcome is decided: stop the timer and freeze input NOW.
+            // The gauge kept draining during the ~2.5s celebration, so a win
+            // with a cold gauge could flip into a FireExtinguished defeat —
+            // victory animation followed by a defeat screen and a lost life.
+            _fireGauge?.StopFire();
+            _gridController?.LockInput(CelebrationLock);
+
             StartCoroutine(PlayLastDishCelebration());
         }
 
@@ -1692,7 +1939,10 @@ namespace MamieCuisine.Gameplay
             }
 
             // ── Phase 2: Slow-mo + dish reveal ──
-            Time.timeScale = GameConstants.LAST_DISH_SLOW_MOTION_SCALE;
+            // Never touch timeScale while paused: the pause menu owns it, and
+            // overwriting it un-froze the game behind the pause overlay.
+            if (!_isGamePaused)
+                Time.timeScale = GameConstants.LAST_DISH_SLOW_MOTION_SCALE;
 
             // Publish celebration event NOW — DishRevealTransition reacts to this
             // by emerging the finished dish from the marmite. The Plongeon Royal
@@ -1711,8 +1961,10 @@ namespace MamieCuisine.Gameplay
                 yield return null;
             }
 
-            // Restore normal time before ending
-            Time.timeScale = 1f;
+            // Restore normal time before ending — unless the player paused
+            // mid-celebration; GameManager restores timeScale on resume.
+            if (!_isGamePaused)
+                Time.timeScale = 1f;
 
             // End the kitchen → publishes StageEndedEvent → victory screen flow
             EndKitchen(KitchenEndReason.DishTargetReached);
@@ -1726,8 +1978,21 @@ namespace MamieCuisine.Gameplay
         {
             if (!_isKitchenActive) return;
 
+            // A stage can end while paused (Dernière Chance timeout runs on
+            // realtime). Close the pause first so the results flow starts from
+            // a live game state instead of stacking under the pause menu.
+            if (GameManager.HasInstance && GameManager.Instance.IsPaused)
+                GameManager.Instance.ResumeGame();
+
             _isKitchenActive = false;
-            _gridController.UnlockInput();
+
+            // Release this manager's transient locks, then hold the grid: the
+            // stage is over, so the board must NOT stay swipeable behind the
+            // results screen. The next InitializeKitchen clears all owners via
+            // RefreshGrid → ForceUnlockAllInput.
+            _gridController.UnlockInput(CelebrationLock);
+            _gridController.LockInput(EndedLock);
+
             _fireGauge.StopFire();
             _fillerEffects.ResetAllEffects();
 
@@ -1891,15 +2156,6 @@ namespace MamieCuisine.Gameplay
             return _gridController.PoolManager;
         }
 
-        private GravitySystem GetGravitySystem()
-        {
-            return new GravitySystem(
-                _gridController.GridData,
-                _gridController.GridView,
-                _gridController.PoolManager
-            );
-        }
-
         /// <summary>
         /// Searches the scene for a GameObject named "PowerUpSlotsHUD"
         /// whose parent hierarchy contains a Canvas named with the given prefix.
@@ -1933,9 +2189,14 @@ namespace MamieCuisine.Gameplay
             {
                 GridController = _gridController,
                 GridData = _gridController != null ? _gridController.GridData : null,
+                GridView = _gridController != null ? _gridController.GridView : null,
                 FireGauge = _fireGauge,
                 RecipeIngredients = _recipeIngredients,
-                DishTracker = _dishTracker
+                DishTracker = _dishTracker,
+                // Effects branch on this to pick kitchen vs market rules
+                // (LoucheDeMamie validated its shuffle with MARKET matching when
+                // this was left null).
+                CurrentStageType = "Kitchen"
             };
         }
 
@@ -1989,6 +2250,7 @@ namespace MamieCuisine.Gameplay
             if (_gridController != null)
             {
                 _gridController.OnValidSwapComplete -= OnSwapComplete;
+                _gridController.OnGridDataRebuilt -= RebindGridSystems;
                 _gridController.SwapValidator = null;
                 _gridController.GridPopulator = null;
             }

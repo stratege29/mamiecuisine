@@ -139,6 +139,19 @@ namespace MamieCuisine.Gameplay
                         Debug.LogError($"[KitchenGridGenerator] Unknown tile name '{name}' at row {r}, col {c}.");
                         return false;
                     }
+
+                    // A tile that is neither ingredient, filler, nor obstacle
+                    // (e.g. Ail before it joined the ingredient list, Epices,
+                    // Huile, Sauce, Adjovan) can never join ANY kitchen match:
+                    // it sits on the board as a permanently unmatchable cell.
+                    if (!TileTypeHelper.IsIngredient(type)
+                        && !TileTypeHelper.IsFiller(type)
+                        && !TileTypeHelper.IsObstacle(type))
+                    {
+                        Debug.LogError($"[KitchenGridGenerator] Tile '{name}' at row {r}, col {c} is neither an ingredient nor a filler — it would be unmatchable. Fix the layout.");
+                        return false;
+                    }
+
                     parsed[c, r] = type;
                 }
             }

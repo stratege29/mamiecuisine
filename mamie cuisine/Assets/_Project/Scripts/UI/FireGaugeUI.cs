@@ -164,6 +164,7 @@ namespace MamieCuisine.UI
 
             GameEvents.Subscribe<GameEvents.FireGaugeChangedEvent>(OnFireGaugeChanged);
             GameEvents.Subscribe<GameEvents.FireZoneLabelEvent>(OnFireZoneLabel);
+            GameEvents.Subscribe<GameEvents.StageEndedEvent>(OnStageEnded);
 
             if (_dangerOverlay != null)
                 _dangerOverlay.gameObject.SetActive(false);
@@ -395,7 +396,25 @@ namespace MamieCuisine.UI
         {
             GameEvents.Unsubscribe<GameEvents.FireGaugeChangedEvent>(OnFireGaugeChanged);
             GameEvents.Unsubscribe<GameEvents.FireZoneLabelEvent>(OnFireZoneLabel);
+            GameEvents.Unsubscribe<GameEvents.StageEndedEvent>(OnStageEnded);
             _glowTween?.Kill();
+            if (_rectTransform != null) _rectTransform.DOKill();
+        }
+
+        /// <summary>
+        /// Stops every looping/periodic effect when the stage ends. The flags
+        /// were only ever written by OnFireGaugeChanged, so whatever state the
+        /// gauge died in persisted forever: a fire-out defeat left
+        /// _isDangerShaking=true, spawning a DOShakePosition on the invisible
+        /// HUD every 2.5s for the rest of the app session.
+        /// </summary>
+        private void OnStageEnded(GameEvents.StageEndedEvent _)
+        {
+            _isDangerShaking = false;
+            _isDangerFlashing = false;
+            StopHotGlowPulse();
+            if (_dangerOverlay != null)
+                _dangerOverlay.gameObject.SetActive(false);
             if (_rectTransform != null) _rectTransform.DOKill();
         }
 

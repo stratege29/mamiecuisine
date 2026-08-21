@@ -153,11 +153,11 @@ namespace MamieCuisine.Tests.EditMode
         [Test]
         public void IngredientNames_HasCorrectCount()
         {
-            // Assert
-            Assert.AreEqual(7, GameConstants.MAX_INGREDIENTS,
-                "MAX_INGREDIENTS should be 7 per GDD.");
-            Assert.AreEqual(7, GameConstants.INGREDIENT_NAMES.Length,
-                "INGREDIENT_NAMES array should contain 7 ingredients.");
+            // 24 since the Sprint 13 ingredient expansion (7 original + 17 new).
+            Assert.AreEqual(24, GameConstants.MAX_INGREDIENTS,
+                "Update this pin when the ingredient roster changes.");
+            Assert.AreEqual(GameConstants.MAX_INGREDIENTS, GameConstants.INGREDIENT_NAMES.Length,
+                "INGREDIENT_NAMES must stay in sync with MAX_INGREDIENTS.");
         }
 
         [Test]
@@ -187,11 +187,12 @@ namespace MamieCuisine.Tests.EditMode
         [Test]
         public void FillerNames_HasCorrectCount()
         {
-            // Assert
-            Assert.AreEqual(5, GameConstants.FILLER_TYPES,
-                "FILLER_TYPES should be 5 per GDD.");
-            Assert.AreEqual(5, GameConstants.FILLER_NAMES.Length,
-                "FILLER_NAMES array should contain 5 fillers.");
+            // Piment was promoted from filler to ingredient (TileTypeHelper.IsFiller
+            // no longer includes it), so the canonical filler list is 4 entries.
+            Assert.AreEqual(4, GameConstants.FILLER_TYPES,
+                "FILLER_TYPES should be 4 (Piment is now an ingredient).");
+            Assert.AreEqual(4, GameConstants.FILLER_NAMES.Length,
+                "FILLER_NAMES array should contain 4 fillers.");
         }
 
         [Test]
@@ -211,9 +212,12 @@ namespace MamieCuisine.Tests.EditMode
             // Assert
             Assert.Contains("Charbon", GameConstants.FILLER_NAMES);
             Assert.Contains("Maggi", GameConstants.FILLER_NAMES);
-            Assert.Contains("Piment", GameConstants.FILLER_NAMES);
             Assert.Contains("Eau", GameConstants.FILLER_NAMES);
             Assert.Contains("Ustensile", GameConstants.FILLER_NAMES);
+
+            // Piment is an INGREDIENT now — listing it as a filler filled the
+            // grid with unmatchable tiles (guaranteed soft-lock).
+            CollectionAssert.DoesNotContain(GameConstants.FILLER_NAMES, "Piment");
         }
 
         [Test]

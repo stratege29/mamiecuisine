@@ -16,8 +16,19 @@ namespace MamieCuisine.Gameplay
         private int _remainingUses = 1;
 
         // Pre-allocated buffers: max cross = cols + rows - 1 (7+8-1=14), max fillers = 56
-        private readonly Vector2Int[] _affectedBuffer = new Vector2Int[56];
-        private readonly Vector2Int[] _fillerBuffer = new Vector2Int[56];
+        // Sized on demand — the kitchen grid is configurable; a fixed 56-slot
+        // buffer overran on larger grids (see LoucheDeMamieEffect).
+        private Vector2Int[] _affectedBuffer = new Vector2Int[56];
+        private Vector2Int[] _fillerBuffer = new Vector2Int[56];
+
+        private void EnsureBufferCapacity(int cellCount)
+        {
+            if (_fillerBuffer.Length < cellCount)
+            {
+                _affectedBuffer = new Vector2Int[cellCount];
+                _fillerBuffer = new Vector2Int[cellCount];
+            }
+        }
 
         public PowerUpType PowerUpType => PowerUpType.PimentAtomique;
         public string DisplayName => PowerUpTypeHelper.GetDisplayName(PowerUpType.PimentAtomique);
@@ -53,6 +64,7 @@ namespace MamieCuisine.Gameplay
             }
 
             var grid = context.GridData;
+            EnsureBufferCapacity(grid.Cols * grid.Rows);
             int fillerCount = 0;
 
             // Collect all filler positions

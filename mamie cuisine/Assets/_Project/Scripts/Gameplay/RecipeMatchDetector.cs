@@ -57,12 +57,20 @@ namespace MamieCuisine.Gameplay
         /// <param name="grid">The kitchen grid data.</param>
         /// <param name="recipeIngredients">The 3 TileTypes required by the current recipe.</param>
         /// <returns>List of all recipe matches found.</returns>
+        // Positions already consumed by an accepted triplet during one
+        // FindRecipeMatches scan. Each tile may produce at most ONE dish:
+        // without this, a row "A B C A" emitted two overlapping triplets →
+        // two dishes, double score and double fire boost for 4 tiles.
+        private static readonly HashSet<Vector2Int> _consumedPositions = new HashSet<Vector2Int>();
+
         public static List<RecipeMatch> FindRecipeMatches(GridData grid, TileType[] recipeIngredients)
         {
             var matches = new List<RecipeMatch>();
 
             if (grid == null || recipeIngredients == null || recipeIngredients.Length < 3)
                 return matches;
+
+            _consumedPositions.Clear();
 
             // Scan horizontal triplets
             for (int row = 0; row < grid.Rows; row++)
@@ -71,6 +79,11 @@ namespace MamieCuisine.Gameplay
                 {
                     if (TryGetRecipeTriplet(grid, col, row, 1, 0, recipeIngredients))
                     {
+                        if (_consumedPositions.Contains(_posBuffer[0])
+                            || _consumedPositions.Contains(_posBuffer[1])
+                            || _consumedPositions.Contains(_posBuffer[2]))
+                            continue;
+
                         var match = new RecipeMatch
                         {
                             IsHorizontal = true,
@@ -84,6 +97,10 @@ namespace MamieCuisine.Gameplay
                         match.Tiles.Add(_tileBuffer[1]);
                         match.Tiles.Add(_tileBuffer[2]);
                         matches.Add(match);
+
+                        _consumedPositions.Add(_posBuffer[0]);
+                        _consumedPositions.Add(_posBuffer[1]);
+                        _consumedPositions.Add(_posBuffer[2]);
                     }
                 }
             }
@@ -95,6 +112,11 @@ namespace MamieCuisine.Gameplay
                 {
                     if (TryGetRecipeTriplet(grid, col, row, 0, 1, recipeIngredients))
                     {
+                        if (_consumedPositions.Contains(_posBuffer[0])
+                            || _consumedPositions.Contains(_posBuffer[1])
+                            || _consumedPositions.Contains(_posBuffer[2]))
+                            continue;
+
                         var match = new RecipeMatch
                         {
                             IsHorizontal = false,
@@ -108,6 +130,10 @@ namespace MamieCuisine.Gameplay
                         match.Tiles.Add(_tileBuffer[1]);
                         match.Tiles.Add(_tileBuffer[2]);
                         matches.Add(match);
+
+                        _consumedPositions.Add(_posBuffer[0]);
+                        _consumedPositions.Add(_posBuffer[1]);
+                        _consumedPositions.Add(_posBuffer[2]);
                     }
                 }
             }
@@ -286,7 +312,8 @@ namespace MamieCuisine.Gameplay
                     if (col < grid.Cols - 1)
                     {
                         var right = new Vector2Int(col + 1, row);
-                        if (WouldCreateKitchenMatch(grid, pos, right, recipeIngredients))
+                        if (IsSwappablePair(grid, pos, right)
+                            && WouldCreateKitchenMatch(grid, pos, right, recipeIngredients))
                             return true;
                     }
 
@@ -294,13 +321,34 @@ namespace MamieCuisine.Gameplay
                     if (row < grid.Rows - 1)
                     {
                         var up = new Vector2Int(col, row + 1);
-                        if (WouldCreateKitchenMatch(grid, pos, up, recipeIngredients))
+                        if (IsSwappablePair(grid, pos, up)
+                            && WouldCreateKitchenMatch(grid, pos, up, recipeIngredients))
                             return true;
                     }
                 }
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Mirrors GridController's swap validation: swaps involving empty cells
+        /// or blockers (Obstacle, Caisse) are refused by the input layer, so
+        /// deadlock detection must not count them as "valid moves" — it reported
+        /// a playable board while the player had zero legal swaps (soft-lock on
+        /// "Sans Maggi" challenges with obstacles).
+        /// </summary>
+        private static bool IsSwappablePair(GridData grid, Vector2Int a, Vector2Int b)
+        {
+            var tileA = grid.GetTile(a.x, a.y);
+            var tileB = grid.GetTile(b.x, b.y);
+            if (tileA == null || tileB == null) return false;
+
+            var objA = tileA as Tile;
+            var objB = tileB as Tile;
+            if (objA != null && objA.IsBlocker) return false;
+            if (objB != null && objB.IsBlocker) return false;
+            return true;
         }
 
         /// <summary>
@@ -451,7 +499,8 @@ namespace MamieCuisine.Gameplay
                     if (col < grid.Cols - 1)
                     {
                         var right = new Vector2Int(col + 1, row);
-                        if (WouldCreateRecipeMatch(grid, pos, right, recipeIngredients))
+                        if (IsSwappablePair(grid, pos, right)
+                            && WouldCreateRecipeMatch(grid, pos, right, recipeIngredients))
                             return true;
                     }
 
@@ -459,7 +508,8 @@ namespace MamieCuisine.Gameplay
                     if (row < grid.Rows - 1)
                     {
                         var up = new Vector2Int(col, row + 1);
-                        if (WouldCreateRecipeMatch(grid, pos, up, recipeIngredients))
+                        if (IsSwappablePair(grid, pos, up)
+                            && WouldCreateRecipeMatch(grid, pos, up, recipeIngredients))
                             return true;
                     }
                 }

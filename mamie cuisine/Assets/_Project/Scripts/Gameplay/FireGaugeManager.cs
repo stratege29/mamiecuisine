@@ -51,7 +51,12 @@ namespace MamieCuisine.Gameplay
         private float _currentValue;
         private float _maxValue;
         private bool _isActive;
-        private bool _isPaused;
+        // Pause ownership: several systems pause the gauge at once (pause menu,
+        // tutorial, popups, Éventail). The gauge resumes only when EVERY owner
+        // has released — a single boolean let the pause menu cancel a paid
+        // Éventail freeze, or a power-up expiry un-pause a modal's freeze.
+        private readonly System.Collections.Generic.HashSet<string> _pauseOwners =
+            new System.Collections.Generic.HashSet<string>();
         private float _inactivityTimer;
         private float _elapsedTime;
         private bool _isDecaying;
@@ -70,6 +75,9 @@ namespace MamieCuisine.Gameplay
 
         /// <summary>Whether the fire gauge is actively running.</summary>
         public bool IsActive => _isActive;
+
+        /// <summary>Whether at least one system currently pauses the gauge.</summary>
+        public bool IsPaused => _pauseOwners.Count > 0;
 
         /// <summary>Whether the fire has been extinguished (value reached 0).</summary>
         public bool IsExtinguished => _currentValue <= 0f;
@@ -120,7 +128,7 @@ namespace MamieCuisine.Gameplay
             _maxValue = GameConstants.FIRE_MAX;
             _currentValue = Mathf.Clamp(startValue, 0f, _maxValue);
             _isActive = false;
-            _isPaused = false;
+            _pauseOwners.Clear();
             _inactivityTimer = 0f;
             _elapsedTime = 0f;
             _isDecaying = false;
@@ -137,7 +145,7 @@ namespace MamieCuisine.Gameplay
         public void StartFire()
         {
             _isActive = true;
-            _isPaused = false;
+            _pauseOwners.Clear();
             _inactivityTimer = 0f;
             _elapsedTime = 0f;
             _isDecaying = false;
@@ -157,21 +165,46 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Pauses fire decay (e.g. during pause menu).
+        /// Re-arms an extinguished gauge (Dernière Chance rescue). UpdateFire
+        /// sets _isActive=false when the value hits 0; without re-arming here,
+        /// a rescued kitchen had NO timer for the rest of the stage (the gauge
+        /// never drained again and FireExtinguished could never re-fire).
+        /// Call after boosting the value back above 0.
         /// </summary>
-        public void PauseFire()
+        public void Reignite()
         {
-            _isPaused = true;
-            Debug.Log("[FireGaugeManager] Fire paused");
+            if (_currentValue <= 0f)
+            {
+                Debug.LogWarning("[FireGaugeManager] Reignite called with value at 0 — boost the gauge first.");
+                return;
+            }
+
+            _isActive = true;
+            _inactivityTimer = 0f;
+            _isDecaying = false;
+            _coldZoneTimer = 0f;
+
+            PublishFireEvent();
+            Debug.Log($"[FireGaugeManager] Fire reignited at {_currentValue}");
         }
 
         /// <summary>
-        /// Resumes fire decay after a pause.
+        /// Pauses fire decay on behalf of <paramref name="owner"/>. The gauge
+        /// stays paused until every owner has called ResumeFire.
         /// </summary>
-        public void ResumeFire()
+        public void PauseFire(string owner = "Legacy")
         {
-            _isPaused = false;
-            Debug.Log("[FireGaugeManager] Fire resumed");
+            _pauseOwners.Add(owner);
+            Debug.Log($"[FireGaugeManager] Fire paused by {owner} ({_pauseOwners.Count} owner(s))");
+        }
+
+        /// <summary>
+        /// Releases <paramref name="owner"/>'s pause on fire decay.
+        /// </summary>
+        public void ResumeFire(string owner = "Legacy")
+        {
+            _pauseOwners.Remove(owner);
+            Debug.Log($"[FireGaugeManager] Fire resume requested by {owner} ({_pauseOwners.Count} owner(s) left)");
         }
 
         /// <summary>
@@ -183,7 +216,7 @@ namespace MamieCuisine.Gameplay
         /// <param name="deltaTime">Time elapsed since last frame.</param>
         public void UpdateFire(float deltaTime)
         {
-            if (!_isActive || _isPaused) return;
+            if (!_isActive || IsPaused) return;
 
             _elapsedTime += deltaTime;
 

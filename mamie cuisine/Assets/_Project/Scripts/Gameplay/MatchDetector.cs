@@ -219,15 +219,20 @@ namespace MamieCuisine.Gameplay
             {
                 // Full grid scan (original behavior)
                 FindLineMatchesFull(grid, _cachedMatches);
-                FindLShapeMatchesFull(grid, _cachedMatches);
             }
             else
             {
                 // Partial scan: only check dirty rows and columns.
                 // This is the common case after a single swap (2 dirty rows + 2 dirty cols).
                 FindLineMatchesPartial(grid, _cachedMatches);
-                FindLShapeMatchesPartial(grid, _cachedMatches);
             }
+
+            // L/T/+ shapes are produced by MERGING intersecting line runs, not by
+            // a separate per-cell scan: the old CheckLShapesAt emitted L matches
+            // IN ADDITION to the line matches composing them (a T shape = 4 Match
+            // objects for 7 tiles → basket over-collection, quadruple VFX, and
+            // colliding special-tile creations).
+            MergeIntersectingLineMatches(_cachedMatches);
 
             ClearDirtyFlags();
             _cacheValid = true;
@@ -340,15 +345,49 @@ namespace MamieCuisine.Gameplay
         }
 
         /// <summary>
-        /// Finds all L-shaped matches across the entire grid.
+        /// Merges every horizontal line match with any vertical line match of the
+        /// same type sharing a tile, producing a single MatchL whose Tiles are
+        /// the UNION of both runs and whose special-tile position is the
+        /// intersection. Handles L, T and + shapes (a second crossing vertical
+        /// merges into the same MatchL). Each tile is counted exactly once.
         /// </summary>
-        private static void FindLShapeMatchesFull(GridData grid, List<Match> outMatches)
+        private static void MergeIntersectingLineMatches(List<Match> matches)
         {
-            for (int col = 0; col < grid.Cols; col++)
+            for (int i = 0; i < matches.Count; i++)
             {
-                for (int row = 0; row < grid.Rows; row++)
+                var h = matches[i];
+                if (!h.IsHorizontal) continue;
+
+                for (int j = 0; j < matches.Count; j++)
                 {
-                    CheckLShapesAt(grid, col, row, outMatches);
+                    if (j == i) continue;
+                    var v = matches[j];
+                    if (!v.IsVertical || v.IsHorizontal) continue;
+                    if (h.Tiles.Count == 0 || v.Tiles.Count == 0) continue;
+                    if (h.Tiles[0].TileType != v.Tiles[0].TileType) continue;
+
+                    // Find the shared (intersection) tile, if any
+                    IMatchable shared = null;
+                    for (int k = 0; k < v.Tiles.Count; k++)
+                    {
+                        if (h.Tiles.Contains(v.Tiles[k])) { shared = v.Tiles[k]; break; }
+                    }
+                    if (shared == null) continue;
+
+                    // Merge the vertical run into the horizontal match
+                    for (int k = 0; k < v.Tiles.Count; k++)
+                    {
+                        if (!h.Tiles.Contains(v.Tiles[k]))
+                            h.Tiles.Add(v.Tiles[k]);
+                    }
+                    h.Type = MatchType.MatchL;
+                    h.SpecialTilePosition = shared.GridPosition;
+                    h.IsVertical = true;
+
+                    ReturnMatch(v);
+                    matches.RemoveAt(j);
+                    if (j < i) i--;
+                    j--;
                 }
             }
         }
@@ -384,45 +423,6 @@ namespace MamieCuisine.Gameplay
 
             _processedHorizontal.Clear();
             _processedVertical.Clear();
-        }
-
-        /// <summary>
-        /// Checks only dirty positions for L-shaped matches.
-        /// An L-shape requires tiles in both row and column directions, so we
-        /// check positions at the intersection of dirty rows and dirty columns,
-        /// plus their neighbors (since an L-shape can extend beyond the corner).
-        /// </summary>
-        private static void FindLShapeMatchesPartial(GridData grid, List<Match> outMatches)
-        {
-            // For partial L-shape detection, we need to check all cells in dirty
-            // rows AND all cells in dirty columns. An L-shape corner can be anywhere
-            // along a dirty row or column.
-            // Use a set to avoid checking the same cell twice.
-            // Allocation note: this HashSet is stack-allocated per call; acceptable
-            // because partial scans happen infrequently (only after swaps).
-            var checkedCells = new HashSet<long>();
-
-            foreach (int row in _dirtyRows)
-            {
-                if (row < 0 || row >= grid.Rows) continue;
-                for (int col = 0; col < grid.Cols; col++)
-                {
-                    long key = ((long)col << 32) | (uint)row;
-                    if (checkedCells.Add(key))
-                        CheckLShapesAt(grid, col, row, outMatches);
-                }
-            }
-
-            foreach (int col in _dirtyCols)
-            {
-                if (col < 0 || col >= grid.Cols) continue;
-                for (int row = 0; row < grid.Rows; row++)
-                {
-                    long key = ((long)col << 32) | (uint)row;
-                    if (checkedCells.Add(key))
-                        CheckLShapesAt(grid, col, row, outMatches);
-                }
-            }
         }
 
         // ──────────────────────────────────────────────
@@ -556,86 +556,6 @@ namespace MamieCuisine.Gameplay
             {
                 match.Type = MatchType.Match3;
             }
-        }
-
-        // ──────────────────────────────────────────────
-        // L-Shape Detection
-        // ──────────────────────────────────────────────
-
-        /// <summary>
-        /// Checks all 4 L-shape orientations at a single grid position.
-        /// </summary>
-        private static void CheckLShapesAt(GridData grid, int col, int row, List<Match> outMatches)
-        {
-            var tile = grid.GetTile(col, row);
-            if (tile == null || !tile.CanMatch()) return;
-
-            string tileType = tile.TileType;
-            var pos = new Vector2Int(col, row);
-
-            // Check all 4 L orientations (right+up, left+up, right+down, left+down)
-            Match m;
-            if (IsLShapeAt(grid, pos, tileType, Vector2Int.right, Vector2Int.up, out m))
-                outMatches.Add(m);
-            if (IsLShapeAt(grid, pos, tileType, Vector2Int.left, Vector2Int.up, out m))
-                outMatches.Add(m);
-            if (IsLShapeAt(grid, pos, tileType, Vector2Int.right, Vector2Int.down, out m))
-                outMatches.Add(m);
-            if (IsLShapeAt(grid, pos, tileType, Vector2Int.left, Vector2Int.down, out m))
-                outMatches.Add(m);
-        }
-
-        /// <summary>
-        /// Checks if an L-shape exists at the given position with the specified arms.
-        /// Uses pooled Match objects.
-        /// </summary>
-        private static bool IsLShapeAt(GridData grid, Vector2Int cornerPos, string tileType,
-            Vector2Int arm1Dir, Vector2Int arm2Dir, out Match match)
-        {
-            match = null;
-
-            // Count tiles in arm1 direction (including corner)
-            int arm1Count = 1 + CountInDirection(grid, cornerPos, arm1Dir, tileType);
-
-            // Early exit: if arm1 is too short, skip arm2 entirely
-            if (arm1Count < 3) return false;
-
-            // Count tiles in arm2 direction (including corner)
-            int arm2Count = 1 + CountInDirection(grid, cornerPos, arm2Dir, tileType);
-
-            // L-match requires at least 3 tiles in each arm (including corner counted once per arm)
-            if (arm2Count < 3) return false;
-
-            // Create match with all tiles in both arms (from pool)
-            match = RentMatch();
-            match.Type = MatchType.MatchL;
-            match.SpecialTilePosition = cornerPos;
-            match.IsHorizontal = (arm1Dir.y == 0 || arm2Dir.y == 0);
-            match.IsVertical = (arm1Dir.x == 0 || arm2Dir.x == 0);
-
-            // Add corner tile
-            var cornerTile = grid.GetTile(cornerPos.x, cornerPos.y);
-            match.Tiles.Add(cornerTile);
-
-            // Add arm1 tiles
-            Vector2Int pos = cornerPos + arm1Dir;
-            for (int i = 1; i < arm1Count; i++)
-            {
-                var t = grid.GetTile(pos.x, pos.y);
-                if (t != null) match.Tiles.Add(t);
-                pos += arm1Dir;
-            }
-
-            // Add arm2 tiles
-            pos = cornerPos + arm2Dir;
-            for (int i = 1; i < arm2Count; i++)
-            {
-                var t = grid.GetTile(pos.x, pos.y);
-                if (t != null) match.Tiles.Add(t);
-                pos += arm2Dir;
-            }
-
-            return true;
         }
 
         /// <summary>

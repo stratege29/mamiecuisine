@@ -195,13 +195,33 @@ namespace MamieCuisine.Tests.EditMode
             PlaceTile(grid, 1, 0, TileType.Oignon);
             PlaceTile(grid, 2, 0, TileType.Poisson);
 
-            // Col 1: vertical match
-            PlaceTile(grid, 1, 1, TileType.Poisson);
-            PlaceTile(grid, 1, 2, TileType.Tomate);
+            // Col 4: vertical match, DISJOINT from the horizontal one.
+            // (Each tile may produce at most one dish: overlapping triplets are
+            // deduplicated, so sharing a tile with the row would merge them.)
+            PlaceTile(grid, 4, 1, TileType.Oignon);
+            PlaceTile(grid, 4, 2, TileType.Poisson);
+            PlaceTile(grid, 4, 3, TileType.Tomate);
 
             var matches = RecipeMatchDetector.FindRecipeMatches(grid, _testRecipe);
 
             Assert.AreEqual(2, matches.Count, "Should detect both horizontal and vertical matches");
+        }
+
+        [Test]
+        public void FindRecipeMatches_OverlappingTriplets_CountOnce()
+        {
+            var grid = CreateGrid();
+            // Row 0: "Tomate Oignon Poisson Tomate" — two overlapping windows
+            // (0-2 and 1-3). Only ONE dish may be produced: double-counting was
+            // the double-dish/score exploit.
+            PlaceTile(grid, 0, 0, TileType.Tomate);
+            PlaceTile(grid, 1, 0, TileType.Oignon);
+            PlaceTile(grid, 2, 0, TileType.Poisson);
+            PlaceTile(grid, 3, 0, TileType.Tomate);
+
+            var matches = RecipeMatchDetector.FindRecipeMatches(grid, _testRecipe);
+
+            Assert.AreEqual(1, matches.Count, "Overlapping triplets must produce a single dish");
         }
 
         [Test]
@@ -286,10 +306,11 @@ namespace MamieCuisine.Tests.EditMode
             PlaceTile(grid, 1, 0, TileType.Maggi);
             PlaceTile(grid, 2, 0, TileType.Maggi);
 
-            // Vertical match
-            PlaceTile(grid, 4, 0, TileType.Piment);
-            PlaceTile(grid, 4, 1, TileType.Piment);
-            PlaceTile(grid, 4, 2, TileType.Piment);
+            // Vertical match — Eau, NOT Piment: Piment was promoted to a full
+            // ingredient and no longer matches as a filler.
+            PlaceTile(grid, 4, 0, TileType.Eau);
+            PlaceTile(grid, 4, 1, TileType.Eau);
+            PlaceTile(grid, 4, 2, TileType.Eau);
 
             var matches = RecipeMatchDetector.FindFillerMatches(grid);
 
@@ -360,9 +381,11 @@ namespace MamieCuisine.Tests.EditMode
             PlaceTile(grid, 2, 0, TileType.Charbon);
             PlaceTile(grid, 3, 0, TileType.Charbon);
 
-            var posA = new Vector2Int(1, 0); // Tomate
-            var posB = new Vector2Int(2, 0); // Charbon
-            // Swapping creates: Charbon-Charbon-Charbon (filler match)
+            // Swapping (0,0)↔(1,0) yields "Tomate Charbon Charbon Charbon":
+            // a 3-run of Charbon at columns 1-3. (The old positions (1,0)↔(2,0)
+            // produced "C C T C" — no run of 3, the test could never pass.)
+            var posA = new Vector2Int(0, 0); // Charbon
+            var posB = new Vector2Int(1, 0); // Tomate
 
             bool result = RecipeMatchDetector.WouldCreateKitchenMatch(grid, posA, posB, _testRecipe);
 

@@ -14,7 +14,15 @@ namespace MamieCuisine.Gameplay
         private int _remainingUses = 1;
 
         // Pre-allocated buffer: max grid is 7x8 = 56 tiles
-        private readonly Vector2Int[] _affectedBuffer = new Vector2Int[56];
+        // Sized on demand — the kitchen grid is configurable; a fixed 56-slot
+        // buffer overran on larger grids (see LoucheDeMamieEffect).
+        private Vector2Int[] _affectedBuffer = new Vector2Int[56];
+
+        private void EnsureBufferCapacity(int cellCount)
+        {
+            if (_affectedBuffer.Length < cellCount)
+                _affectedBuffer = new Vector2Int[cellCount];
+        }
 
         public PowerUpType PowerUpType => PowerUpType.CharbonArdent;
         public string DisplayName => PowerUpTypeHelper.GetDisplayName(PowerUpType.CharbonArdent);
@@ -47,6 +55,7 @@ namespace MamieCuisine.Gameplay
             }
 
             var grid = context.GridData;
+            EnsureBufferCapacity(grid.Cols * grid.Rows);
             int affectedCount = 0;
 
             // Scan grid for all Charbon tiles

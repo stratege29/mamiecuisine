@@ -148,6 +148,17 @@ namespace MamieCuisine.UI
             }
             if (!clicked) return;
 
+            // Never intercept a tap that lands ON a UI element: the EventSystem
+            // delivers that click to the element itself. Without this guard, a
+            // tap on "Niveau Suivant" (bottom zone) was swallowed by this
+            // handler and routed to Continue → back to the map.
+            var eventSystem = UnityEngine.EventSystems.EventSystem.current;
+            if (eventSystem != null && eventSystem.IsPointerOverGameObject()) return;
+            var touchNow = Touchscreen.current;
+            if (eventSystem != null && touchNow != null && touchNow.primaryTouch.press.isPressed
+                && eventSystem.IsPointerOverGameObject(touchNow.primaryTouch.touchId.ReadValue()))
+                return;
+
             if (_continueButton != null && _continueButton.interactable)
             {
                 Vector2 pos = mouse != null ? mouse.position.ReadValue()

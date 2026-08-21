@@ -465,6 +465,15 @@ namespace MamieCuisine.Editor
                         usedInRecipe[r, c] = true;
                         usedInRecipe[r, c + 1] = true;
                         usedInRecipe[r, c + 2] = true;
+
+                        // CONSUME the matched ingredients — in the real game a
+                        // recipe match destroys its tiles (only NON-matched
+                        // ingredients are protected). Leaving them in place made
+                        // ProcessMatches re-find the same triplet forever: an
+                        // infinite loop that hung the whole EditMode test suite.
+                        grid[r, c] = TileType.Empty;
+                        grid[r, c + 1] = TileType.Empty;
+                        grid[r, c + 2] = TileType.Empty;
                     }
                 }
             }
@@ -487,6 +496,11 @@ namespace MamieCuisine.Editor
                         usedInRecipe[r, c] = true;
                         usedInRecipe[r + 1, c] = true;
                         usedInRecipe[r + 2, c] = true;
+
+                        // Consume the matched ingredients (see horizontal scan).
+                        grid[r, c] = TileType.Empty;
+                        grid[r + 1, c] = TileType.Empty;
+                        grid[r + 2, c] = TileType.Empty;
                     }
                 }
             }

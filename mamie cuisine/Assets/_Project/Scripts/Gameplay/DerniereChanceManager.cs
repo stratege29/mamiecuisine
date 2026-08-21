@@ -54,9 +54,12 @@ namespace MamieCuisine.Gameplay
                 PlayerPrefs.SetInt(PREFS_KEY, current - 1);
                 PlayerPrefs.Save();
 
-                // Boost fire gauge
+                // Boost fire gauge, then RE-ARM it: UpdateFire set _isActive to
+                // false when the gauge hit 0, and ResumeFire alone left the
+                // timer dead — the rescued kitchen had unlimited time and could
+                // never lose by fire again.
                 fireGauge.AddBoost(GameConstants.DERNIERE_CHANCE_FIRE_BOOST);
-                fireGauge.ResumeFire();
+                fireGauge.Reignite();
 
                 int remaining = Count;
 

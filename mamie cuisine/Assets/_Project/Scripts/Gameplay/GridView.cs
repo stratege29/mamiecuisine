@@ -159,6 +159,27 @@ namespace MamieCuisine.Gameplay
 
         public void SetTileViewAt(Vector2Int gridPos, TileView view)
         {
+            // Safety net: silently overwriting a mapping dropped the previous
+            // TileView from the dictionary while it was still active and owned
+            // by the pool — a permanently visible ghost sprite plus eventual
+            // pool exhaustion. Release the orphan instead, and say so.
+            // (view == null means the caller manages the release themselves —
+            // just clear the mapping.)
+            if (view != null
+                && _tileViews.TryGetValue(gridPos, out var existing)
+                && existing != null && !ReferenceEquals(existing, view))
+            {
+                Debug.LogWarning($"[GridView] SetTileViewAt({gridPos}) overwrote an existing view '{existing.name}'. Releasing it to the pool.");
+                if (_poolManager != null)
+                    _poolManager.ReleaseTile(existing);
+            }
+
+            if (view == null)
+            {
+                _tileViews.Remove(gridPos);
+                return;
+            }
+
             _tileViews[gridPos] = view;
         }
 

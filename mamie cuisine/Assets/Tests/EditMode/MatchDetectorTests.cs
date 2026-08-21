@@ -18,6 +18,13 @@ namespace MamieCuisine.Tests.EditMode
         public void Setup()
         {
             _grid = new GridData(7, 8); // Market grid dimensions
+
+            // MatchDetector is static with a result cache keyed on dirty
+            // regions. Production code invalidates it whenever a grid is
+            // rebuilt (GridController.RefreshGrid); tests must do the same,
+            // otherwise a previous test's clean cache makes FindAllMatches
+            // return a stale empty list for this brand-new grid.
+            MatchDetector.MarkAllDirty();
         }
 
         #region Horizontal Match 3 Tests

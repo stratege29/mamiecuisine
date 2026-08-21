@@ -90,13 +90,17 @@ namespace MamieCuisine.Tests.EditMode
         [Test]
         public void IsIngredient_AllIngredients_ReturnsTrue()
         {
+            // Ail was retired from the ingredient list; Piment was promoted to
+            // ingredient (it is no longer a filler).
             Assert.IsTrue(TileTypeHelper.IsIngredient(TileType.Tomate));
             Assert.IsTrue(TileTypeHelper.IsIngredient(TileType.Oignon));
-            Assert.IsTrue(TileTypeHelper.IsIngredient(TileType.Ail));
+            Assert.IsTrue(TileTypeHelper.IsIngredient(TileType.Piment));
             Assert.IsTrue(TileTypeHelper.IsIngredient(TileType.Poisson));
             Assert.IsTrue(TileTypeHelper.IsIngredient(TileType.Viande));
             Assert.IsTrue(TileTypeHelper.IsIngredient(TileType.BananePlantain));
             Assert.IsTrue(TileTypeHelper.IsIngredient(TileType.Attieke));
+            Assert.IsFalse(TileTypeHelper.IsIngredient(TileType.Ail),
+                "Ail is retired: neither ingredient nor filler");
         }
 
         [Test]
@@ -112,9 +116,10 @@ namespace MamieCuisine.Tests.EditMode
         {
             Assert.IsTrue(TileTypeHelper.IsFiller(TileType.Charbon));
             Assert.IsTrue(TileTypeHelper.IsFiller(TileType.Maggi));
-            Assert.IsTrue(TileTypeHelper.IsFiller(TileType.Piment));
             Assert.IsTrue(TileTypeHelper.IsFiller(TileType.Eau));
             Assert.IsTrue(TileTypeHelper.IsFiller(TileType.Ustensile));
+            Assert.IsFalse(TileTypeHelper.IsFiller(TileType.Piment),
+                "Piment was promoted to a full ingredient");
         }
 
         [Test]
@@ -178,8 +183,8 @@ namespace MamieCuisine.Tests.EditMode
             {
                 var type = TileTypeHelper.GetRandomIngredient(3);
                 types.Add(type);
-                Assert.IsTrue(type == TileType.Tomate || type == TileType.Oignon || type == TileType.Ail,
-                    $"With maxTypes=3, should only get Tomate/Oignon/Ail, got {type}");
+                Assert.IsTrue(type == TileType.Tomate || type == TileType.Oignon || type == TileType.Poisson,
+                    $"With maxTypes=3, should only get Tomate/Oignon/Poisson (first three ingredients), got {type}");
             }
             Assert.GreaterOrEqual(types.Count, 2, "Should produce variety in 50 attempts");
         }
@@ -218,13 +223,15 @@ namespace MamieCuisine.Tests.EditMode
         [Test]
         public void GetIngredientByIndex_ValidIndices_ReturnsCorrectTypes()
         {
+            // Current canonical order (Ail retired): Tomate, Oignon, Poisson,
+            // Viande, BananePlantain, Attieke, Poulet, …
             Assert.AreEqual(TileType.Tomate, TileTypeHelper.GetIngredientByIndex(0));
             Assert.AreEqual(TileType.Oignon, TileTypeHelper.GetIngredientByIndex(1));
-            Assert.AreEqual(TileType.Ail, TileTypeHelper.GetIngredientByIndex(2));
-            Assert.AreEqual(TileType.Poisson, TileTypeHelper.GetIngredientByIndex(3));
-            Assert.AreEqual(TileType.Viande, TileTypeHelper.GetIngredientByIndex(4));
-            Assert.AreEqual(TileType.BananePlantain, TileTypeHelper.GetIngredientByIndex(5));
-            Assert.AreEqual(TileType.Attieke, TileTypeHelper.GetIngredientByIndex(6));
+            Assert.AreEqual(TileType.Poisson, TileTypeHelper.GetIngredientByIndex(2));
+            Assert.AreEqual(TileType.Viande, TileTypeHelper.GetIngredientByIndex(3));
+            Assert.AreEqual(TileType.BananePlantain, TileTypeHelper.GetIngredientByIndex(4));
+            Assert.AreEqual(TileType.Attieke, TileTypeHelper.GetIngredientByIndex(5));
+            Assert.AreEqual(TileType.Poulet, TileTypeHelper.GetIngredientByIndex(6));
         }
 
         [Test]
@@ -234,7 +241,8 @@ namespace MamieCuisine.Tests.EditMode
             Assert.AreEqual(TileType.Tomate, type1, "Negative index should clamp to 0 (Tomate)");
 
             var type2 = TileTypeHelper.GetIngredientByIndex(100);
-            Assert.AreEqual(TileType.Attieke, type2, "Large index should clamp to 6 (Attieke)");
+            Assert.AreEqual(TileTypeHelper.GetIngredientByIndex(TileTypeHelper.IngredientCount - 1), type2,
+                "Large index should clamp to the last ingredient");
         }
 
         #endregion
@@ -242,9 +250,12 @@ namespace MamieCuisine.Tests.EditMode
         #region IngredientCount Tests
 
         [Test]
-        public void IngredientCount_Returns7()
+        public void IngredientCount_MatchesCanonicalList()
         {
-            Assert.AreEqual(7, TileTypeHelper.IngredientCount, "Should have 7 ingredient types");
+            // 32 since the Sprint 13 + "new ingredients" expansions (Ail,
+            // Epices, Huile and Sauce retired; Piment promoted from filler).
+            Assert.AreEqual(32, TileTypeHelper.IngredientCount,
+                "Update this pin when the canonical ingredient list changes");
         }
 
         #endregion

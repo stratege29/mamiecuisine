@@ -52,7 +52,7 @@ namespace MamieCuisine.UI
 
         private CanvasGroup _canvasGroup;
         private int _remainingIngredients;
-        private const int BASKET_TOTAL_CAP = 24;
+        private const int BASKET_TOTAL_CAP = GameConstants.MARKET_CAP_TOTAL;
         private bool _isVisible;
         private int _lastCaurisBalance = -1;
         private GameObject _mamieHudDisplay;
@@ -150,6 +150,12 @@ namespace MamieCuisine.UI
 
             // Refresh cauris display with current balance
             UpdateCaurisDisplay(CaurisManager.Balance);
+
+            // Reset the ingredient counter for the new market phase — it was
+            // only initialized once per scene, so a second market (retry/next
+            // level) showed the previous run's leftover value (usually 0).
+            _remainingIngredients = BASKET_TOTAL_CAP;
+            UpdateIngredientsDisplay();
 
             if (_enableDebugLogs)
                 Debug.Log("[MarketHudUI] HUD shown");

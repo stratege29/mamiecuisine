@@ -16,8 +16,20 @@ namespace MamieCuisine.Gameplay
         private const int MAX_SHUFFLE_ATTEMPTS = 10;
 
         // Pre-allocated buffers for shuffle (max grid 7x8 = 56)
-        private readonly Vector2Int[] _positionBuffer = new Vector2Int[56];
-        private readonly TileType[] _typeBuffer = new TileType[56];
+        // Sized on demand: the kitchen grid is configurable (up to 12×14 = 168
+        // cells), so a fixed 56-slot buffer threw IndexOutOfRangeException on
+        // larger grids, killing the activation mid-mutation.
+        private Vector2Int[] _positionBuffer = new Vector2Int[56];
+        private TileType[] _typeBuffer = new TileType[56];
+
+        private void EnsureBufferCapacity(int cellCount)
+        {
+            if (_positionBuffer.Length < cellCount)
+            {
+                _positionBuffer = new Vector2Int[cellCount];
+                _typeBuffer = new TileType[cellCount];
+            }
+        }
 
         public PowerUpType PowerUpType => PowerUpType.LoucheDeMamie;
         public string DisplayName => PowerUpTypeHelper.GetDisplayName(PowerUpType.LoucheDeMamie);
@@ -97,6 +109,7 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         private void ShuffleTiles(GridData grid)
         {
+            EnsureBufferCapacity(grid.Cols * grid.Rows);
             int count = 0;
 
             // Collect only matchable tile positions and types.

@@ -242,6 +242,13 @@ namespace MamieCuisine.Gameplay
         private void OnLevelQuitRequested(GameEvents.LevelQuitRequestedEvent evt)
         {
             LogDebug("Level quit requested from pause menu");
+
+            // Kill in-flight phase coroutines (ActivateAndInitialize*, hostess
+            // sequences…) BEFORE deactivating their sections — surviving
+            // coroutines touched deactivated objects on the next frame.
+            StopAllCoroutines();
+            _marketManager?.ResetMarket();
+
             UnsubscribeAll();
             SetSectionActive(_powerUpSelectionSection, false);
             SetSectionActive(_marketSection, false);
@@ -563,6 +570,29 @@ namespace MamieCuisine.Gameplay
         /// </summary>
         private void AutoEquipFromInventory()
         {
+            int currentLevel = _levelConfig != null ? _levelConfig.levelNumber : -1;
+
+            // Retry of the same level: keep the loadout and refresh instances,
+            // but do NOT consume inventory again — each retry used to burn up
+            // to 4 more power-ups from the player's inventory.
+            if (currentLevel >= 0 && currentLevel == _lastEquippedLevelNumber)
+            {
+                for (int i = 0; i < _equippedPowerUpTypes.Length; i++)
+                {
+                    if (_equippedPowerUpTypes[i] != PowerUpType.None)
+                        _equippedPowerUps[i] = PowerUpFactory.Create(_equippedPowerUpTypes[i]);
+                }
+                LogDebug($"AutoEquipFromInventory: retry of level {currentLevel} — loadout kept, inventory untouched.");
+                return;
+            }
+
+            // Fresh level: clear any loadout left from the previous level.
+            for (int i = 0; i < _equippedPowerUpTypes.Length; i++)
+            {
+                _equippedPowerUpTypes[i] = PowerUpType.None;
+                _equippedPowerUps[i] = null;
+            }
+
             int slot = 0;
             foreach (PowerUpType type in System.Enum.GetValues(typeof(PowerUpType)))
             {
@@ -592,7 +622,12 @@ namespace MamieCuisine.Gameplay
                 Debug.LogWarning("[LevelFlowManager] AutoEquipFromInventory: no power-ups in inventory!");
             else
                 Debug.Log($"[LevelFlowManager] AutoEquipFromInventory: equipped {slot}/{GameConstants.POWERUP_SLOT_COUNT} slots");
+
+            _lastEquippedLevelNumber = currentLevel;
         }
+
+        // Level for which inventory was already consumed (retry guard).
+        private int _lastEquippedLevelNumber = -1;
 
         /// <summary>
         /// Debug helper: auto-equips power-up into slot 0 without consuming inventory.
@@ -693,6 +728,11 @@ namespace MamieCuisine.Gameplay
         {
             _currentFlowState = FlowState.Market;
             LogDebug("Phase: Market");
+
+            // The results screen hides the HUD canvases (alpha 0, raycasts off)
+            // and nothing restored them — retry/next-level ran with an invisible,
+            // untouchable HUD. Restore on every phase entry.
+            RestoreHudCanvas("MarketHud_Canvas");
 
             // Transition game state
             GameManager.Instance.ChangeState(GameState.Market);
@@ -861,6 +901,9 @@ namespace MamieCuisine.Gameplay
         {
             _currentFlowState = FlowState.Kitchen;
             LogDebug("Phase: Kitchen");
+
+            // Restore the HUD hidden by the results screen (see StartMarketPhase).
+            RestoreHudCanvas("KitchenHud_Canvas");
 
             // Transition game state
             GameManager.Instance.ChangeState(GameState.Kitchen);
@@ -1285,6 +1328,11 @@ namespace MamieCuisine.Gameplay
             ResetResultsCanvasSortOrder();
             SetSectionActive(_resultsSection, false);
 
+            // Drop the failed attempt's stage result: LevelStars is the MINIMUM
+            // across recorded stages, so keeping it forced 0 stars (and 0
+            // cauris) on the eventual victory, with an inflated total score.
+            _levelScoreManager?.RemoveStageResult("Kitchen");
+
             // Don't call ResetAndRestart — StartKitchenPhase handles everything:
             // ChangeState(Kitchen) → HUD shows, SetBasketData, ConfigureFromLevel,
             // ActivateAndInitializeKitchen (waits 1 frame then InitializeKitchen).
@@ -1399,7 +1447,17 @@ namespace MamieCuisine.Gameplay
             {
                 if (string.IsNullOrEmpty(name)) continue;
                 if (System.Enum.TryParse<TileType>(name, out var tileType))
+                {
+                    // Reject types that are not actual fillers ("Piment" is now
+                    // an ingredient): spawning them as fillers filled the grid
+                    // with unmatchable tiles — guaranteed soft-lock.
+                    if (!TileTypeHelper.IsFiller(tileType))
+                    {
+                        Debug.LogError($"[LevelFlowManager] '{name}' is configured as a filler but IsFiller({tileType}) is false — ignored. Fix the level config (valid: {string.Join(", ", GameConstants.FILLER_NAMES)}).");
+                        continue;
+                    }
                     types.Add(tileType);
+                }
                 else
                     Debug.LogWarning($"[LevelFlowManager] Unknown filler name: '{name}'");
             }
@@ -1623,6 +1681,35 @@ namespace MamieCuisine.Gameplay
                         break;
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// Restores a gameplay HUD canvas hidden by EnsureResultsCanvasOnTop
+        /// (which sets alpha 0 / blocksRaycasts false on both HUD canvases).
+        /// Called on every phase entry so retry/next-level never plays blind.
+        /// </summary>
+        private void RestoreHudCanvas(string canvasName)
+        {
+            var allCanvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var canvas in allCanvases)
+            {
+                if (canvas.gameObject.name != canvasName) continue;
+
+                if (!canvas.gameObject.activeSelf)
+                    canvas.gameObject.SetActive(true);
+                if (!canvas.enabled)
+                    canvas.enabled = true;
+
+                var cg = canvas.GetComponent<CanvasGroup>();
+                if (cg != null)
+                {
+                    cg.alpha = 1f;
+                    cg.blocksRaycasts = true;
+                }
+
+                LogDebug($"Restored HUD canvas: {canvasName}");
+                break;
             }
         }
 

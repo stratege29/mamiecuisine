@@ -260,7 +260,12 @@ namespace MamieCuisine.Gameplay
 
             float flashTime  = duration * 0.17f;
             float squashTime = duration * 0.18f;
-            float shrinkTime = duration - flashTime;
+            // The sequence is squash (appended) THEN shrink (appended): their sum
+            // must equal `duration`, because callers wait exactly `duration` before
+            // releasing the view to the pool. The old `duration - flashTime` made
+            // the sequence 1% longer than the wait — the tween was killed right
+            // before its end and the tile could pop back to full scale for a frame.
+            float shrinkTime = duration - squashTime;
             float spinAngle  = (Random.value < 0.5f ? -1f : 1f) * GameConstants.MATCH_BURST_SPIN_DEGREES;
             Vector3 peakScale = _baseScale * GameConstants.MATCH_BURST_PEAK_SCALE;
 

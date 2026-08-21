@@ -153,6 +153,7 @@ namespace MamieCuisine.Gameplay
             if (movablePositions.Count <= 1) return;
 
             // Group ingredients by type
+            bool hasRecipe = recipeIngredients != null && recipeIngredients.Length >= 3;
             var ingredientsByType = new Dictionary<TileType, List<Tile>>();
             if (recipeIngredients != null)
             {
@@ -162,8 +163,15 @@ namespace MamieCuisine.Gameplay
 
             foreach (var tile in ingredientList)
             {
-                if (ingredientsByType.ContainsKey(tile.Type))
+                if (hasRecipe && ingredientsByType.ContainsKey(tile.Type))
                     ingredientsByType[tile.Type].Add(tile);
+                else
+                    // Off-recipe ingredient (tutorial layouts, power-up
+                    // transformations): relocate it with the fillers. Dropping
+                    // it from BOTH pools left its old cell holding a tile that
+                    // was also written elsewhere — the same Tile instance on
+                    // two cells, corrupting every downstream system.
+                    fillerList.Add(tile);
             }
 
             // Strategy: place recipe ingredients in clusters near each other
@@ -218,6 +226,14 @@ namespace MamieCuisine.Gameplay
                     tile.GridPosition = pos;
                     placedTiles[pos] = tile;
                 }
+            }
+
+            // Every movable position MUST have a placement — a partial write-back
+            // duplicates tiles (old tile left in place + same instance elsewhere).
+            if (placedTiles.Count != movablePositions.Count)
+            {
+                Debug.LogError($"[DeadlockResolver] Shuffle placement mismatch: {placedTiles.Count} placed for {movablePositions.Count} positions. Aborting write-back.");
+                return;
             }
 
             // Write all tiles back to the grid

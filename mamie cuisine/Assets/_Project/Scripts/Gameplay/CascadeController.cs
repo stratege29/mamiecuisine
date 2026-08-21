@@ -262,7 +262,12 @@ namespace MamieCuisine.Gameplay
                 if (SpecialTileFactory.MatchCreatesSpecial(match.Type))
                 {
                     var special = SpecialTileFactory.CreateFromMatch(match);
-                    if (special != null)
+                    // _specialPositions.Add returning false = another match
+                    // already claims this cell this iteration. Creating both
+                    // made the second SetTile/SetTileViewAt silently clobber
+                    // the first — leaking its TileView out of the pool as a
+                    // permanent ghost sprite.
+                    if (special != null && _specialPositions.Add(match.SpecialTilePosition))
                     {
                         var creation = new SpecialTileCreation
                         {
@@ -270,7 +275,6 @@ namespace MamieCuisine.Gameplay
                             Position = match.SpecialTilePosition
                         };
                         _specialCreations.Add(creation);
-                        _specialPositions.Add(match.SpecialTilePosition);
                     }
                 }
             }
@@ -416,7 +420,6 @@ namespace MamieCuisine.Gameplay
             // chromatic white, squashes to 1.4×, spawns a shockwave ring + spark fan,
             // then shrinks/spins to zero. Total time: BURST_DURATION (~180ms).
             bool hasAnimations = false;
-            int destroyedCount = 0;
 
             foreach (var tile in _allTilesToDestroy)
             {
@@ -425,7 +428,6 @@ namespace MamieCuisine.Gameplay
                 {
                     view.AnimateMatchBurst(BURST_DURATION);
                     hasAnimations = true;
-                    destroyedCount++;
 
                     _gridData.ClearTile(tile.GridPosition.x, tile.GridPosition.y);
                     _gridView.RemoveTileViewAt(tile.GridPosition);
@@ -457,15 +459,24 @@ namespace MamieCuisine.Gameplay
             }
 
             // Publish screen shake for match-4+ — CameraShake consumes ScreenShakeEvent.
-            // Match-3 gets no shake to avoid camera jitter during long cascades.
-            if (destroyedCount >= 4)
+            // Keyed off the MATCH TYPE, not the cumulative tile count of the whole
+            // step: two simultaneous match-3s (6 tiles) or an Élan row-clear used
+            // to trigger the match-5 shake, which was never the intent.
+            bool hasMatch4 = false;
+            bool hasMatch5 = false;
+            for (int i = 0; i < matches.Count; i++)
             {
-                float intensity = destroyedCount >= 5
-                    ? GameConstants.SCREEN_SHAKE_MATCH5
-                    : GameConstants.SCREEN_SHAKE_MATCH4;
+                var type = matches[i].Type;
+                if (type == MatchType.Match4) hasMatch4 = true;
+                else if (type == MatchType.Match5 || type == MatchType.MatchL) hasMatch5 = true;
+            }
+            if (hasMatch4 || hasMatch5)
+            {
                 GameEvents.Publish(new GameEvents.ScreenShakeEvent
                 {
-                    Intensity = intensity,
+                    Intensity = hasMatch5
+                        ? GameConstants.SCREEN_SHAKE_MATCH5
+                        : GameConstants.SCREEN_SHAKE_MATCH4,
                     Duration = GameConstants.SCREEN_SHAKE_MATCH_DURATION
                 });
             }
@@ -549,7 +560,7 @@ namespace MamieCuisine.Gameplay
         /// Used for special tile activations that should not trigger cascades.
         /// Marks destroyed positions dirty for subsequent match detection.
         /// </summary>
-        public IEnumerator DestroyTilesAt(List<Vector2Int> positions)
+        public IEnumerator DestroyTilesAt(List<Vector2Int> positions, bool protectIngredients = false)
         {
             var viewsToRelease = new List<TileView>();
             bool hasAnimations = false;
@@ -561,6 +572,11 @@ namespace MamieCuisine.Gameplay
 
                 var tile = _gridData.GetTile(pos.x, pos.y);
                 if (tile == null) continue;
+
+                // Kitchen invariant: specials/effects only destroy fillers —
+                // ingredients are consumed exclusively by recipe matches.
+                if (protectIngredients && tile is Tile t && TileTypeHelper.IsIngredient(t.Type))
+                    continue;
 
                 // Mark dirty for next match detection pass
                 MatchDetector.MarkDirty(pos);

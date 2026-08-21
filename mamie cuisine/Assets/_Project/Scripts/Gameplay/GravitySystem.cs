@@ -207,14 +207,21 @@ namespace MamieCuisine.Gameplay
                         }
                         else
                         {
-                            // End of an empty run — spawn tiles into it
+                            // End of an empty run — spawn tiles into it.
+                            // Every tile in the run gets the SAME drop distance
+                            // (the run length): start rows are then distinct
+                            // (spawnRow + N) and durations identical, so the
+                            // column falls in formation. The old `i + 1` made
+                            // (spawnRow + dropDist) collapse to the same start
+                            // row for every tile — all sprites stacked on one
+                            // point, departing at different speeds and visibly
+                            // passing through each other.
                             if (emptyRunCount > 0)
                             {
                                 for (int i = 0; i < emptyRunCount; i++)
                                 {
                                     int spawnRow = emptyRunStart - i;
-                                    int dropDist = i + 1;
-                                    SpawnTileAt(c, spawnRow, dropDist, spawnTweens, spawnedViews);
+                                    SpawnTileAt(c, spawnRow, emptyRunCount, spawnTweens, spawnedViews);
                                     anyMoved = true;
                                 }
                                 emptyRunCount = 0;
@@ -272,6 +279,10 @@ namespace MamieCuisine.Gameplay
                         var pos = new Vector2Int(c, r);
                         view.SetWorldPosition(_gridView.GridToWorldPosition(pos));
                         _gridView.SetTileViewAt(pos, view);
+
+                        // Without this the force-filled tile is invisible to the
+                        // next partial match scan (its row/col stays "clean").
+                        MatchDetector.MarkDirty(pos);
 
                         Debug.LogWarning($"[GravitySystem] FORCE-FILLED empty cell at ({c},{r}) with {tile.Type}");
                         issuesFound++;

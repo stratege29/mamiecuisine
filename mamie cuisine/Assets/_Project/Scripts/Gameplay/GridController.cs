@@ -98,21 +98,77 @@ namespace MamieCuisine.Gameplay
         public System.Action<Vector2Int, Vector2Int> OnValidSwapComplete;
 
         /// <summary>
-        /// Locks input processing (used during cascade processing by MarketGameManager).
+        /// Fired after RefreshGrid/RegenerateGrid replace GridData and
+        /// GravitySystem with fresh instances. Managers holding references to
+        /// either (KitchenGameManager, spawn delegates) MUST re-bind here,
+        /// otherwise gravity and spawn checks operate on an orphaned grid.
         /// </summary>
-        public void LockInput()
+        public System.Action OnGridDataRebuilt;
+
+        // Input lock ownership. Several systems hold the lock at the same time
+        // (pause menu, cascade processing, popups, countdown, power-ups); input
+        // only unlocks once EVERY owner has released. A single boolean here let
+        // any UnlockInput() clobber another system's lock (grid live behind the
+        // pause menu, swaps during cascades).
+        private readonly HashSet<string> _inputLockOwners = new HashSet<string>();
+
+        private const string SwapLockOwner = "GridController.Swap";
+        private const string GravityLockOwner = "GridController.Gravity";
+
+        /// <summary>
+        /// Locks input processing on behalf of <paramref name="owner"/>.
+        /// Input stays locked until every owner has called UnlockInput.
+        /// </summary>
+        public void LockInput(string owner = "Legacy")
         {
-            _inputManager.IsLocked = true;
-            _inputManager.ResetDragState();
+            _inputLockOwners.Add(owner);
+            ApplyInputLockState();
+            if (_inputManager != null) _inputManager.ResetDragState();
         }
 
         /// <summary>
-        /// Unlocks input and processes any queued swipes.
+        /// Releases <paramref name="owner"/>'s input lock. Processes queued
+        /// swipes once no owner holds the lock anymore.
         /// </summary>
-        public void UnlockInput()
+        public void UnlockInput(string owner = "Legacy")
         {
-            _inputManager.IsLocked = false;
-            ProcessQueuedSwipe();
+            _inputLockOwners.Remove(owner);
+            ApplyInputLockState();
+            if (_inputLockOwners.Count == 0)
+                ProcessQueuedSwipe();
+        }
+
+        /// <summary>
+        /// Releases every input lock. Only for full-reset paths (grid rebuild,
+        /// stage initialization) where owners from killed coroutines must not
+        /// leave input dead forever.
+        /// </summary>
+        public void ForceUnlockAllInput()
+        {
+            _inputLockOwners.Clear();
+            ApplyInputLockState();
+        }
+
+        public bool IsInputLocked => _inputLockOwners.Count > 0;
+
+        /// <summary>
+        /// True when a system OTHER than <paramref name="owner"/> holds the
+        /// input lock. Lets a lock-holding auto-play effect (MamieAdjoua) defer
+        /// to cascades, pause and popups without being blocked by its own lock.
+        /// </summary>
+        public bool IsInputLockedByOther(string owner)
+        {
+            if (_inputLockOwners.Count == 0) return false;
+            if (_inputLockOwners.Count > 1) return true;
+            return !_inputLockOwners.Contains(owner);
+        }
+
+        private void ApplyInputLockState()
+        {
+            if (_inputManager == null) return;
+            // Targeting mode needs taps, so the swipe lock is suspended while it
+            // runs; held owners re-apply the moment targeting exits.
+            _inputManager.IsLocked = !_isTargetingMode && _inputLockOwners.Count > 0;
         }
 
         private void Awake()
@@ -400,7 +456,7 @@ namespace MamieCuisine.Gameplay
             // Force-reset state in case a previous coroutine was killed
             // mid-animation (e.g. section deactivated during swap animation).
             _isAnimating = false;
-            if (_inputManager != null) _inputManager.IsLocked = false;
+            ForceUnlockAllInput();
             _swipeQueue.Clear();
 
             // Full grid rebuild — invalidate all MatchDetector caches
@@ -424,6 +480,21 @@ namespace MamieCuisine.Gameplay
             }
 
             GenerateAndRender();
+
+            // Let managers re-bind their gravity/spawn systems to the fresh
+            // GridData (they would otherwise keep operating on the old instance).
+            OnGridDataRebuilt?.Invoke();
+        }
+
+        /// <summary>
+        /// Replaces the controller's gravity system with an externally configured
+        /// one (kitchen fillers-only spawning). Ensures RemoveTileAt and other
+        /// controller-driven gravity paths use the same rules as the stage.
+        /// </summary>
+        public void SetGravitySystem(GravitySystem gravitySystem)
+        {
+            if (gravitySystem != null)
+                _gravitySystem = gravitySystem;
         }
 
         private void AdjustCamera()
@@ -564,7 +635,7 @@ namespace MamieCuisine.Gameplay
         private IEnumerator PerformSwap(Vector2Int from, Vector2Int to)
         {
             _isAnimating = true;
-            _inputManager.IsLocked = true;
+            LockInput(SwapLockOwner);
 
             // Any swap involving a SpecialTile is implicitly valid: the special
             // detonates after the swap regardless of whether a traditional match forms.
@@ -654,21 +725,24 @@ namespace MamieCuisine.Gameplay
                 if (viewB != null) viewB.PlayInvalidSwapShake();
 
                 _isAnimating = false;
-                _inputManager.IsLocked = false;
-
-                // Process next queued swipe if any
-                ProcessQueuedSwipe();
+                UnlockInput(SwapLockOwner);
                 yield break;
             }
 
             // Valid swap: Notify listeners (MarketGameManager/KitchenGameManager will handle cascades)
             Debug.Log($"[GridController] Valid swap complete ({from} → {to}). OnValidSwapComplete subscribers: {OnValidSwapComplete?.GetInvocationList()?.Length ?? 0}");
+            // Turn-counter power-ups (Oeil de Mamie) listen for this; it had no
+            // publisher before, so those power-ups never ticked.
+            MamieCuisine.Core.GameEvents.Publish(new MamieCuisine.Core.GameEvents.SwapCompletedEvent());
             OnValidSwapComplete?.Invoke(from, to);
 
             if (OnValidSwapComplete != null)
             {
-                // External manager handles cascades and input unlocking
+                // External manager handles cascades; it acquired its own input
+                // lock synchronously inside the OnValidSwapComplete handler, so
+                // releasing the swap lock here cannot open an input window.
                 _isAnimating = false;
+                UnlockInput(SwapLockOwner);
                 yield break;
             }
 
@@ -677,10 +751,7 @@ namespace MamieCuisine.Gameplay
                 yield return StartCoroutine(_gravitySystem.ApplyGravity());
 
             _isAnimating = false;
-            _inputManager.IsLocked = false;
-
-            // Process next queued swipe if any
-            ProcessQueuedSwipe();
+            UnlockInput(SwapLockOwner);
         }
 
         /// <summary>
@@ -719,6 +790,8 @@ namespace MamieCuisine.Gameplay
 
             GenerateAndRender();
             AdjustCamera();
+
+            OnGridDataRebuilt?.Invoke();
         }
 
         /// <summary>
@@ -764,12 +837,12 @@ namespace MamieCuisine.Gameplay
         private IEnumerator ApplyGravityAfterRemove()
         {
             _isAnimating = true;
-            _inputManager.IsLocked = true;
+            LockInput(GravityLockOwner);
 
             yield return StartCoroutine(_gravitySystem.ApplyGravity());
 
             _isAnimating = false;
-            _inputManager.IsLocked = false;
+            UnlockInput(GravityLockOwner);
         }
 
         #endregion
@@ -929,9 +1002,10 @@ namespace MamieCuisine.Gameplay
             _selectedTargets.Clear();
             _onTargetingComplete = onComplete;
 
-            // Keep input UNLOCKED so taps can be detected during targeting.
+            // Targeting suspends the swipe lock so taps can be detected; held
+            // lock owners re-apply automatically when targeting exits.
             // Swipes are blocked by the _isTargetingMode check in OnSwipeDetected.
-            if (_inputManager != null) _inputManager.IsLocked = false;
+            ApplyInputLockState();
 
             // Publish event for UI feedback
             MamieCuisine.Core.GameEvents.Publish(new MamieCuisine.Core.GameEvents.TargetingModeEnteredEvent
@@ -951,8 +1025,8 @@ namespace MamieCuisine.Gameplay
             _selectedTargets.Clear();
             _onTargetingComplete = null;
 
-            // Unlock swipe input
-            if (_inputManager != null) _inputManager.IsLocked = false;
+            // Re-apply whatever locks other systems still hold (pause, popups…)
+            ApplyInputLockState();
 
             MamieCuisine.Core.GameEvents.Publish(new MamieCuisine.Core.GameEvents.TargetingModeExitedEvent
             {
@@ -989,8 +1063,8 @@ namespace MamieCuisine.Gameplay
                 _selectedTargets.Clear();
                 _onTargetingComplete = null;
 
-                // Unlock swipe input
-                if (_inputManager != null) _inputManager.IsLocked = false;
+                // Re-apply whatever locks other systems still hold
+                ApplyInputLockState();
 
                 MamieCuisine.Core.GameEvents.Publish(new MamieCuisine.Core.GameEvents.TargetingModeExitedEvent
                 {
@@ -1013,6 +1087,7 @@ namespace MamieCuisine.Gameplay
             }
 
             GridPopulator = null;
+            OnGridDataRebuilt = null;
         }
     }
 }

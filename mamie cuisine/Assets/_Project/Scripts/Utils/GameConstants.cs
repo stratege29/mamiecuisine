@@ -61,7 +61,7 @@ namespace MamieCuisine.Utils
         public const int MAX_INGREDIENTS = 24;
 
         /// <summary>Number of filler types used in the kitchen grid.</summary>
-        public const int FILLER_TYPES = 5;
+        public const int FILLER_TYPES = 4;
 
         /// <summary>Ingredient names (for reference; actual data should come from level config).</summary>
         public static readonly string[] INGREDIENT_NAMES = new string[]
@@ -72,12 +72,16 @@ namespace MamieCuisine.Utils
             "Crabe", "Arachide", "Sauce"
         };
 
-        /// <summary>Filler names used in the kitchen grid.</summary>
+        /// <summary>
+        /// Filler names used in the kitchen grid. Piment was PROMOTED to a full
+        /// ingredient (TileTypeHelper.IsFiller no longer includes it) — a level
+        /// config listing "Piment" as a filler filled the grid with unmatchable
+        /// tiles and guaranteed a soft-lock.
+        /// </summary>
         public static readonly string[] FILLER_NAMES = new string[]
         {
             "Charbon",
             "Maggi",
-            "Piment",
             "Eau",
             "Ustensile"
         };

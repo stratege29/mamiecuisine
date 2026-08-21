@@ -74,6 +74,15 @@ namespace MamieCuisine.UI
         private static System.Action<GameEvents.DishTargetCelebrationEvent> _bootstrapHandler;
         private static DishRevealTransition _currentInstance;
 
+        // See KitchenStartCountdownUI.ResetStaticFields — required with domain
+        // reload disabled so the bootstrap re-subscribes each play session.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticFields()
+        {
+            _bootstrapHandler = null;
+            _currentInstance = null;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoBootstrap()
         {
@@ -113,8 +122,13 @@ namespace MamieCuisine.UI
             BuildProceduralSprites();
 
             GameEvents.Subscribe<GameEvents.DishTargetCelebrationEvent>(OnCelebration);
-            // Kill any leftover transition state on hard transitions only —
-            // NOT on StageEnded (which fires while our reveal is still playing).
+            // Kill any leftover transition state on hard transitions immediately,
+            // and on StageEnded after a short grace period (the reveal is still
+            // playing when StageEnded fires). The victory → "Niveau Suivant" path
+            // publishes NONE of the hard-transition events, so without the
+            // StageEnded hook the dish sprite and VICTOIRE text leaked into the
+            // next level — one more copy per victory.
+            GameEvents.Subscribe<GameEvents.StageEndedEvent>(OnStageEnded);
             GameEvents.Subscribe<GameEvents.SceneLoadedEvent>(OnSceneLoaded);
             GameEvents.Subscribe<GameEvents.LevelQuitRequestedEvent>(OnQuitRequested);
             GameEvents.Subscribe<GameEvents.LevelRetryRequestedEvent>(OnRetryRequested);
@@ -125,14 +139,32 @@ namespace MamieCuisine.UI
             ClearAllActive();
             if (_currentInstance == this) _currentInstance = null;
             GameEvents.Unsubscribe<GameEvents.DishTargetCelebrationEvent>(OnCelebration);
+            GameEvents.Unsubscribe<GameEvents.StageEndedEvent>(OnStageEnded);
             GameEvents.Unsubscribe<GameEvents.SceneLoadedEvent>(OnSceneLoaded);
             GameEvents.Unsubscribe<GameEvents.LevelQuitRequestedEvent>(OnQuitRequested);
             GameEvents.Unsubscribe<GameEvents.LevelRetryRequestedEvent>(OnRetryRequested);
+
+            // Procedural textures are not garbage-collected with their owner.
+            if (_haloSprite != null) Destroy(_haloSprite.texture);
+            if (_sparkleSprite != null) Destroy(_sparkleSprite.texture);
         }
 
         private void OnSceneLoaded(GameEvents.SceneLoadedEvent _) => ClearAllActive();
         private void OnQuitRequested(GameEvents.LevelQuitRequestedEvent _) => ClearAllActive();
         private void OnRetryRequested(GameEvents.LevelRetryRequestedEvent _) => ClearAllActive();
+
+        private void OnStageEnded(GameEvents.StageEndedEvent _)
+        {
+            // Let the tail of the reveal play under the incoming victory screen,
+            // then sweep anything left (self-releasing tweens normally beat this).
+            StartCoroutine(ClearAfterGracePeriod());
+        }
+
+        private IEnumerator ClearAfterGracePeriod()
+        {
+            yield return new WaitForSecondsRealtime(1.5f);
+            ClearAllActive();
+        }
 
         // ─── Event handler ───────────────────────────────────────────────────
         private void OnCelebration(GameEvents.DishTargetCelebrationEvent evt)
@@ -244,6 +276,12 @@ namespace MamieCuisine.UI
                                           vibrato: 8, randomness: 60f, fadeOut: true));
             seq.Join(rt.DOScale(peakScale * 1.06f, _wobbleDuration * 0.5f)
                        .SetEase(Ease.InOutSine).SetLoops(2, LoopType.Yoyo));
+
+            // Fade out and release: the sequence had no completion handler, so
+            // the dish stayed active at 2.5× scale in the middle of the screen
+            // for the rest of the scene (visible over the next level's kitchen).
+            seq.Append(dishImg.DOFade(0f, 0.3f).SetEase(Ease.InQuad));
+            seq.OnComplete(() => ReleaseSprite(dishImg));
             seq.SetAutoKill(true);
         }
 
@@ -316,12 +354,16 @@ namespace MamieCuisine.UI
             seq.SetAutoKill(true);
         }
 
+        // The current VICTOIRE text instance, so ClearAllActive can sweep it.
+        private GameObject _victoireTextGO;
+
         private void SpawnVictoireText(Vector2 position)
         {
             // Create a simple TMP_Text on the fly. We deliberately use Unity UI
             // Text-style approach via TMP since the canvas already has fonts.
             var go = new GameObject("VICTOIRE_Text", typeof(RectTransform),
                                     typeof(CanvasGroup), typeof(TMPro.TextMeshProUGUI));
+            _victoireTextGO = go;
             go.transform.SetParent(_container, false);
             var rt = go.GetComponent<RectTransform>();
             rt.anchoredPosition = position;
@@ -348,6 +390,18 @@ namespace MamieCuisine.UI
             // Subtle breathing while held
             seq.Append(rt.DOScale(Vector3.one * 1.05f, 0.4f)
                          .SetEase(Ease.InOutSine).SetLoops(2, LoopType.Yoyo));
+
+            // Fade out and destroy: this GameObject lives on the persistent
+            // kitchen HUD canvas (NOT torn down between levels, contrary to the
+            // original assumption), so without an explicit destroy each victory
+            // stacked another permanent "VICTOIRE !" over the board.
+            seq.Append(cg.DOFade(0f, 0.3f).SetEase(Ease.InQuad));
+            seq.OnComplete(() =>
+            {
+                if (_victoireTextGO == go) _victoireTextGO = null;
+                Destroy(go);
+            });
+            seq.SetLink(go);
             seq.SetAutoKill(true);
         }
 
@@ -364,7 +418,13 @@ namespace MamieCuisine.UI
                 _spritePool.Enqueue(img);
             }
             _activeSprites.Clear();
-            // VICTOIRE text is a one-off GameObject — destroyed with the canvas.
+
+            if (_victoireTextGO != null)
+            {
+                DOTween.Kill(_victoireTextGO);
+                Destroy(_victoireTextGO);
+                _victoireTextGO = null;
+            }
         }
 
         // ─── Pool ────────────────────────────────────────────────────────────

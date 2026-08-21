@@ -389,11 +389,17 @@ namespace MamieCuisine.Core
             OnSceneLoadStart?.Invoke(sceneName);
 
             // Wait for the overlay to be fully opaque before activating, same
-            // contract as a normal load.
-            if (LoadingOverlay.Instance != null)
+            // contract as a normal load — INCLUDING the 2s deadline and the
+            // per-iteration Instance re-check. Without them, an overlay whose
+            // fade was killed (DOTween.KillAll on scene transitions) or that
+            // was destroyed mid-wait looped forever with _isLoading=true,
+            // permanently rejecting every subsequent LoadScene call.
+            float overlayWaitDeadline = Time.unscaledTime + 2f;
+            while (LoadingOverlay.Instance != null
+                   && !LoadingOverlay.Instance.IsFullyVisible
+                   && Time.unscaledTime < overlayWaitDeadline)
             {
-                while (!LoadingOverlay.Instance.IsFullyVisible)
-                    yield return null;
+                yield return null;
             }
 
             float startTime = Time.unscaledTime;

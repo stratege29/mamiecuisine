@@ -42,7 +42,9 @@ namespace MamieCuisine.Gameplay
 
             _remainingUses--;
             _fireGauge = context.FireGauge;
-            _fireGauge.PauseFire();
+            // Own pause token: the pause menu or a popup closing must not cancel
+            // the paid Éventail freeze (and vice-versa).
+            _fireGauge.PauseFire("EventailDeMamie");
             _timer = GameConstants.EVENTAIL_DURATION;
             _isActive = true;
 
@@ -83,7 +85,7 @@ namespace MamieCuisine.Gameplay
 
             if (_fireGauge != null)
             {
-                _fireGauge.ResumeFire();
+                _fireGauge.ResumeFire("EventailDeMamie");
                 Debug.Log("[EventailDeMamieEffect] Fire resumed.");
             }
 

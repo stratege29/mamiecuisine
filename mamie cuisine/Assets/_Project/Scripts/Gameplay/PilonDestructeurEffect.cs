@@ -71,6 +71,13 @@ namespace MamieCuisine.Gameplay
                     var cell = grid.GetCell(col, row);
                     if (cell == null || cell.IsEmpty) continue;
 
+                    // Kitchen invariant: only recipe matches may consume
+                    // ingredients. The unfiltered 3x3 could delete the player's
+                    // last recipe tile and push the board straight into the
+                    // ingredient-purchase deadlock popup.
+                    var tileData = cell.CurrentTile as Tile;
+                    if (tileData != null && TileTypeHelper.IsIngredient(tileData.Type)) continue;
+
                     _affectedBuffer[affectedCount] = new Vector2Int(col, row);
                     affectedCount++;
                     grid.ClearTile(col, row);
